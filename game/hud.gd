@@ -245,7 +245,7 @@ func _menu():
 		_type("PASSIVE",51,641,16,accent,85)
 		_copy("Double Jump    /    Tap %s in midair"%("A" if pad else "Space"),142,641,16,LIGHT,false,315)
 	_button("play","PLAY SOLO",44,666,232,65,"A" if pad else "ENTER",42 if pad else 65)
-	_button("lan","ONLINE / LAN",286,666,243,65,"L",36,false,MINT)
+	_button("lan","LAN  1–4",286,666,243,65,"L",36,false,MINT)
 	_copy("D-PAD   Select       •       Menu   Pause" if pad else "←  →   Select     /     Esc   Pause for controls",51,776,16,GHOST)
 	# Place player label below the 3D idle pose.
 	_bar(861,738,345,50,INK,17)

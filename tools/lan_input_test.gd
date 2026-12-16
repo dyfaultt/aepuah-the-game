@@ -22,6 +22,7 @@ func run():
 	g.leave_lan()
 	expect(not root.disable_3d,"restore 3D for the solo roster")
 	g.lan.hosting=true
+	for i in 4:g.lan.players[i+1]={"hero":i,"ready":true}
 	g.kind=0
 	var m:=Match.new()
 	g.lan_match=m

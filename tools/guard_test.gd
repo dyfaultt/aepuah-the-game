@@ -75,7 +75,11 @@ func run():
 		p.cast(2)
 		game.survey_step(14)
 		game.update_hud()
-		expect(game.hud.cut_in.visible and game.hud.cut_in.hero==kind and not game.hud.radar.visible,"hero mask and hidden radar")
+		if kind==3:
+			expect(not game.hud.cut_in.visible and game.hud.radar.visible and game.hud.vibe_titles.visible,"live suit-up keeps radar in view")
+			expect(p.vibe.suit.active and p.model.overdrive==p.vibe.armor,"armor takes over the hero pose")
+		else:
+			expect(game.hud.cut_in.visible and game.hud.cut_in.hero==kind and not game.hud.radar.visible,"hero mask and hidden radar")
 		game.survey_step(47)
 		game.update_hud()
 		expect(not game.hud.cut_in.visible and game.hud.radar.visible and p.ult>0.,"radar returns after one second")

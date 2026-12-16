@@ -124,13 +124,18 @@ func _grip(h,a):
 		var cam:Camera3D=a.arena.cam
 		var foot:Vector3=mark.position
 		var ground:Dictionary=a.arena.ray(foot+Vector3.UP*.1,foot-Vector3.UP*90.)
-		if not ground or cam.is_position_behind(ground.position):return
+		if not ground:return
+		var height:=maxf(0.,foot.y-ground.position.y)
+		if height<.4:return
+		h._bar(612,625,216,27,INK,8.)
+		h._copy("Ground below    %.1f m"%height,720,638,15,tint,true,182)
+		if cam.is_position_behind(ground.position):return
 		var at:=cam.unproject_position(ground.position)
-		if not Rect2(46,117,1348,492).has_point(at):return
-		var r:=clampf(146./cam.position.distance_to(ground.position),9.,35.)
+		if not Rect2(48,120,1344,458).has_point(at):return
+		var r:=clampf(146./maxf(.1,cam.position.distance_to(ground.position)),9.,35.)
 		h.draw_arc(at,r,0.,TAU,32,INK,4.,true)
 		h.draw_arc(at,r,0.,TAU,32,tint,2.,true)
-		h._type("DROP   %.1f m"%maxf(0.,foot.y-ground.position.y),at.x,at.y+r+14,14,tint,91,true,3)
+		h._type("DROP",at.x,at.y+r+12,14,tint,91,true,3)
 
 func _reticle(h,a,enemy,shot:float):
 	var cam:Camera3D=a.arena.cam

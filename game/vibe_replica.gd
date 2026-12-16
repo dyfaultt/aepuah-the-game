@@ -40,7 +40,7 @@ func capture(a,d:PackedFloat32Array):
 	var flags:=LAPTOP if a.model.vibe_smack else 0
 	if v.typing:flags|=TYPING
 	var match_state=a.arena.lan_match
-	var ack:int=match_state.drivers[a.kind].prompt_ack if match_state else -1
+	var ack:int=match_state.drivers[a.number].prompt_ack if match_state else -1
 	d.append_array(PackedFloat32Array([flags,ack,ERRORS.find(v.error),NOTICES.find(v.notice),
 		v.notice_time,v.shield,_id(v._enemy),v._hits,v._next_hit-v._elapsed,
 		CUES.find(v.cue),v.cue_age,_zap_id,

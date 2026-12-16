@@ -24,7 +24,6 @@ func _process(_delta):
 func device():
 	var node:=DISCOVERY.new()
 	node.loopback_only=true
-	node.host_port+=int(OS.get_environment("AEPUAH_TEST_PORT_OFFSET"))
 	root.add_child(node)
 	return node
 
@@ -41,25 +40,27 @@ func run():
 	while not clients.all(func(c):return c.rooms.size()==1):await process_frame
 	for client in clients:
 		expect(client.rooms==[{"name":"ORANGE 427","ip":"127.0.0.1","count":1}],"address and occupancy")
-		expect(client._socket.get_local_port()!=host.host_port,"ephemeral port")
+		expect(client._socket.get_local_port()!=listener.get_local_port(),"ephemeral port")
 	var notifications:=changes
 	guest.browse()
-	host.advertise("ORANGE 427",4)
-	expect(listener==host._socket,"count update retains listener")
-	while not clients.all(func(c):return c.rooms[0].count==4):await process_frame
-	expect(guest.rooms.size()==1 and changes==notifications+1,"one room update")
+	for count in [2,3,4]:
+		host.advertise("ORANGE 427",count)
+		expect(listener==host._socket,"count update retains listener")
+		while not clients.all(func(c):return c.rooms[0].count==count):await process_frame
+		notifications+=1
+		expect(guest.rooms.size()==1 and changes==notifications,"one room update at %d players"%count)
 	host.stop()
 	expect(not listener.is_bound(),"host releases discovery port")
 
 	# Invalid announcements cannot add a room, replace its name or extend its lifetime.
 	var before:int=guest._seen["127.0.0.1"]
-	var bad:=[ "AEPUAH/0 ROOM 1 OLD",DISCOVERY.REPLY+"0 VACANT",DISCOVERY.REPLY+"5 EXTRA",
+	var bad:=[ "AEPUAH/4 ROOM 1 OLD",DISCOVERY.REPLY+"0 VACANT",DISCOVERY.REPLY+"5 EXTRA",
 		DISCOVERY.REPLY+"1 BAD\nNAME",DISCOVERY.REPLY+"2 "+"A".repeat(32),DISCOVERY.REPLY+"1 "]
 	for text:String in bad:
 		expect(not guest._receive("127.0.0.1",text.to_ascii_buffer(),before+100),"reject "+text)
 	expect(guest._seen["127.0.0.1"]==before,"malformed packets ignored")
 	while not clients.all(func(c):return c.rooms.is_empty()):await process_frame
-	expect(changes==notifications+2,"stale room removed")
+	expect(changes==notifications+1,"stale room removed")
 	guest.advertise("VILLA 313",2)
 	while clients[1].rooms.is_empty():await process_frame
 	expect(clients[1].rooms[0].name=="VILLA 313","browser can become host")

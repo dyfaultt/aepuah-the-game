@@ -25,7 +25,7 @@ Every playable fighter has **four basic attacks in an ordered sequence, two abil
 
 An equipped item, a pet strike, a second effect from an ability and a contextual follow-up do not add slots. A combo can register more than four hits because an ability can land between basic attacks. Rookies use a shared four-beat sequence and cannot cast or upgrade named powers. Named bots share kit data with the player. Their decision logic selects a subset of the available actions. For example, bot Dylan J uses Leg Day and Beast Mode and does not request Web Swing or grapple.
 
-The numbered roster choices 1–4 map to `kind` values 0–3. Keep the same order across [input and AI](../game/main.gd), [fighter state](../game/rival.gd), [HUD](../game/hud.gd), [character assets](../heroic/README.md) and the tables below. The player is fighter number 0 regardless of which character they pick.
+The numbered roster choices 1–4 map to `kind` values 0–3. Keep the same order across [input and AI](../game/main.gd), [fighter state](../game/rival.gd), [HUD](../game/hud.gd), [character assets](../heroic/README.md) and the tables below. In solo the player is fighter number 0. A LAN room assigns fighter numbers in the order of selected heroes.
 
 ## Basic attacks
 
@@ -72,7 +72,7 @@ Use [`powers.gd`](../game/powers.gd) for names and card values. [`rival.gd`](../
 
 ### Dylan J · kind 0
 
-**Opening · The Big Push.** In a normal match, Dylan is still in the outhouse at **GO**. He stays untargetable while his inputs control the [pressure gauge](MATCH_RULES.md#round-flow-and-clocks). In solo, rivals can already take loot. In [four-player LAN](MATCH_RULES.md#four-player-lan), the other players can fight and Dylan cannot skip the challenge. Movement and combat controls return when he steps out.
+**Opening · The Big Push.** In a normal match, Dylan is still in the outhouse at **GO**. He stays untargetable while his inputs control the [pressure gauge](MATCH_RULES.md#round-flow-and-clocks). In solo, rivals can already take loot. In [LAN play](MATCH_RULES.md#lan-play), the other players can fight and Dylan cannot skip the challenge. Movement and combat controls return when he steps out.
 
 **Passive · Double Jump.** After a jump, a step off a ledge or a web release, tap Jump in open air. Dylan flips backward, setting his upward speed to 11.4 m/s while preserving horizontal velocity. The second jump adds about 2.7 m of height in open air. It costs no stamina and leaves the air dash unchanged. Only landing restores Double Jump. A valid mantle takes priority. Dylan must be free to act and cannot flip during a swing or cape flight.
 
@@ -152,15 +152,15 @@ With Codex free, press **F / RB** to lock onto the nearest visible rival within 
 | 2 | Up | Corrupt | Hit once per second for 6 / 7 / 8 damage, starting after 1 s. Six hits total 36 / 42 / 48 damage. |
 | 3 | Right | Crash | Deal 24 / 28 / 32 damage immediately. |
 
-Upgrade Quick Hacks with chapter cards in solo. In [four-player matches](MATCH_RULES.md#four-player-lan), Quick Hacks level up after 50 and 100 seconds. In Combo Lab, press **K** to cycle levels and **P** to reset. These upgrades affect only the three hacks.
+Upgrade Quick Hacks with chapter cards in solo. In [LAN matches](MATCH_RULES.md#lan-play), Quick Hacks level up after 50 and 100 seconds. In Combo Lab, press **K** to cycle levels and **P** to reset. These upgrades affect only the three hacks.
 
 #### Codex Overdrive
 
 With a full meter and Codex free, press **R / LT**. The suit assembles for 1.5 s, then you get **12 full seconds** of flight. Armor grants 30 / 36 / 42 temporary HP. Unspent overhealth disappears after the 0.45 s shutdown. Recharge the meter to launch again. A Quick Hacks cooldown alone never prevents takeoff. A running Corrupt or attack job keeps Codex occupied.
 
-- **Fly.** Hold **W** to fly where you aim, including straight up and down. Reverse with **S** or strafe with **A / D**. Let go to hover. **Shift** boosts from 10 to 15 m/s. **Space** and **Ctrl** override vertical movement to climb or descend. On a controller use both sticks, click the left stick for boost and hold **A / B** to climb or descend.
+- **Fly.** Hold **W** to fly where you aim, including steep climbs and dives. Reverse with **S** or strafe with **A / D**. Let go to hover. **Shift** boosts from 10 to 15 m/s. **Space** and **Ctrl** override vertical movement to climb or descend. On a controller use both sticks, click the left stick for boost and hold **A / B** to climb or descend.
 - **Grab and drop.** Press **E / controller X** within 4.5 m of an exposed rival. The suit favors nearby opponents in front. Watch the tether and drop marker, then press again to let go. Release before blinking. A dodge or a frontal guard can prevent the grab. Breaking the grip or reaching the end of flight frees the rival. They get 1.5 s of protection against another grab. A drop adds no automatic damage.
-- **Fight.** Basics hit for 135% of normal damage. Use **F / RB** for Quick Hacks. Press **R / LT** again for three homing ChatGPT missiles dealing 6 base damage each. The suit has three volleys, 1.6 s apart. It locks onto the nearest visible rival within 38 m, excluding summons. No valid target costs no volley. Cover and dodges can stop individual hits.
+- **Fight.** Basics hit for 135% of normal damage. Use **F / RB** for Quick Hacks. Press **R / LT** again for three homing ChatGPT missiles dealing 6 base damage each. The suit has three volleys, 1.6 s apart. It locks onto the nearest visible rival within 38 m, excluding summons. You keep the volley if the suit cannot lock onto a target. Cover and dodges can stop individual hits.
 - **Coordinate.** Both agents stay visible and regenerate during flight. Use shield before takeoff, carry a rival out of cover and release them, then choose Crash or a volley. The laptop opens again after shutdown.
 
 See [flight and missile rules](../game/codex_suit.gd), [carry rules](../game/airlift.gd) and [armor animation](../game/codex_armor.gd).

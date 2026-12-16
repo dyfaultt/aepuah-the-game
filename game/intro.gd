@@ -77,7 +77,7 @@ func begin(arena,lan_ride:=false):
 	set_process(false)
 	host=arena
 	camera=host.cam
-	var rider=host.fighters[0] if lan_ride else host.player
+	var rider=host.lan_match.by_hero[0] if lan_ride else host.player
 	local_ride=rider==host.player
 	mesh=rider.model
 	lead=rider.kind
@@ -98,7 +98,7 @@ func begin(arena,lan_ride:=false):
 	if not is_instance_valid(prop_root):
 		prop_root=LIFT.new()
 		host.add_child(prop_root)
-	# In the four-player arena the door faces the center of the ring.
+	# In a LAN room the door faces the center of the ring.
 	prop_root.global_transform=Transform3D(Basis(Vector3.UP,PI if lan_ride else host.yaw),rider.global_position)
 	occupied=lan_ride or (lead==0 and not host.survey and not host.autoplay)
 	if occupied:

@@ -1,6 +1,6 @@
 # AEPUAH! The Game · Game design document
 
-**Vibe Coder playtest · v0.16.1 baseline · Orange Circle · Heroic cast**
+**Vibe Coder playtest · v0.16.1 baseline · LAN for 1–4 players · Orange Circle · Heroic cast**
 
 [Project guide](README.md) · [Move and power tables](docs/CHARACTERS.md) · [Match, loot and AI rules](docs/MATCH_RULES.md) · [Working instructions](AGENTS.md)
 
@@ -12,7 +12,7 @@ In **Play Solo**, a player picks one of four brothers, lands somewhere on a fami
 
 An opening choice illustrates the intended trade-off. The player can spend a few seconds upgrading a power at the first chest, pursue a nearby rival, or sprint toward Bibber. The upgrade screen leaves the world running. Sprinting can cost the stamina needed for a roll. Fighting early can put a wounded rival between the player and the next safe route. Each choice has a consequence the player can see.
 
-In **[Online / LAN](README.md#four-player-lan)**, each of four friends takes a different brother and starts facing the fountain at Orange Circle. Everyone starts with level 1 powers and faces a shrinking ring. Dylan M’s Quick Hacks upgrade automatically after 50 and 100 seconds. There are no AI competitors or pickups. A player who spends stamina to close the gap may have little left to escape a second opponent.
+In **[LAN play](README.md#lan-play)**, two to four friends each pick a different brother. Only their chosen fighters spawn around the Orange Circle fountain. Players start at level 1. Quick Hacks upgrades at 50 and 100 seconds as the ring closes. There are no AI competitors or pickups. A host alone can practice moves without the ring.
 
 ### How to use these rules
 
@@ -26,7 +26,7 @@ Use **core rules** as the default for ordinary changes. A request to tune damage
 | --- | --- | --- |
 | Playable character | Four ordered basic attacks on one input, two abilities and one ultimate. Dylan M also has a typed passive. | A fifth basic, another independent power slot or a second ultimate |
 | Solo encounter | One human against 23 AI competitors, including the three other named characters and twenty rookies | Teams, respawns or victory by kill count |
-| LAN encounter | Exactly four humans on separate laptops, one per named fighter. Elimination leads to spectating. | Duplicate fighters, AI substitutes, mid-round entry or a local menu that freezes other players |
+| LAN encounter | One host can practice. Two to four humans fight on separate computers, one per chosen hero. Empty slots stay empty. | Duplicate fighters, AI substitutes, mid-round entry or a local menu that freezes other players |
 | Progress | Power levels, gear, consumables and temporary boosts belong to the current round | Permanent combat advantages or inventory carried into a rematch |
 | Counterplay | A visible threat, a bounded effect and a way to avoid, interrupt, block or outlast it | Indefinite hit lock, guaranteed looping launches or an invisible damaging area |
 | Space | A fixed, learnable town. Solo varies arrivals and pickups. LAN uses fixed starts around the fountain. | Shuffling streets or moving a landmark between retries |
@@ -138,15 +138,15 @@ Movement gives the player three ways to handle pressure. Close distance to conte
 
 **Win by being the last roster fighter alive.** Damage, assists, distance traveled, objectives and eliminations tell the story of a match. They never override survival order. A player can win without eliminating anyone. A surviving pet or summoned officer cannot keep a defeated player in contention.
 
-### Four-player LAN
+### LAN play
 
-All four players use the same build. Guests discover nearby rooms or connect by IP to a host reachable over UDP 28404. No relay sits between them. Each computer has independent controls, aim, camera and feedback. The host plays and resolves combat, including Quick Hacks, flight, grabs, drops, missile locks and overhealth.
+Everyone in the room uses the same build. Guests discover nearby rooms or connect by IP to a host reachable over UDP 28404. No relay sits between them. Each computer has independent controls, aim, camera and feedback. The host plays and resolves combat, including Quick Hacks, flight, grabs, drops, missile locks and overhealth.
 
 Everyone uses Standard timing and starts with level 1 powers. With no chapter cards available, Dylan M’s Quick Hacks reach level 2 after 50 s and level 3 after 100 s. A rematch resets them to level 1. An effect such as Iggy’s decoy can still fool a player, but it never adds a competitor.
 
-Once all four players are ready and loaded, Dylan J rides up inside the outhouse during the three-second countdown. **GO** starts the fight for Iggy, Braeden and Dylan M. Only Dylan J is protected while he plays The Big Push. Three releases in the green or a 12-second timeout start his 1.28-second exit. LAN players cannot skip the challenge.
+When all connected players are ready and loaded, a three-second countdown starts. If selected, Dylan J rides up inside the outhouse. **GO** starts the fight for every other participant. Only Dylan J is protected while he plays The Big Push. Three releases in the green or a 12-second timeout start his 1.28-second exit. The challenge also runs when practicing as Dylan J. If nobody chose him, the outhouse never appears.
 
-A single ring closes toward the path south of the fountain. The fight continues after the host’s elimination. If the last fighters fall on the same simulation step and nobody survives, the result is a draw. Four rematch votes repeat the opening with the same fighters. See [LAN match rules](docs/MATCH_RULES.md#four-player-lan) and [regression checks](README.md#lan-regression-checks).
+In a match, a single ring closes toward the path south of the fountain. The fight continues after the host’s elimination if multiple players remain. A simultaneous elimination with no survivors is a draw. Everyone must vote to restart. Practice has no winner or closing ring. See [LAN match rules](docs/MATCH_RULES.md#lan-play) and [regression checks](README.md#lan-regression-checks).
 
 ### Solo progression
 
@@ -184,7 +184,7 @@ The [match reference](docs/MATCH_RULES.md#loot-upgrades-and-inventory) distingui
 
 | Context | What advances |
 | --- | --- |
-| The Big Push and Dylan J’s exit | The match runs from GO. Dylan counts as alive and stays untargetable until the exit ends. In solo, bots can take loot. In LAN, the other three players can fight. |
+| The Big Push and Dylan J’s exit | The match runs from GO. Dylan counts as alive and stays untargetable until the exit ends. In solo, bots can take loot. In LAN, the other selected players can fight. |
 | Solo play, expanded map or upgrade choice | The active encounter, including the storm, enemies, pickups, hazards and effect timers |
 | Solo pause or focus loss | Pause stops match simulation. If focus is lost during The Big Push, pause takes effect after Dylan exits if the app is still in the background. |
 | LAN options, focus loss or spectating | The host keeps advancing the fight. Opening a local menu releases controls and grants no protection. |
