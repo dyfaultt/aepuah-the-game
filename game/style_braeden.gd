@@ -1,6 +1,7 @@
 extends RefCounted
 
 static func animate(rig,dt:float,mode:String):
+	if rig.swarm_form:return
 	if rig._ouch>0.:return
 	if mode=="landing":
 		_landing(rig)
@@ -11,6 +12,123 @@ static func animate(rig,dt:float,mode:String):
 	elif mode=="idle" or mode=="run":
 		if mode=="idle" and rig.rest>.12:_swat(rig)
 		if rig.weight>0. or rig.rest<.42:_stride(rig,dt)
+
+static func swarm_locomotion(rig,mode:String,speed:float):
+	# The hive keeps Braeden's broad outline, but the arms float away from
+	# his sides and the chest leads each step like a gathered hunting swarm.
+	var breathe:=sin(rig.breath*2.3)
+	var drive:=smoothstep(0.,7.,speed)
+	rig._joint(rig.TORSO,-.34-.24*drive,.06*breathe,.045*cos(rig.breath))
+	rig._joint(rig.HEAD,.26+.19*drive,-.07*breathe)
+	for side in 2:
+		var s:=float(2*side-1)
+		rig._arm(side,-.48-.32*drive,1.17+.10*sin(rig.breath*3.+s),.54+.13*breathe*s,.31)
+	if mode=="jump":
+		rig._leg(0,.64,-1.20,.14,.24)
+		rig._leg(1,-.21,-.77,.11,.28)
+		rig._arm(0,-.30,.54,1.21+.08*breathe)
+		rig._arm(1,-.47,.62,1.09-.08*breathe)
+
+static func swarm_strike(rig,p:float):
+	var stage:=clampi(rig.combo_stage,0,3)
+	var load:=smoothstep(.0,.25,p)*(1.-smoothstep(.29,.43,p))
+	var hit:=smoothstep(.29,.46,p)*(1.-smoothstep(.62,.94,p))
+	var follow:=smoothstep(.43,.65,p)*(1.-smoothstep(.70,.98,p))
+	rig._brace(.085+.09*load,.13,.16)
+	rig._joint(rig.HEAD,.17+.10*hit)
+	rig._arm(0,-.26,1.13,.35)
+	rig._arm(1,-.22,1.17,.36)
+	match stage:
+		0: # FLY CLAW: a raking left hand, opposite elbow kept high.
+			rig._joint(rig.TORSO,-.28-.24*hit,-.76*load+1.03*hit+.22*follow,-.20*load)
+			rig._reach(0,Vector3(-.32-.48*load+.86*follow,1.36+.38*load,-.22-.81*hit),Vector3(-1.,.23,.31))
+			rig._arm(1,.37,1.63,.61,.29)
+			rig._delta=Vector3(.04*follow,0.,.08*load-.16*hit)
+		1: # WING SWEEP: both arms fan outward, then shear across the front.
+			rig._joint(rig.TORSO,-.20-.26*load,.94*load-1.48*hit,.14*follow)
+			rig._joint(rig.HEAD,.13,-.28*load+.43*hit)
+			for side in 2:
+				var s:=float(2*side-1)
+				rig._reach(side,Vector3(s*(.31+.57*hit),1.23+.15*hit,-.26-.39*hit+s*.23*follow),Vector3(s,.35,.31))
+			rig._pivot=Basis(Vector3.UP,-.72*follow)
+		2: # BROOD RUSH: folded wings open behind a two-handed forward drive.
+			rig._brace(.12+.23*load,.28,.23)
+			rig._joint(rig.TORSO,-.37-.69*hit,.19*load,-.08*follow)
+			rig._joint(rig.HEAD,.31+.49*hit)
+			for side in 2:
+				var s:=float(2*side-1)
+				rig._reach(side,Vector3(s*(.39-.24*hit),1.24-.10*hit,-.14-.84*hit),Vector3(s,-.62,.37))
+			rig._delta=Vector3(0.,-.05*load,.16*load-.40*hit)
+		3: # DEVOUR: open mandibles rise, then close around the victim.
+			rig._brace(.10+.23*load+.10*hit,.21,.30)
+			rig._joint(rig.TORSO,-.11+.45*load-.90*hit,-.20*load,.12*follow)
+			rig._joint(rig.HEAD,-.27*load+.63*hit)
+			for side in 2:
+				var s:=float(2*side-1)
+				rig._reach(side,Vector3(s*(.49+.37*load-.37*hit),1.37+.48*load-.43*hit,-.12-.81*hit),Vector3(s,.38,.29))
+			rig._delta.z=.16*load-.37*hit
+			rig._leap=.085*sin(PI*p)
+
+static func swarm_special(rig,p:float):
+	var load:=sin(PI*smoothstep(0.,.42,p))
+	var fire:=smoothstep(.20,.48,p)*(1.-smoothstep(.70,1.,p))
+	if rig.skill==0:
+		# SWARM SPEAR: gather at the shoulder, point, and drive the whole
+		# forearm through the spear's firing line. The other hand guides it.
+		rig._brace(.10+.08*load,.20,.17)
+		rig._joint(rig.TORSO,-.18-.39*fire,-.83*load+.85*fire,-.18*fire)
+		rig._joint(rig.HEAD,.12+.17*fire,.24*load-.27*fire)
+		rig._reach(1,Vector3(.43-.30*fire,1.36+.22*load,-.05+.40*load-1.10*fire),Vector3(1.,.23,.31))
+		rig._reach(0,Vector3(-.22+.14*fire,1.23,-.37-.29*fire),Vector3(-1.,-.71,.12))
+		rig._delta.z=.14*load-.28*fire
+	elif rig.skill==1:
+		# HIVE STEP: collapse into a vertical corkscrew and reassemble with
+		# wings open. The fly shader disperses this pose into a real cyclone.
+		var cyclone:=sin(PI*p)
+		rig._pivot=Basis(Vector3.UP,TAU*smoothstep(.08,.90,p)).scaled(Vector3(1.-.28*cyclone,1.+.15*cyclone,1.-.28*cyclone))
+		rig._joint(rig.TORSO,-.18-.23*cyclone,.46*cyclone)
+		rig._joint(rig.HEAD,.13,-.32*cyclone)
+		rig._arm(0,.78,1.57-.95*fire,.24+1.13*fire,.43)
+		rig._arm(1,.69,1.71-.97*fire,.22+1.18*fire,.38)
+		rig._leg(0,.31+.43*cyclone,-.66-.47*cyclone,.18,.16)
+		rig._leg(1,.27,-.51,.11,.18)
+		rig._leap=.12*cyclone
+	else:
+		# LORD OF THE FLIES: the body opens from a compact cocoon.
+		rig._brace(.09+.24*load,0.,.22)
+		rig._joint(rig.TORSO,-.58*load+.16*fire)
+		rig._joint(rig.HEAD,.28*load-.14*fire)
+		for side in 2:rig._arm(side,.33-.55*fire,1.28-.86*fire,.20+1.40*fire,.19)
+
+static func swarm_evade(rig,p:float,air:bool):
+	var direction:=Vector3(rig.dodge_vec.x,0.,rig.dodge_vec.z).normalized()
+	if direction.is_zero_approx():direction=Vector3.FORWARD
+	var surge:=smoothstep(0.,.18,p)*(1.-smoothstep(.60,1.,p))
+	var side:=1. if direction.x>=0. else -1.
+	var lateral:=absf(direction.x)>.60
+	var back:=direction.z>.60
+	var angle:=atan2(-direction.x,-direction.z)
+	rig._pivot=Basis(Vector3.UP,angle*surge)
+	rig._delta=direction*.17*surge
+	rig._lift=-.18*surge if not air else 0.
+	rig._joint(rig.HEAD,.32*surge,-.17*side*surge)
+	if lateral:
+		# Left and right open the leading wing, bank, and drag the other.
+		rig._joint(rig.TORSO,-.42*surge,-.22*side*surge,.48*side*surge)
+		rig._arm(1 if side>0 else 0,.44+.83*surge,.29,.52+.76*surge)
+		rig._arm(0 if side>0 else 1,-.61*surge,.75,.42)
+	elif back:
+		# Backward escape throws both wings out before recoiling upright.
+		rig._joint(rig.TORSO,.34*surge,.18*surge)
+		for i in 2:rig._arm(i,-.42*surge,.36,.39+1.05*surge)
+	else:
+		# Forward dart forms a narrow insect wedge instead of a human roll.
+		rig._joint(rig.TORSO,-.89*surge,.20*surge)
+		rig._arm(0,-.79*surge,.28,.34)
+		rig._arm(1,.62+1.39*surge,.24,.13)
+	rig._leg(0,.51+.51*surge,-1.23-.29*surge,.18,.22)
+	rig._leg(1,-.16-.34*surge,-.64+.24*surge,.07,.17)
+	rig._leap=(.14 if air else .06)*sin(PI*p)
 
 static func _palm(rig,i:int)->Vector3:
 	var fore:Vector3=rig._bones[rig.FORE+i].position+rig._rot[rig.FORE+i]*rig.FIST

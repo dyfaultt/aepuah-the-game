@@ -8,7 +8,7 @@
 
 Choose one of four brothers and outlast the other 23 fighters in a condensed version of Orange and the Chapman campus. A typical opening gives you a choice. Take the chapter upgrade in front of you, follow an opponent into a fight or head straight for the first check-in. The same route that gets you to a chest can leave you exposed when the safe circle moves.
 
-**Every playable character has four basic attacks in order, two abilities and one ultimate.** A single attack button drives the four moves. Abilities can change with the situation. Dylan J can tap Q to grapple a rival or hold Q to swing from scenery. Both actions use his first ability slot.
+**Every playable character has four basic attacks in order, two abilities and one ultimate.** A single attack button drives the four moves. Abilities can change with the situation. Dylan J can tap Q to grapple a rival or hold Q to swing from scenery. Braeden's ultimate replaces his basics and Q/F with a swarm moveset for 20 seconds. These actions use the same inputs and slots.
 
 ## Find your starting point
 
@@ -119,12 +119,12 @@ These bindings are contextual. X resets a practice session, picks up items in a 
 | --- | --- | --- | --- | --- | --- |
 | 1 · Dylan J | Close distance, launch, chase | Iron Jab → DB Cross → Power Hook → Squat Toss | Web Swing | Leg Day | Beast Mode |
 | 2 · Iggy | Create space, distract, displace | High Note → Mic Sweep → Two Step → Curtain Call | Sound Check | Throw Your Voice | Triple Twister |
-| 3 · Braeden | Control space around two points | Fly Swat → Funk Cloud → Tilt Kick → Rage Quit | Personal Space | Review Bomb | Lord of the Flies |
+| 3 · Braeden | Build Funk, swap clouds, transform | Fly Swat → Funk Cloud → Tilt Kick → Rage Quit | Personal Space | Funk Double | Lord of the Flies |
 | 4 · Dylan M | Project attacks and protect the front | Input → Output → Recompile → Deploy | Claude, Cover Me | ChatGPT, Handle This | Run in Parallel |
 
 - **Dylan J** can grapple a marked rival with a tap or swing from an anchor with a hold. On foot F launches, in the air F stomps. A successful pursuit can earn a reduced-damage follow-up during cooldown.
 - **Iggy** needs a marked target in the open before committing Triple Twister. The same target can escape by dodging at touchdown. The three heel clicks are a timing cue.
-- **Braeden** can place Review Bomb away from himself and use the ultimate to threaten both positions. Overlapping clouds give coverage without doubling the tick on one target.
+- **Braeden** places a cloud with F and presses F again to swap positions once. Basics and clouds build three Funk stacks; the next clean basic consumes them for 18 bonus damage. R transforms him into a humanoid swarm for 20 seconds: **Fly Claw → Wing Sweep → Brood Rush → Devour**, **Q · Hive Spear**, **F · Cyclone Shift**, and lifesteal from direct damage. The HUD switches to the active form's moves.
 - **Dylan M** can face an opponent to reduce incoming damage while assistants attack. Movement after the initial cast can end Run in Parallel early.
 
 The [character reference](docs/CHARACTERS.md) lists damage, duration, reach, shape, resource costs, all three power levels and the difference between a manual and automatic hit. The [match reference](docs/MATCH_RULES.md) covers the ring, bot behavior, gear, healing, summons, scoring and resets.

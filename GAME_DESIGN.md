@@ -22,7 +22,7 @@ Use **core rules** as the default for ordinary changes. A request to tune damage
 
 | Area | Preserve in ordinary work | A change that would redesign the system |
 | --- | --- | --- |
-| Playable character | Four ordered basic attacks on one input, two abilities and one ultimate | A fifth basic, third independent ability, second ultimate or extra always-available skill button |
+| Playable character | Four ordered basic attacks on one input, two abilities and one ultimate; a temporary form can replace those moves on the same inputs | A fifth simultaneous basic, third independent ability, second ultimate or extra always-available skill button |
 | Encounter | One human against 23 AI competitors, including the three other named characters and twenty rookies | Teams, respawns in the normal match, network play or victory by kill count |
 | Progress | Power levels, gear, consumables and temporary boosts belong to the current round | Permanent combat advantages or inventory carried into a rematch |
 | Counterplay | A visible threat, a bounded effect and a way to avoid, interrupt, block or outlast it | Indefinite hit lock, guaranteed looping launches or an invisible damaging area |
@@ -33,6 +33,8 @@ Use **core rules** as the default for ordinary changes. A request to tune damage
 ## 1. What belongs in a character kit
 
 **Four basic attacks + two abilities + one ultimate.** This is the rule for every playable character, including a proposed new one. The four basics form one ordered sequence. The first three establish the attack pattern. The fourth is the finisher with a distinct payoff and recovery.
+
+Braeden's **Lord of the Flies** is a 20-second transformation. It replaces all four basics and both ability slots while active, then restores the normal kit. A form does not add simultaneous attack slots or change the defender's escape rules. A character passive has no extra input: Braeden builds and consumes Funk in normal form and heals from actual direct damage in swarm form.
 
 | Part | Player action | What belongs here |
 | --- | --- | --- |
@@ -47,6 +49,7 @@ Use **core rules** as the default for ordinary changes. A request to tune damage
 ### What counts toward the limit
 
 - **Count the available actions.** A contextual branch belongs to the original slot when it shares that slot's input, identity and upgrade choice. Dylan J's tap grapple has its own short timer, while holding the same button spends web starts. Both are part of Web Swing.
+- **Keep temporary forms bounded.** Braeden's Q/F upgrade levels serve both forms, but each form has its own cooldowns. Normal cooldowns continue counting down while the swarm form is active. Entry removes the normal cloud and swap anchor; exit removes residual swarms and pending swarm actions. The new body remains vulnerable to ordinary combat.
 - **Count basic moves separately from impacts.** An area attack can hit several rivals. A pet can hit after its owner misses. An ability can land between beats. None creates a fifth basic attack.
 - **Keep ordinary movement and defense available to every playable character.** Walking, sprinting, jumping, mantling, rolling, air dashing, guarding and parrying are shared systems. A character may interact with them in a distinctive way.
 - **Keep equipment in the inventory.** A cape uses the shared active-item input. A pet, passive, heal, timed effect or summoned helper occupies its existing category. Giving a hero a permanent independent cast through an item key would change the kit even if the HUD still displayed three power cards.
@@ -58,10 +61,10 @@ Use **core rules** as the default for ordinary changes. A request to tune damage
 | --- | --- | --- |
 | Dylan J | Close a gap, turn a grounded hit into an aerial chase and use scenery to leave | Deny the approach with cover, contest the first strike, or save an air dash for the end of the link |
 | Iggy | Control spacing with a wave and decoy, then move one exposed opponent across the arena | Break sight, move under cover or time a dodge with the landing after three heel clicks |
-| Braeden | Make a chosen area expensive to occupy, then threaten two places at once | Step outside the visible clouds, change elevation or put cover between the fighter and the source |
+| Braeden | Build Funk with basics and clouds, swap positions, then transform to pursue and heal through direct hits | Leave clouds before the next Funk stack, deny the empowered basic, use cover against Hive Spear and avoid Cyclone Shift's arrival |
 | Dylan M | Block from the front and pressure a point with delayed helper attacks | Flank the protected direction, leave the projected impact area or force movement during the ultimate |
 
-Use the [full character sheet](docs/CHARACTERS.md) when changing the roster. It contains all sixteen playable basics, the four rookie basics, the twelve named powers and their levels.
+Use the [full character sheet](docs/CHARACTERS.md) when changing the roster. It contains the sixteen normal playable basics, Braeden's four swarm basics, the four rookie basics, each normal power and the swarm replacements with their levels.
 
 ## 2. Combat and counterplay
 
@@ -169,6 +172,7 @@ The chosen **Heroic** cast makes each silhouette readable at chase-camera distan
 ![Heroic portraits in character order](previews/portraits/Heroic-heads.jpg)
 
 - Show the important decision before the effect resolves. Triple Twister marks a single rival and gives three audible and visible cues. The Registrar marks the ground before the fine. A pet previews its own contact area.
+- Braeden's F projects its checked destination, maximum range and readiness into the world, including the swarm form's arrival area. The indicator reads the combat destination checks; it does not decide collision or add an ability panel to the basic HUD.
 - Pair color with shape, label or motion. A player should be able to distinguish **OFF AIM**, **OUT OF RANGE**, **GUARD**, **DODGE**, **IMMUNE** and **PET ONLY** without memorizing the palette.
 - Keep roster portraits, power descriptions, button glyphs and upgrade cards aligned with the current hero. Check keyboard, controller, a change of input device, a crowded fight and a large display.
 - Time pose transitions to the action. The feet, prop, cue and contact should agree at normal speed. A presentation change should leave the simulation's release and recovery times intact unless timing itself is the design change.

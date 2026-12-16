@@ -156,6 +156,7 @@ func _ready():
 	canvas.add_child(podium)
 	podium.hide()
 	menu()
+	if "--braeden" in args:select_hero(2)
 	if test:
 		autoplay=true
 		start()
@@ -231,6 +232,7 @@ func clear_round():
 	for actor in fighters:
 		actor.hit_chain.clear()
 		actor.clear_twister()
+		actor.braeden.close()
 		actor.gear.close()
 		actor.hide()
 	if upgrade_box:upgrade_box.reserved=0.
@@ -1417,6 +1419,9 @@ func update_hud():
 			if mark:
 				d["lock"]=cam.unproject_position(mark.position+Vector3.UP*(mark.bar_height+.36))
 				d["mark"]=NAMES[mark.kind] if mark.kind<4 else "ROOKIE %02d"%(mark.number+1)
+		if player.kind==2:
+			var funk_target=closest(player,20.,.5)
+			d.merge({"swarm_form":player.is_swarm(),"cloud_left":player.braeden.cloud_left,"swap_ready":player.braeden.swap_ready and player.braeden.swap_lock<=0.,"funk_stacks":funk_target.braeden.funk_for(player) if funk_target else 0})
 		d.merge({"levels":player.levels,"webs":player.webs,"upgrade":upgrade_box,"selected":selection,"left":left_box!=null})
 		d.merge({"gear":gear,"box":box,"heals":heal_marks,"ego":ego_death,"hp":player.hp,"stamina":player.stamina,"charge":player.charge,"cds":player.cds,
 			"ult":player.ult,"ult_age":player.ult_age,"living":alive,"kills":kills,"stats":player.stats,"elapsed":elapsed,"event":EVENT[phase],

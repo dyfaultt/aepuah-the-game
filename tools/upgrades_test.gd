@@ -83,7 +83,10 @@ func start(kind:int,lv:int):
 		expect(rows.size()==2 and not POWERS.NAMES[kind][slot].is_empty(),"upgrade card data")
 		for key in rows:
 			var row=rows[key]
-			expect(row.size()==4 and row[1]!=row[2] and row[2]!=row[3],"distinct values "+key)
+			if kind==2 and slot==2 and key=="Duration":
+				expect(row.size()==4 and row.slice(1)==[20,20,20],"twenty-second swarm at every level")
+			else:
+				expect(row.size()==4 and row[1]!=row[2] and row[2]!=row[3],"distinct values "+key)
 			near(hero.power(slot,key),row[lv],key)
 			expect(POWERS.format_stat(row,lv)==str(row[lv])+row[0],"display units "+key)
 	if lv>1:
@@ -204,33 +207,40 @@ func iggy():
 
 func braeden():
 	position_target(10.9)
+	var origin:Vector3=hero.position
 	hero.cast(1)
-	hero.advance_waves(.05)
-	near(100.-rival.hp,12.+level*6.,"Review Bomb damage")
-	near(rival.stun,[.34,.55,.8][level-1],"Review Bomb stun")
-	near(rival.hit_chain.left,hero.power(1,"Stun"),"opener meter matches Review Bomb upgrade")
-	expect(rival.hit_chain.refreshes==0,"opener preserves ability reset")
-	step(24)
+	near(hero.position.distance_to(origin),0.,"cloud placement does not teleport")
+	near(hero.braeden.cloud_left,7.+level,"Funk Double lifetime")
+	expect(hero.braeden.swap_ready and hero.cds[1]==10.,"cloud offers recast during placement cooldown")
+	near(rival.hp,100.,"cloud placement is not the removed Review Bomb")
+	step((7+level)*60+1)
+	expect(hero.braeden.cloud_left<=0. and not hero.braeden.swap_ready,"cloud and unused recast expire")
 	var radius:float=[5.2,6.5,8.][level-1]
 	position_target(radius+.32)
 	hero.cast(0)
 	near(hero.aura,4.+level,"cloud lifetime")
-	step(1)
+	for i in 28:
+		step(1)
+		if rival.hp<100.:break
 	near(hero.halo.material_override.get_shader_parameter("radius"),radius,"cloud decal radius")
 	near(100.-rival.hp,6.,"cloud edge contact")
 	position_target(radius+.36)
 	step((4+level)*60)
 	expect(rival.hp==100. and not hero.halo,"outside cloud and expired")
-	position_target(10.9)
-	ultimate(6.+2.*level)
-	# The local and remote clouds share a 0.44 s damage clock.
-	var wait_frames:=maxi(1,ceili(hero.tick*60.))
-	step(wait_frames+1)
-	near(hero.double_halo.material_override.get_shader_parameter("radius"),radius,"second cloud radius")
-	near(100.-rival.hp,4.+2.*level,"remote cloud tick")
+	ultimate(20.)
+	expect(hero.is_swarm() and hero.basic_step(0)[0]=="FLY CLAW","ultimate replaces the basic chain")
+	step(34)
+	position_target(7.)
+	hero.hp=40.
+	hero.cast(0)
+	step(50)
+	var damage:float=[26.,32.,38.][level-1]
+	var leech:float=[.18,.22,.26][level-1]
+	near(100.-rival.hp,damage,"Hive Spear damage scales with Q upgrade")
+	near(hero.hp,40.+damage*leech,"Reconstitute scales with ultimate upgrade")
 	rival.spawn_delay=99.
-	step((6+2*level)*60-wait_frames)
-	expect(not hero.halo and not hero.double_halo,"both clouds released")
+	step(1120)
+	expect(not hero.is_swarm() and hero.basic_step(0)[0]=="FLY SWAT","twenty-second form expires to normal basics")
 
 func dylan_m():
 	position_target(2.)

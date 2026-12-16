@@ -103,11 +103,14 @@ func defenses():
 	check(not t.guard and t.stun>0. and t.hit_chain.left<=0.,"guard break keeps its own stun")
 	# A guarded skill can do chip without applying its extra status.
 	pair(2)
+	t.charge=100.
+	t.cast(2)
+	step(34)
 	p.defend(true)
 	step(16)
-	t.cast(1)
-	step(3)
-	check(p.guard and p.hp<100. and p.stun<=0. and p.hit_chain.left<=0.,"guarded Review Bomb has no hit stun")
+	t.cast(0)
+	step(25)
+	check(p.guard and p.hp<100. and p.stun<=0. and p.hit_chain.left<=0.,"guarded Hive Spear has no hit stun")
 	pair(3)
 	p.defend(true)
 	step(16)
@@ -307,6 +310,13 @@ func woven_power(hero:int,slot:int):
 	g.stage_survey()
 	p=g.player
 	pair(4)
+	if hero==2:
+		# Normal cloud placement is utility. The transformed spear is Braeden's
+		# manual damaging ability and spends the same one-extension budget.
+		p.charge=100.
+		p.cast(2)
+		step(34)
+		p.stats.casts=0
 	p.strike()
 	p.cast(slot)
 	var first:=-1
@@ -359,7 +369,7 @@ func run():
 	area()
 	air()
 	for hero in 4:
-		woven_power(hero,[1,0,1,1][hero])
+		woven_power(hero,[1,0,0,1][hero])
 		await process_frame
 	print("HIT CHAIN CHECKS ",checks," failed ",errors)
 	g.queue_free()

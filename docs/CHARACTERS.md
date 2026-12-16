@@ -6,7 +6,7 @@
 
 **Jump to** [Basic attacks](#basic-attacks) · [Abilities and ultimates](#abilities-and-ultimates) · [Defense](#defense-charge-and-damage) · [Combo limits](#what-keeps-a-combo-fair) · [Test a change](#reproduce-and-extend)
 
-Every playable fighter has **four basic attacks in an ordered sequence, two abilities and one ultimate**. The player uses one attack button to advance through the sequence. An ability can have different outcomes on the ground and in the air. Both outcomes belong to the same slot.
+Every playable fighter has **four basic attacks in an ordered sequence, two abilities and one ultimate**. The player uses one attack button to advance through the sequence. An ability can have different outcomes on the ground and in the air. Both outcomes belong to the same slot. Braeden's ultimate temporarily replaces his four basics and Q/F with a swarm moveset on those same inputs.
 
 ![Dylan J, Iggy, Braeden and Dylan M in roster order](../previews/portraits/Heroic-lineup.jpg)
 
@@ -44,6 +44,10 @@ These are the base player values in [`melee.gd`](../game/melee.gd). Duration cov
 | Braeden | 2 | Funk Cloud | 0.41 | 12 | 2.53 | Circle 2.53 m |
 | Braeden | 3 | Tilt Kick | 0.49 | 15 | 2.94 | Line 0.80 m |
 | Braeden | 4 | Rage Quit | 0.68 | 25 | 4.75 | Circle 2.20 m |
+| Braeden · swarm | 1 | Fly Claw | 0.32 | 13 | 2.40 | Arc 70° |
+| Braeden · swarm | 2 | Wing Sweep | 0.38 | 16 | 3.40 | Arc 105° |
+| Braeden · swarm | 3 | Brood Rush | 0.44 | 18 | 4.20 | Line 0.90 m |
+| Braeden · swarm | 4 | Devour | 0.64 | 29 | 5.10 | Circle 2.50 m |
 | Dylan M | 1 | Input | 0.36 | 10 | 4.55 | Line 0.58 m |
 | Dylan M | 2 | Output | 0.40 | 11 | 4.96 | Circle 2.03 m |
 | Dylan M | 3 | Recompile | 0.46 | 15 | 6.20 | Line 0.81 m |
@@ -97,11 +101,26 @@ The [heel animation](../game/style_iggy.gd) and [Twister simulation](../game/igg
 
 | Slot | Base values | Behavior |
 | --- | --- | --- |
-| Q · Personal Space | 14 s cooldown, 5.2 / 6.5 / 8 m radius, 5 / 6 / 7 s duration | Carry a cloud that deals 6 damage every 0.44 s and bypasses normal guard. |
-| F · Review Bomb | 10 s cooldown, 18 / 24 / 30 damage, 0.34 / 0.55 / 0.80 s stun | Target the closest eligible rival in front within 12 m, otherwise aim up to 8 m ahead. A 3.4 m wave spreads from the can. |
-| R · Lord of the Flies | 8 / 10 / 12 s, 6 / 8 / 10 damage per tick | Run two clouds using Q’s radius. The second follows the last can location, falling back to 4 m ahead if absent or beyond 23 m. Overlap deals one tick per target. |
+| Q · Personal Space | 14 s cooldown, 5.2 / 6.5 / 8 m radius, 5 / 6 / 7 s duration | Activate damage around Braeden and his placed F cloud: 6 damage every 0.44 s, bypassing normal guard. Overlap deals one tick per target. |
+| F · Funk Double | 10 s cooldown, 8 / 9 / 10 s cloud life, 12 / 14 / 16 m placement range | Place a second cloud, then recast once to exchange positions with it. Cooldown starts on placement; the swap remains available during cooldown and preserves the cloud's remaining lifetime. |
+| R · Lord of the Flies | 20 s at every level, 18 / 22 / 26% lifesteal | Become a humanoid swarm of flies. Replace the basic chain, Q, F and normal passive for the duration. |
 
-Cloud ticks require clear sight and a height difference of at most 1.24 m. They cannot refresh a combo. Upgrading Q also updates an active cloud. See `refresh_cloud` and `specials` in [`rival.gd`](../game/rival.gd).
+**Normal passive · Funk Buildup.** Clean basic hits add one Funk stack. Normal clouds also add one, at most once per second per target across both clouds. Stacks cap at three and expire after 5 s without an application. At three stacks, the **next clean basic hit** consumes all three for **18 bonus damage**, without applying a new stack on that hit. Cloud ticks never consume stacks. Visible flies trail an affected target. Combat retains the original three ability tiles, with cooldowns, the ultimate timer and the F swap indicator.
+
+Cloud ticks require clear sight and a height difference of at most 1.24 m. They cannot refresh a combo. Upgrading Q also updates an active cloud. A swap is movement, not an invulnerability or invisibility effect.
+
+**F destination cue.** A dashed range arc and route lead to a ground crosshair at the actual placement, swap or blink destination, even without an enemy nearby. Mint and white mean the destination is clear and the ability is ready; amber marks a blocked, out-of-range or unavailable action and gives the reason beside the marker. Its F/RB label shows distance and maximum range. Swarm F also outlines its arrival blast. An off-screen swap cloud gets a compact edge chevron with the same distance and readiness information. These cues follow the destination and do not add a combat HUD panel.
+
+**Swarm form.** Lord of the Flies changes Braeden's visible body and uses **Fly Claw → Wing Sweep → Brood Rush → Devour**. Stamina costs and defender escape rules remain the same. The transformation clears the normal cloud and swap anchor and makes the swarm Q/F available. Each form retains its own cooldowns; normal cooldowns keep counting down during the transformation. Ending the form clears leftover swarm effects and pending swarm actions before returning to the normal kit.
+
+| Swarm slot | Base values | Behavior |
+| --- | --- | --- |
+| Q · Hive Spear | 6 s cooldown, 14 / 16 / 18 m range, 26 / 32 / 38 damage | Project a spear of flies along the aimed attack. |
+| F · Cyclone Shift | 7 s cooldown, 8 / 10 / 12 m blink range, 28 / 34 / 40 arrival damage | Blink and burst in a 3.4 m radius at arrival. Leave a small swarm at departure for 3 s: 2.5 m radius, 4 damage every 0.44 s. |
+
+**Swarm passive · Lifesteal.** Restore 18 / 22 / 26% of actual direct damage dealt by swarm basics, Hive Spear and Cyclone Shift's arrival blast. For a hit affecting several enemies, the largest damage contribution heals at the full rate and the remaining victims contribute at 25% of that rate. Only HP actually removed counts: prevented damage and overkill add no healing. Residual swarms and other automatic damage grant no lifesteal and cannot extend the hit chain. For example, at level 1, a direct attack that removes 20 HP from one victim and 20 HP from another heals **4.5 HP**: `20 × 0.18 + 20 × 0.18 × 0.25`.
+
+Q/F upgrade levels apply to both their normal and swarm versions. The upgrade cards display the current form's names and values. See [`powers.gd`](../game/powers.gd), [`melee.gd`](../game/melee.gd) and [`rival.gd`](../game/rival.gd).
 
 ### Dylan M · kind 3
 
@@ -130,7 +149,7 @@ Manual F can extend a combo. The automatic version cannot. In [`rival.gd`](../ga
 | Standard | 0.53 s | 1.60 s |
 | Long | 0.72 s | 1.95 s |
 
-The first eligible clean hit interrupts the defender. Each connected basic refreshes the window up to the remaining budget. One subsequent manual damaging power from the same attacker can extend that budget by 0.50 s. Its window is at least the basic window plus 0.19 s, subject to the budget. An opening uppercut or Review Bomb instead uses its own stun. Other attackers can deal damage without taking ownership. Pets, automatic helpers, cloud ticks and summons cannot extend the chain.
+The first eligible clean hit interrupts the defender. Each connected basic refreshes the window up to the remaining budget. One subsequent manual damaging power from the same attacker can extend that budget by 0.50 s. Its window is at least the basic window plus 0.19 s, subject to the budget. An opening uppercut instead uses its own stun. Other attackers can deal damage without taking ownership. Pets, automatic helpers, cloud ticks and summons cannot extend the chain. Braeden's Funk bonus belongs to its triggering basic hit; it does not create a second hit-chain extension.
 
 A finisher closes the chain with up to 0.16 s of remaining lock. Release gives 0.30 s of protection from another combo lock. Damage can still land. Airborne basic contact can link the two fighters’ vertical movement briefly. A miss alone cannot sustain a juggle. Wall bounce and timed relaunch in [the historical Combo Lab notes](../COMBOS.md) are ideas only.
 

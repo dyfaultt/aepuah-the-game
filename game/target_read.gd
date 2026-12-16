@@ -1,6 +1,6 @@
 extends Node2D
 ## Local, camera-projected marks. World geometry and damage still own all
-## contact decisions. No HUD state, timers, or per-opponent scene nodes.
+## contact decisions. No per-opponent scene nodes or screen-fixed ability panels.
 const MOVES=preload("res://melee.gd")
 const TOSS=preload("res://toss.gd")
 const FONT=preload("res://art/Anton.ttf")
@@ -35,6 +35,7 @@ var combo_targets:Array=[]
 var combo_spots:Array[Vector2]=[]
 var combo_count:=0
 var damage_bursts:=preload("res://damage_bursts.gd").new()
+var teleport:=preload("res://braeden_teleport_read.gd").new()
 
 func _init():
 	for i in 16:marks.append(Mark.new())
@@ -44,6 +45,7 @@ func _init():
 
 func reset():
 	damage_bursts.reset()
+	teleport.reset()
 	if is_instance_valid(buddy):buddy.end_preview()
 	for h in hits:h.age=DURATION
 	used=0
@@ -51,6 +53,13 @@ func reset():
 	combo_targets.fill(null)
 	buddy=null
 	hide()
+
+func _process(_dt:float):
+	# ActionFX stops its simulation update during pause. Retire the cue here
+	# as well so its last canvas commands do not remain over the pause menu.
+	if teleport.active and not teleport.allowed():
+		teleport.reset()
+		hide()
 
 func pet_hit(pet,target,amount:float):
 	if amount<=0.:return
@@ -70,6 +79,7 @@ func advance(fx,dt:float):
 	if is_instance_valid(buddy):buddy.end_preview()
 	buddy=null
 	if g.mode not in ["game","upgrade"] or not is_instance_valid(g.player):
+		teleport.reset()
 		hide()
 		return
 	camera=g.cam
@@ -81,10 +91,12 @@ func advance(fx,dt:float):
 			h.age+=dt
 			live=true
 	if p.active():
+		teleport.advance(p,dt)
 		_scan(fx,p)
 		_scan_combos(p)
+	else:teleport.reset()
 	damage_bursts.advance(dt)
-	visible=live or used>0 or buddy!=null or combo_count>0 or damage_bursts.active>0
+	visible=live or used>0 or buddy!=null or combo_count>0 or damage_bursts.active>0 or teleport.active
 	if visible:queue_redraw()
 
 func _scan_combos(p):
@@ -144,7 +156,7 @@ func _scan(fx,p):
 	if not committed and not ready and not buddy:return
 	var area:MOVES.Footprint=p.footprint
 	if ready:
-		next.configure(MOVES.STRINGS[p.style][beat],p.gear.reach())
+		next.configure(p.basic_step(beat),p.gear.reach())
 		area=next
 	var limit:float=maxf(area.reach+2.,6. if p.gear.buddy else 4.)
 	for t in p.arena.fighters:
@@ -218,6 +230,7 @@ func read_pet(pet,t)->String:
 	return _defense(t,pet.center)
 
 func _draw():
+	teleport.draw(self,camera)
 	# Always pair color with a word or icon. The labels sit below the feet
 	# so health, damage and healing figures above the head remain clear.
 	for i in used:

@@ -54,6 +54,7 @@ var requested_dir:=Vector3.ZERO
 var combo=0
 var landing=false
 var duel:=preload("res://dylan_combat.gd").new()
+var braeden:=preload("res://braeden_combat.gd").new()
 var casting=0.
 var anchor=Vector3.ZERO
 var swing=0.
@@ -255,8 +256,11 @@ func _reset_state():
 	if helper:
 		helper.hide()
 		helper2.hide()
+	braeden.reset(self)
 
 func xz()->Vector2:return Vector2(position.x,position.z)
+func is_swarm()->bool:return kind==2 and ult>0.
+func basic_step(index:int)->Array:return MOVES.BRAEDEN_SWARM[index] if is_swarm() else MOVES.STRINGS[style][index]
 func active()->bool:return alive and spawn_delay<=0 and not (human and arena.mode=="late")
 func can_hit(other)->bool:
 	if other==self or not other.active():return false
@@ -406,7 +410,7 @@ func jump():
 	velocity.y=duel.jump_speed() if kind==0 else 8.4
 	if human:fx.audio("jump",-4)
 
-func opener_range():return MOVES.STRINGS[style][0][2]*gear.reach()
+func opener_range():return basic_step(0)[2]*gear.reach()
 func action_fraction():return clampf(1.-hitting/hit_length,0.,1.)
 func strike():
 	if duel.active or duel.uppercut>0.:
@@ -474,7 +478,7 @@ var footprint:=MOVES.Footprint.new()
 
 func begin_beat(i):
 	combo=i
-	var step=MOVES.STRINGS[style][i]
+	var step=basic_step(i)
 	model.combo_stage=i
 	move_title=step[0]
 	limb=step[6]
@@ -492,6 +496,7 @@ func begin_beat(i):
 	contact_done=false
 	_clear_weave()
 	lunge=0.
+	if is_swarm() and i==2:lunge=.85
 	aim_target=find_focus()
 	aim()
 	if gear.buddy:gear.buddy.prepare()
@@ -546,6 +551,7 @@ func interrupt_for_hit():
 	if hitting>0. or _follow_left>0.:cancel_chain()
 	else:_clear_weave()
 	duel.interrupt(self)
+	braeden.interrupt()
 	if swing>0.:release_web()
 	if human and kind==0:arena.end_web_hold()
 	if heel_cast:
@@ -635,18 +641,30 @@ func smack():
 	fx.slash(position,attack_dir,attack_range,attack_half,color,style,combo,attack_shape,attack_width,self)
 	sequence=combo+1
 	if human and combo==3:fx.audio("power",-9,1.6)
+	if is_swarm() and combo==3:braeden.sound("hive_finish")
 	if kind==0 and combo==3:
 		projectile=spare_toss
 		projectile.launch(self)
 		return
 	var did_hit=false
+	var leech_total:=0.
+	var leech_strongest:=0.
 	for target in arena.fighters:
 		if not can_hit(target):continue
 		if not covers(target.position,MOVES.BODY_RADIUS) or not arena.sees(self,target):continue
 		var before=target.hp
-		target.take(self,attack_damage,13. if combo==3 else 1.85+combo*.48,false,null,CHAIN.FINISH if combo==3 else CHAIN.MELEE)
+		var clean:bool=not target.guarding(position)
+		var funk_burst:bool=kind==2 and not is_swarm() and clean and target.braeden.funk_for(self)>=braeden.FUNK_MAX
+		target.take(self,attack_damage+(braeden.FUNK_BURST if funk_burst else 0.),13. if combo==3 else 1.85+combo*.48,false,null,CHAIN.FINISH if combo==3 else CHAIN.MELEE)
+		var loss:float=maxf(0.,before-target.hp)
+		leech_total+=loss
+		leech_strongest=maxf(leech_strongest,loss)
+		if loss>0. and clean and kind==2 and not is_swarm():
+			if funk_burst:target.braeden.consume_funk(self)
+			else:target.braeden.add_funk(self)
 		if target.hp<before:did_hit=true
 		if stun>.25:break
+	if is_swarm():braeden.leech(leech_total,leech_strongest)
 	if did_hit and parry_time<=0.:confirm_hit()
 
 func confirm_hit():
@@ -658,6 +676,7 @@ func confirm_hit():
 
 func parried(away:Vector3):
 	duel.interrupt(self)
+	braeden.interrupt()
 	cancel_chain()
 	parry_end=arena.elapsed+PARRY_DURATION
 	parry_time=PARRY_DURATION
@@ -778,6 +797,7 @@ func fined(dmg:float):
 func die(src):
 	if not alive:return
 	alive=false
+	braeden.close()
 	hit_chain.clear()
 	for other in arena.fighters:
 		if other.hit_chain.source==self:other.hit_chain.release()
@@ -828,6 +848,7 @@ func _power_ready(slot:int,wait:=0.)->bool:
 		# The six-frame cooldown edge can round just above .01 seconds.
 		return duel.can_stomp(self) or cds[1]<=wait+.010001
 	if slot==2:return charge>=99.99 and ult<=0.
+	if kind==2:return braeden.ready(slot,wait)
 	if kind==0 and slot==0:
 		return web_chain or webs>0 or (wait>0. and cds[0]<=wait)
 	return cds[slot]<=wait+.01
@@ -854,6 +875,7 @@ func twister_target():
 	return null
 
 func _prepare_cast(slot:int)->bool:
+	if kind==2:return braeden.prepare(slot)
 	if kind!=1 or slot!=2:return true
 	var mark=twister_target()
 	if not mark or gear.flight.on:
@@ -904,9 +926,7 @@ func _activate(slot:int):
 		match kind:
 			0:refresh_webs();cds[1]=0.;stamina=gear.max_hp()
 			2:
-				if last_can==Vector3.ZERO or last_can.distance_to(position)>23.*gear.reach():last_can=position+facing*4.*gear.reach()
-				double_halo=fx.ring(last_can,cloud_radius(),color,0.,true)
-				aura=maxf(aura,ult)
+				braeden.activate(slot)
 			3:tick=0.
 		return
 	if kind==0 and slot==0:
@@ -924,7 +944,7 @@ func _activate(slot:int):
 		model.skill=slot
 		duel.leg(self,follow_up)
 		return
-	else:
+	elif kind!=2:
 		var cd=[[7.,12.],[8.,14.],[14.,10.],[12.,10.]][kind][slot]
 		cds[slot]=cd/gear.stats
 	stats.casts+=1
@@ -943,14 +963,7 @@ func _activate(slot:int):
 			else:
 				arena.echo(self,arena.cast_to(position,facing,6.*gear.reach()))
 		2:
-			if slot==0:aura=power(0,"Duration")
-			else:
-				last_can=arena.cast_to(position,facing,8.*gear.reach())
-				var t=arena.closest(self,12.*gear.reach(),.32)
-				if t!=null:last_can=t.position
-				last_can.y=.03
-				fx.beam(position+Vector3.UP,last_can,color,.36)
-				wave(3.4,power(1,"Damage"),5.,last_can,power(1,"Stun"),true)
+			braeden.activate(slot)
 		3:
 			if slot==0:aura=power(0,"Duration")
 			else:send_helper(false)
@@ -981,12 +994,12 @@ func send_helper(automatic:bool):
 	fx.beam(from_point,endpoint,fx.MINT,helper_duration)
 	flying=helper_duration
 
-func wave(r:float,dmg:float,push:float,center=null,hold=0.,manual:=false):
+func wave(r:float,dmg:float,push:float,center=null,hold=0.,manual:=false,leech:=false):
 	r*=gear.reach()
 	if center==null:center=position
 	fx.ring(center,r,color,.55)
 	fx.burst(center+Vector3.UP*.7,color,12)
-	waves.append({"manual":manual,"origin":center,"hold":hold,"radius":r,"dmg":dmg,"push":push,"age":0.,"crossed":[]})
+	waves.append({"manual":manual,"origin":center,"hold":hold,"radius":r,"dmg":dmg,"push":push,"age":0.,"crossed":[],"leech":leech,"total":0.,"strongest":0.})
 
 func advance_waves(dt):
 	for pulse in waves:
@@ -1008,6 +1021,11 @@ func advance_waves(dt):
 				var origin:Vector3=position if flat(diff).length_squared()<.0025 else pulse.origin
 				var blocked:bool=a.guarding(origin)
 				a.take(self,pulse.dmg,pulse.push,false,origin,CHAIN.POWER if pulse.manual else 0,pulse.hold)
+				if pulse.get("leech",false):
+					var loss:float=maxf(0.,before-a.hp)
+					braeden.leech_increment(pulse.total,pulse.strongest,loss)
+					pulse.total+=loss
+					pulse.strongest=maxf(pulse.strongest,loss)
 				if not blocked and a.hp<before and pulse.hold>0. and a.hit_chain.left<=0. and a.hit_chain.escape<=0.:
 					a.stun=maxf(a.stun,pulse.hold)
 	while waves.size() and waves[0].age>=.38:waves.pop_front()
@@ -1020,33 +1038,13 @@ func refresh_cloud():
 		halo=null
 	if is_instance_valid(double_halo):
 		fx.release(double_halo)
-		double_halo=fx.ring(last_can,cloud_radius(),color,0.,true)
+		double_halo=null
+	if braeden.cloud_left>0.:double_halo=fx.ring(last_can,cloud_radius(),color,0.,true)
 
 func specials(dt):
 	if not waves.is_empty():advance_waves(dt)
 	if kind==2:
-		if aura>0 or ult>0:
-			if not is_instance_valid(halo):halo=fx.ring(position,cloud_radius(),color,0.,true)
-			halo.position=position+Vector3.UP*.12
-			if tick<=0.:
-				tick=.44
-				for a in arena.fighters:
-					if not can_hit(a):continue
-					for j in (2 if ult>0 else 1):
-						var source=position if j==0 else last_can
-						if flat(source-a.position).length()>cloud_radius()+MOVES.BODY_RADIUS or absf(source.y-a.position.y)>1.24:continue
-						if arena.ray(source+Vector3.UP,a.position+Vector3.UP).is_empty():
-							a.take(self,power(2,"Damage per tick") if ult>0 else 6.,.45,true,source)
-							break
-				fx.cloud(position,cloud_radius())
-				fx.burst(position+Vector3.UP*1.1,color,5)
-				if ult>0:fx.burst(last_can+Vector3.UP,color,5)
-		elif is_instance_valid(halo):
-			fx.release(halo)
-			halo=null
-		if ult<=0 and is_instance_valid(double_halo):
-			fx.release(double_halo)
-			double_halo=null
+		braeden.step(dt)
 	if kind==3:
 		fx.present(helper,aura>0 or ult>0)
 		if helper.visible:
@@ -1066,6 +1064,7 @@ func specials(dt):
 
 func advance(dt:float):
 	if not alive:return
+	braeden.advance_marks(dt)
 	health.advance(dt)
 	if spawn_delay>0:spawn_delay-=dt
 	visible=active()
@@ -1318,6 +1317,9 @@ func advance(dt:float):
 	model.vertical_speed=velocity.y
 	var camera_d2=0. if human else arena.cam.global_position.distance_squared_to(position)
 	model.set_distance(camera_d2)
+	model.swarm_form=is_swarm()
+	model.local_player=human and not arena.autoplay
+	model.funk_stacks=braeden.max_funk()
 	model.pose(dt,speed,is_on_floor(),act,pct)
 	if heel_cast:heel_cast.after_pose()
 	# The sound and dirt follow the shoe making contact, including when
