@@ -133,14 +133,12 @@ func _basic_readout(h,a):
 
 func _status(h,a):
 	var v=a.vibe
-	var ready:bool=v.cooldown<=0. and a.silence<=0.
+	var ready:bool=a.silence<=0.
 	if a.ult<=0.:
 		var tint:=CYAN if ready else DIM
 		h._bar(26,586,254 if ready else 209,40,Color(INK,.95),10)
 		h._keycap("KEY X" if h.pad else "X",65,606,55 if h.pad else 39,tint)
-		h._copy("Prompt Engineering" if ready else "Locked" if a.silence>0. else "Ready in %.1fs"%v.cooldown,99,606,17,WHITE,false,163 if ready else 119)
-		if not ready:
-			h.draw_rect(Rect2(41,622,174*(1.-clampf(v.cooldown/8.,0.,1.)),3),CYAN)
+		h._copy("Prompt Engineering" if ready else "Locked",99,606,17,WHITE,false,163 if ready else 119)
 	var y:=609. if a.ult>0. else 563.
 	if v.shield>0.:
 		h._bar(35,y-16,178,32,Color(INK,.94),8)
@@ -267,7 +265,7 @@ func _terminal(h,v,age:float):
 		var selected:=active==i
 		var loading:=smoothstep(.08+.036*i,.21+.036*i,age) if not s else 1.
 		var dx:=roundf(x-(1.-loading)*19.+(4.+beat*4. if selected else 0.))
-		var ok:bool=v.available(0) if i==0 else v.available(1) if i==2 else v.available(0) or v.available(1)
+		var blocked:String=v.command_blocked(COMMANDS[i])
 		if selected:
 			h._bar(dx+8,at-18,386,36,c,9.)
 			h._bar(dx+398,at-18,13,36,c,7.)
@@ -280,7 +278,7 @@ func _terminal(h,v,age:float):
 		var help:="Block 1 hit · up to %d s"%v.ARMOR_TIME
 		if i==1:help="Fetch nearest loot · %d m"%v.SEEK_RANGE
 		if i==2:help="Nearest · %d × %d dmg · %d m"%[v.ATTACK_TICKS,v.ATTACK_DAMAGE,v.ATTACK_RANGE]
-		h._copy(help if ok else "Agent unavailable",dx+159,at,16,INK if selected else WHITE if ok else DIM,false,222)
+		h._copy(blocked if blocked else help,dx+159,at,16,INK if selected else DIM if blocked else WHITE,false,222)
 	if boot<1.:return
 	h.draw_line(Vector2(x+13,y+251),Vector2(x+397,y+251),Color("364962"),1.)
 	if _error:

@@ -43,7 +43,7 @@ Use **core rules** as the default for ordinary changes. A request to tune damage
 | Ability 1 | Q / LB, slot 0 | One named power with three levels. It can use charges or a cooldown. |
 | Ability 2 | F / RB, slot 1 | A second named power with three levels. It can change based on stance or movement. |
 | Ultimate | R / LT, slot 2 | A signature action with three levels, paid for with a full ultimate meter. |
-| Dylan M’s passive | Keyboard X, type, Enter | Prompt Engineering shares Claude and Codex with the combat kit. One successful command starts the 8 s cooldown for all three. |
+| Dylan M’s passive | Keyboard X, type, Enter | Prompt Engineering shares Claude and Codex with the combat kit. Typing has no time limit or command cooldown. Press X again immediately after submitting. Each task still requires a free assistant. |
 
 ### What counts toward the limit
 

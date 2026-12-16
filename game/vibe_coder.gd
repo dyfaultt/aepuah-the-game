@@ -1,6 +1,6 @@
 extends RefCounted
 ## A fighter owns this state. Helpers are targetable projections, never roster
-## entries. All clocks, including typing, delivery and F holds, use match time.
+## entries. Typing is untimed. Deliveries and F holds use match time.
 const POWERS=preload("res://vibe_powers.gd")
 const VISUALS=preload("res://vibe_fx.gd")
 const SWAP_TIME:=.35
@@ -35,7 +35,6 @@ var shield:=0.
 var typing:=false
 var typed:=""
 var error:=""
-var cooldown:=0.
 var notice:=""
 var notice_time:=0.
 var hold:=0.
@@ -85,7 +84,6 @@ func reset():
 	hp.fill(LIFE)
 	respawn.fill(0.)
 	shield=0.
-	cooldown=0.
 	notice=""
 	notice_time=0.
 	a.model.vibe_smack=false
@@ -153,9 +151,6 @@ func interrupted():
 	cancel_input()
 
 func _open():
-	if cooldown>0.:
-		say("Terminal ready in %.1f s"%cooldown,.72)
-		return
 	if not a.ready_to_act() or a.silence>0. or a.ult>0. or a.gear.flight.on:
 		say("Terminal unavailable",.72)
 		return
@@ -229,34 +224,42 @@ func masks(key:int)->bool:
 func can_recast()->bool:
 	return not typing and a.active() and p.target!=null and not a.item_busy() and a.stun<=0. and a.silence<=0. and a.dodge<=0. and not a.guard
 
+# The next prompt can start immediately. Check the assignment both while
+# drawing the laptop and at submission, since an agent can return as we type.
+func command_blocked(command:String)->String:
+	match command:
+		"shield":
+			if shield>0.:return "Shield already active"
+			if not available(0):return "Claude unavailable"
+		"seek":
+			if _courier>=0:return "Delivery in progress"
+			if free_agents()==0:return "Both agents busy"
+		"attack":
+			if not available(1):return "Codex unavailable"
+	return ""
+
 func submit():
 	if not typing:return
 	if a.silence>0. or not a.active() or a.stun>0. or a.item_busy():
 		interrupted()
 		return
-	error=""
-	match typed:
-		"shield":
-			if not available(0):error="Claude unavailable"
-			elif shield>0.:error="Shield already active"
-			else:
+	error=command_blocked(typed)
+	if error.is_empty():
+		match typed:
+			"shield":
 				shield=ARMOR_TIME
 				say("Shield online")
-		"seek":
-			if _courier>=0:error="Delivery in progress"
-			elif not available(0) and not available(1):error="Both agents busy"
-			elif not seek(0 if available(0) else 1):error="No visible loot within %d m"%SEEK_RANGE
-			else:say("Retrieving loot")
-		"attack":
-			if not available(1):error="Codex unavailable"
-			elif not attack():error="No enemy within %d m"%ATTACK_RANGE
-			else:say("Codex dispatched")
-		_:error="Try shield, seek or attack"
+			"seek":
+				if seek(0 if available(0) else 1):say("Retrieving loot")
+				else:error="No visible loot within %d m"%SEEK_RANGE
+			"attack":
+				if attack():say("Codex dispatched")
+				else:error="No enemy within %d m"%ATTACK_RANGE
+			_:error="Try shield, seek or attack"
 	if error!="":
 		a.fx.audio("vc_glitch",-12.,1.65)
 		return
 	_cue(typed)
-	cooldown=8.
 	typing=false
 	event("enter",a.position,a.position)
 	typed=""
@@ -455,7 +458,6 @@ func step_for(beat:int)->Array:
 func update(dt:float):
 	cue_age+=dt
 	framing=move_toward(framing,1. if typing else 0.,dt*5.7)
-	cooldown=maxf(0.,cooldown-dt)
 	notice_time=maxf(0.,notice_time-dt)
 	shield=maxf(0.,shield-dt)
 	_priority=maxf(0.,_priority-dt)

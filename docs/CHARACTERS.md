@@ -17,7 +17,7 @@ Every playable fighter has **four basic attacks in an ordered sequence, two abil
 | Basic attacks 1–4 | Left click | RT | Tap for the first two beats. Press again during the sequence or hold to continue. Beat four finishes the sequence. |
 | First ability | Q | LB | Slot 0. Dylan J distinguishes a tap on a rival from a hold on scenery. |
 | Second ability | F | RB | Slot 1. Dylan J checks whether he is grounded. Dylan M can tap or hold again once Codex attaches. |
-| Dylan M’s passive | X, then a command and Enter | Keyboard required | Prompt Engineering assigns one helper task. All three commands share one timer. |
+| Dylan M’s passive | X, then a command and Enter | Keyboard required | Prompt Engineering assigns one task at a time to a free assistant. There is no command cooldown. |
 | Ultimate | R | LT | Slot 2. Requires a full meter and no active ultimate. |
 | Guard and parry | Hold right click | Hold Y | Shared defense. Face the incoming attack. |
 | Dodge | Ctrl or double-tap Shift within 0.30 s | B | Roll on the ground or dash once per jump. |
@@ -120,7 +120,7 @@ Outside Night Shift, the HUD shows **100% DMG** with two free assistants and **7
 
 #### Prompt Engineering
 
-Press **X** during combat to open the laptop. Dylan stands still while you type. Use **Backspace** to correct a typo, **Enter** to submit or **Esc** to cancel. Damage interrupts typing. The **8 s shared cooldown** starts only when a command succeeds. The game recognizes these three local commands without an internet connection.
+Press **X** during combat to open the laptop. Take as long as you like to type. Dylan stands still, combat continues and damage interrupts typing. Use **Backspace** to correct a typo, **Enter** to submit or **Esc** to cancel. Press **X** again immediately after submitting. Each command still needs an available assistant, and active effects keep their own timers. The game recognizes these three local commands without an internet connection.
 
 | Command | Assistant | Result |
 | --- | --- | --- |

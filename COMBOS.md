@@ -9,7 +9,7 @@ Pick any fighter on the roster and press **C** or **D-pad up**. The lab puts a s
 These drills use the [Vibe Coder build](README.md#mac-export-and-release). The 0.15.0 comparisons below record the earlier kits.
 
 1. Choose **4**, then **C**. Press **P** between drills to restore the agents, full ultimate meter and one Protein Powder pickup.
-2. Press **X**, type a command and press **Enter**. Try each command in a fresh attempt.
+2. Press **X** and take as long as you need to type. Combat continues and damage interrupts typing. Submit with **Enter**, then press **X** immediately to give another free assistant a task. Try these commands in the lab.
    - `seek` searches up to 90 m. Watch the assistant fly out and return more slowly with the Protein Powder. Press **E** to claim it.
    - For `attack`, press **B** until the partner is set to **Stand**. Codex can reach a visible rival within 65 m and land six hits for 42 base damage.
    - Select **Counter** and **Close**, use `shield`, then tap attack once. The shield blocks the first reply and expires after 12 s if unused.
