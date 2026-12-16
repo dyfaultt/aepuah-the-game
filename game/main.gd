@@ -290,6 +290,8 @@ func set_mode(m:String):
 		upgrade_box.reserved=0.
 		upgrade_box=null
 	mode=m
+	# Only the opaque room browser can skip drawing the entire 3D campus.
+	get_viewport().disable_3d=m=="lan_lobby"
 	if mode!="game":fx.quiet_web()
 	summons.set_mode(m)
 	if m=="result" and player:player.gear.flight.reset()
@@ -962,7 +964,7 @@ func camera_step(dt):
 	var flow:=dylan_view.travel if dj else 0.
 	var rush:=dylan_view.speed if dj else 0.
 	swing_view=lerpf(swing_view,1. if player.swing>0. or player.web_coast else 0.,1.-exp(-dt*5.5))
-	var grounded:bool=lan_match.replica.grounded(player) if lan_match else player.is_on_floor()
+	var grounded:bool=player.visual_grounded()
 	var aerial=player.twister!=null or (not grounded and player.swing<=0. and not player.gear.flight.on)
 	# Leave room above the opponent as the funnel opens. Never turn the
 	# player's aim with the spinning character.
@@ -1318,10 +1320,7 @@ func events(dt):
 		player.restore(15.)
 		fx.audio("loot")
 		announce("CHECKED IN!   +28 ULT")
-	var light=smoothstep(80.,248.,elapsed)
-	if absf(fx.last_dusk-light)>.024:
-		fx.lighting(light)
-		campus.set_dusk(light)
+	match_lighting(smoothstep(80.,248.,elapsed))
 	for c in pickups:
 		if c.used or c.at.distance_squared_to(player.position)>4900.:continue
 		var n=c.node.beacon
@@ -1333,6 +1332,11 @@ func events(dt):
 			fx.release(e.node)
 			echoes.remove_at(i)
 		else:e.node.pose(dt,0.,true,"cast",.6)
+
+func match_lighting(light:float):
+	if absf(fx.last_dusk-light)>.024:
+		fx.lighting(light)
+		campus.set_dusk(light)
 
 func tick(dt):
 	campus.rooms.update(player,dt)
@@ -1448,14 +1452,16 @@ func update_hud():
 	if mode=="tour":d.merge(tour.labels())
 	if is_instance_valid(player):
 		active_marks.clear()
-		var goal=ground(DEST[phase])+Vector3.UP*3.5
-		var way=cam.unproject_position(goal)
-		if cam.is_position_behind(goal):
-			way=Vector2(34 if cam.to_local(goal).x<0 else 1406,402)
+		var way:=Vector2.ZERO
+		if not lan_match:
+			var goal=ground(DEST[phase])+Vector3.UP*3.5
+			way=cam.unproject_position(goal)
+			if cam.is_position_behind(goal):
+				way=Vector2(34 if cam.to_local(goal).x<0 else 1406,402)
 		var active_hits:=0
 		for a in fighters:
 			if a.hit_chain.source==player:active_hits=maxi(active_hits,a.hit_chain.hits)
-			if a!=player and a.active() and a.sees_player:active_marks.append(a.xz())
+			if a!=player and (a.alive if lan_match else a.active() and a.sees_player):active_marks.append(a.xz())
 		if loot_dirty:
 			heal_marks.clear()
 			for c in med_pads:

@@ -334,7 +334,7 @@ func _aim(cue:Surface,at:Vector3,facing:Vector3,offset:float,actor):
 			ink.set_shader_parameter("air",Vector4.ZERO)
 		return
 	if cue.mesh!=air_grid:cue.mesh=air_grid
-	var down:float=MOVES.FLOOR_DOWN if actor.is_on_floor() else MOVES.AIR_DOWN
+	var down:float=MOVES.FLOOR_DOWN if actor.visual_grounded() else MOVES.AIR_DOWN
 	var y:=at.y-cue.position.y
 	var limits:=Vector4(y-down,y+MOVES.UP,y+1.,smoothstep(.18,.47,at.y-floor_y))
 	if cue.family==STRIKE_ZONE:
@@ -368,7 +368,7 @@ func _footprint(at:Vector3,facing:Vector3,r:float,arc:float,c:Color,accent:Color
 	var impact:=combo>=0
 	var pattern:=LANE if shape=="line" else DISC if shape=="circle" else FAN
 	var offset:=r-width if pattern==DISC else 0.
-	var lift:=height+maxf(0.,at.y-.12) if not actor or not actor.is_on_floor() else height
+	var lift:=height+maxf(0.,at.y-.12) if not actor or not actor.visual_grounded() else height
 	var cue=_surface(at,facing,arc,r,life,c,accent,MELEE if impact else LEAD,lift,slant,
 		STRIKE_ZONE if pattern!=FAN else WAVE,reserved)
 	if cue==null:return null

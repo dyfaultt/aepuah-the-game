@@ -200,6 +200,8 @@ func receive(snapshot:Dictionary):
 func _ring():
 	g.time=ROUND_SECONDS-g.elapsed
 	g.phase=clampi(int(g.elapsed/40.),0,3)
+	# The shorter LAN round reaches the solo sunset as the ring settles.
+	g.match_lighting(smoothstep(40.,120.,g.elapsed))
 	# End on the south path, away from the fountain's solid center.
 	g.zone=Vector2.ZERO.lerp(FINISH,smoothstep(35.,120.,g.elapsed))
 	g.radius=lerpf(OPEN_RADIUS,.35,smoothstep(10.,ROUND_SECONDS,g.elapsed))
@@ -309,7 +311,4 @@ func hud(data:Dictionary):
 	data.banner="TWISTER!   DODGE ON LANDING" if cast and cast.target==g.player else ""
 	data.fine=""
 	data.kills=g.player.stats.kills
-	data.bots=[]
-	for a in g.fighters:
-		if a!=g.player and a.alive:data.bots.append(a.xz())
 	if not g.player.alive or menu_open or finished:data.mode="lan_overlay"

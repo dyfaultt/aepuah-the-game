@@ -29,6 +29,7 @@ class Track:
 	var fraction:float
 	var floor:bool
 	var remaining:=0.
+	var age:=0.
 
 # The camera reads these fields during both phases of a tornado. Creating a
 # live Twister here would also run its cast, collision and damage logic.
@@ -48,7 +49,9 @@ var tracks:Dictionary={}
 
 func clear():
 	for a in tracks:
-		if is_instance_valid(a):a.clear_twister()
+		if is_instance_valid(a):
+			a.clear_move()
+			a.clear_twister()
 	tracks.clear()
 
 func grounded(a)->bool:
@@ -126,6 +129,7 @@ func receive(a,d:PackedFloat32Array):
 	t.yaw=d[YAW]
 	t.fraction=d[FRACTION]
 	t.remaining=INTERVAL
+	t.age=0.
 	if first or a.position.distance_squared_to(t.goal)>144.:
 		a.position=t.goal
 		a.rotation.y=t.yaw
@@ -215,9 +219,12 @@ func _melee(a,d:PackedFloat32Array,bits:int):
 	a.combo=int(d[COMBO])
 	a.model.combo_stage=a.combo
 	a.attack_dir=Vector3(d[DIR_X],0.,d[DIR_Z])
-	if began or (a.hitting<=0. and a.cue):a.clear_move()
-	if a.hitting<=0. or not a.alive:return
+	if a.hitting<=0. or not a.alive:
+		if a.cue or not a.assistants.is_empty():a.clear_move()
+		return
 	if began:
+		a.clear_move()
+		a.previous_limb=Vector3.ZERO
 		var step:Array=MOVES.STRINGS[a.style][a.combo]
 		a.hit_length=step[1]
 		a.move_title=step[0]
@@ -228,7 +235,8 @@ func _melee(a,d:PackedFloat32Array,bits:int):
 			a.cue=a.fx.tell(a.position,a.attack_dir,area.reach,area.half,a.color,a.hit_length*MOVES.RELEASE,a,area.shape,area.width)
 		if a==a.arena.player:a.fx.audio("miss",-8.)
 	if (began and a.contact_done) or released:
-		a.clear_move()
+		# The ground warning ends on contact. The spirits fade through recovery.
+		a.clear_cue()
 		var area=a.footprint
 		a.fx.slash(a.position,a.attack_dir,area.reach,area.half,a.color,a.style,a.combo,area.shape,area.width,a)
 
@@ -317,6 +325,10 @@ func render(a,dt:float):
 	var t:Track=tracks[a]
 	# Walk from the currently displayed transform to this sample over one
 	# send interval. Hold the last position on packet loss, without drifting.
+	t.age+=dt
+	# Tolerate a few missed updates, then stop running in place or emitting
+	# repeated trails and footsteps until a fresh pose arrives.
+	var stale:=t.age>INTERVAL*5.
 	var old:Vector3=a.position
 	var old_phase:float=a.pose_fraction
 	var blend:=minf(1.,dt/maxf(.00001,t.remaining))
@@ -329,14 +341,16 @@ func render(a,dt:float):
 	var eye:Vector3=a.arena.cam.global_position
 	var local:bool=a==a.arena.player
 	var distance:=eye.distance_squared_to(a.position)
-	var speed:Vector3=Vector3.ZERO if a.twister else a.flat(a.velocity)
+	var speed:Vector3=Vector3.ZERO if stale or a.twister else a.flat(a.velocity)
 	a.model.step_vec=a.basis.inverse()*speed
 	a.model.vertical_speed=a.velocity.y
 	if a.duel.active or a.swing>0.:
 		var point:Vector3=a.duel.point(a.duel.target) if a.duel.active else a.anchor
 		a.model.web_direction=a.basis.inverse()*(point-a.position-a.web.CHEST)
 	a.model.set_distance(0. if local else distance)
-	a.model.pose(dt,speed.length(),t.floor,a.pose_action,a.pose_fraction)
+	var pace:=speed.length()
+	a.model.pose(dt,pace,t.floor,a.pose_action,a.pose_fraction)
+	if not stale and distance<900.:a.pose_effects(pace,t.floor,distance)
 	if a.heel_cast and a.pose_action=="heels":
 		for i in TWISTER.HEELS.CLICKS.size():
 			var beat:float=TWISTER.HEELS.CLICKS[i]/TWISTER.HEELS.DURATION
@@ -363,13 +377,16 @@ func render(a,dt:float):
 		a.rope.material_override.set_shader_parameter("sag",0. if a.duel.active or not a.web.caught else minf(.64,a.web.slack*3.4)*(1.-tension))
 	if a.halo:a.halo.position=a.position+Vector3.UP*.12
 	if a.kind==3:
+		if not stale and distance<900. and a.hitting>0. and a.pose_action=="hit" and a.pose_fraction<.76:
+			a.move_assistants(a.pose_fraction)
+		elif not a.assistants.is_empty():a.clear_assistants()
 		if a.helper.visible:
 			a.helper.position.y=1.4+.12*sin(a.arena.elapsed*6.)
 			a.helper.look_at(eye,Vector3.UP,true)
 		if a.flying>0.:
 			a.helper2.position=a.from_point.lerp(a.endpoint,1.-a.flying/a.helper_duration)
 			a.helper2.look_at(eye,Vector3.UP,true)
-	if a.dodge>0.:a.fx.afterimages.sample(a,dt)
-	if distance<1600.:a.fx.thrusters(a,dt)
+	if not stale and a.dodge>0.:a.fx.afterimages.sample(a,dt)
+	if not stale and distance<1600.:a.fx.thrusters(a,dt)
 	a.backing.visible=not local and distance<484. and a.arena.ray(eye,a.position+Vector3.UP).is_empty()
 	if a.backing.visible:a.backing.display(a.hp,a.gear.max_hp(),a.health,eye)

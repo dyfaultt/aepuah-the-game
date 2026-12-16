@@ -262,6 +262,12 @@ func _reset_state():
 
 func xz()->Vector2:return Vector2(position.x,position.z)
 func active()->bool:return alive and spawn_delay<=0 and not (human and arena.mode=="late")
+
+# Guest bodies follow snapshots and never run move_and_slide locally. Use
+# the host's floor bit for presentation while keeping collision authoritative.
+func visual_grounded()->bool:
+	return arena.lan_match.replica.grounded(self) if arena.lan_match else is_on_floor()
+
 func can_hit(other)->bool:
 	if other==self or not other.active():return false
 	if summon_type!="":return other==quarry
@@ -503,23 +509,21 @@ func begin_beat(i):
 		lunge=clampf(flat(aim_target.position-position).length()-1.35,0.,.32)
 	previous_limb=Vector3.ZERO
 	cue=fx.tell(position,attack_dir,attack_range,attack_half,color,hit_length*MOVES.RELEASE,self,attack_shape,attack_width)
-	if kind==3:
-		for j in (2 if i>=2 else 1):
-			var assistant=fx.ghost(fx.props,fx.MINT if (j+i)%2 else fx.ORANGE)
-			assistants.append(assistant)
-		move_assistants()
+	if kind==3:move_assistants(action_fraction())
 	if human:fx.audio("miss",-8,[1.22,1.06,1.15,.77][combo])
 
-func move_assistants():
-	var progress=action_fraction()
+func move_assistants(progress:float):
+	if assistants.is_empty():
+		for j in (2 if combo>=2 else 1):
+			assistants.append(fx.ghost(fx.props,fx.MINT if (j+combo)%2 else fx.ORANGE))
 	var out=smoothstep(.12,MOVES.RELEASE,progress)
-	var center=attack_range-attack_width if attack_shape=="circle" else attack_range
+	var center=footprint.reach-footprint.width if footprint.shape=="circle" else footprint.reach
 	var casting_pos=position+Vector3.UP*1.22
 	for i in assistants.size():
 		var ghost=assistants[i]
 		var side=-1. if (i+combo)%2 else 1.
 		var lateral=attack_dir.cross(Vector3.UP)*side
-		var lane=attack_width*(.54 if assistants.size()==2 else 0.)
+		var lane=footprint.width*(.54 if assistants.size()==2 else 0.)
 		ghost.position=casting_pos+attack_dir*lerpf(.24,center,out)+lateral*lerpf(.66,lane,out)
 		ghost.position.y+=sin(out*PI)*.32-.42*out
 		ghost.scale=Vector3.ONE*maxf(.01,.68*(1.-smoothstep(.49,.76,progress)))
@@ -529,11 +533,17 @@ func move_assistants():
 			var head=ghost.position
 			fx.limb_trail(head-attack_dir*.19,head,fx.MINT if side>0 else fx.ORANGE)
 
-func clear_move():
+func clear_cue():
 	if is_instance_valid(cue):fx.release(cue)
 	cue=null
+
+func clear_assistants():
 	for ghost in assistants:fx.release(ghost)
 	assistants.clear()
+
+func clear_move():
+	clear_cue()
+	clear_assistants()
 
 func cancel_chain():
 	if gear.buddy:gear.buddy.cancel()
@@ -574,11 +584,10 @@ func melee_step(dt):
 		return
 	hitting=maxf(0.,hitting-dt)
 	if not contact_done:aim()
-	if not assistants.is_empty():move_assistants()
+	if not assistants.is_empty():move_assistants(action_fraction())
 	if not contact_done and action_fraction()>=MOVES.RELEASE:
 		contact_done=true
-		if is_instance_valid(cue):fx.release(cue)
-		cue=null
+		clear_cue()
 		smack()
 		if stun>.25:return
 	# Finishers complete their whole recovery, including the barbell release.
@@ -1320,23 +1329,14 @@ func advance(dt:float):
 		pct=clampf(ult_age/TWISTER.HEELS.DURATION,0.,1.)
 	model.step_vec=basis.inverse()*flat(velocity)
 	model.vertical_speed=velocity.y
-	var camera_d2=0. if human else arena.cam.global_position.distance_squared_to(position)
-	model.set_distance(camera_d2)
+	var camera_d2=0. if self==arena.player else arena.cam.global_position.distance_squared_to(position)
+	# LAN host simulates every human with a full rig, even off camera.
+	model.set_distance(0. if human else camera_d2)
 	pose_action=act
 	pose_fraction=pct
 	model.pose(dt,speed,is_on_floor(),act,pct)
 	if heel_cast:heel_cast.after_pose()
-	# The sound and dirt follow the shoe making contact, including when
-	# accelerating or changing pace. The evasion skid has its own timing.
-	if model.gait.plant>=0 and speed>.66 and is_on_floor() and act in ["run","block"] and model._landing<=0.:
-		var side:int=model.gait.plant
-		if human:
-			var force:=smoothstep(1.,8.8,speed)
-			fx.audio("step",-15.+6.*force,(.962 if side==0 else 1.029)+.046*force)
-		if speed>2. and camera_d2<324. and not (human and (arena.first_person or arena.campus.rooms.active_site!="")):
-			var contact:Vector3=model.limb_global("foot_l" if side==0 else "foot_r")
-			contact.y=position.y
-			fx.dust(contact,velocity,"step")
+	if camera_d2<900.:pose_effects(speed,is_on_floor(),camera_d2)
 	if swing>0. or duel.active:
 		var hand:Vector3=model.hand_global()
 		var tip:Vector3=duel.tip(self,hand) if duel.active else web.tip(self,hand)
@@ -1347,11 +1347,6 @@ func advance(dt:float):
 		rope.material_override.set_shader_parameter("stress",load)
 	if gear.active in gear.LOOT.CAPES:gear.flight.after_move(dt)
 	if dodge>0.:fx.afterimages.sample(self,dt)
-	if camera_d2<900. and act=="hit" and pct>.15 and pct<.73:
-		var pt=model.limb_global(limb)
-		if previous_limb!=Vector3.ZERO and previous_limb.distance_to(pt)>.014:
-			fx.limb_trail(previous_limb,pt,color)
-		previous_limb=pt
 	if kind<4 and camera_d2<1600.:fx.thrusters(self,dt)
 	if self!=arena.player:
 		var d2=arena.player.position.distance_squared_to(position)
@@ -1360,3 +1355,22 @@ func advance(dt:float):
 		backing.visible=d2<324. and sees_player
 		if backing.visible:
 			backing.display(hp,gear.max_hp(),health,arena.cam.global_position)
+
+# Sample the displayed rig after posing. On guests, only the snapshot knows
+# whether the fighter is grounded. Local footsteps follow the planted shoe.
+func pose_effects(speed:float,grounded:bool,camera_d2:float):
+	if model.gait.plant>=0 and speed>.66 and grounded and pose_action in ["run","block"] and model._landing<=0.:
+		var side:int=model.gait.plant
+		var local:bool=self==arena.player
+		if local:
+			var force:=smoothstep(1.,8.8,speed)
+			fx.audio("step",-15.+6.*force,(.962 if side==0 else 1.029)+.046*force)
+		if speed>2. and camera_d2<324. and not (local and (arena.first_person or arena.campus.rooms.active_site!="")):
+			var contact:Vector3=model.limb_global("foot_l" if side==0 else "foot_r")
+			contact.y=position.y
+			fx.dust(contact,velocity,"step")
+	if pose_action=="hit" and hitting>0. and pose_fraction>.15 and pose_fraction<.73:
+		var pt=model.limb_global(limb)
+		if previous_limb!=Vector3.ZERO and previous_limb.distance_to(pt)>.014:
+			fx.limb_trail(previous_limb,pt,color)
+		previous_limb=pt

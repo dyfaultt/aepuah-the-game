@@ -32,12 +32,12 @@
 
 ### Four-player LAN
 
-Choose the [four-player playtest](https://github.com/dyfaultt/aepuah-the-game/releases/tag/v0.16.1-lan.1) download for each laptop. The Mac and Windows builds are designed to share a room. All four players should use the same release. The **0.16.1** solo download has no multiplayer lobby.
+Choose the [four-player playtest](https://github.com/dyfaultt/aepuah-the-game/releases/tag/v0.16.1-lan.2) download for each laptop. The Mac and Windows builds are designed to share a room. All four players should use the same release. The **0.16.1** solo download has no multiplayer lobby.
 
 | Download | What to open |
 | --- | --- |
-| [Mac ZIP · Apple silicon and Intel](https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1-lan.1/AEPUAH-Four-Player-LAN-macOS.zip) | Unzip and open **AEPUAH! Four Player LAN.app**. The app is locally signed and has not been notarized by Apple. |
-| [Windows x64 ZIP](https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1-lan.1/AEPUAH-Four-Player-LAN-Windows-x64.zip) | Choose **Extract All** and open **AEPUAH-Four-Player-LAN.exe** in the extracted folder. Keep the `.pck` file beside it. The executable is unsigned and has yet to be tested on Windows. |
+| [Mac ZIP · Apple silicon and Intel](https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1-lan.2/AEPUAH-Four-Player-LAN-macOS.zip) | Unzip and open **AEPUAH! Four Player LAN.app**. The app is locally signed and has not been notarized by Apple. |
+| [Windows x64 ZIP](https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1-lan.2/AEPUAH-Four-Player-LAN-Windows-x64.zip) | Choose **Extract All** and open **AEPUAH-Four-Player-LAN.exe** in the extracted folder. Keep the `.pck` file beside it. The executable is unsigned. Frame rates on Windows GPUs are still unmeasured. |
 
 1. Connect all four laptops to the same trusted Wi-Fi and allow local network access if prompted. LAN builds open **Play With Friends**. From the source roster, press **L** or click **4-Player LAN**.
 2. One player chooses **Host Game** (H) and tells the others the room name, for example **ORANGE 351**. The host also plays.
@@ -47,6 +47,8 @@ Choose the [four-player playtest](https://github.com/dyfaultt/aepuah-the-game/re
 ![Play With Friends lobby with the four character choices and room controls](docs/lan-lobby.png)
 
 Use **WASD** to move, the mouse to aim, left click to attack, right click to guard, **Space** to jump, **Shift** to sprint and **Ctrl** to dodge. **Q / F** use your abilities and **R** activates your ultimate at full charge. Everyone fights with their base kit. There are no pickups or check-ins. **Esc** opens your own menu while combat continues.
+
+For smoother play, run one copy of the game per laptop. Give the first launch time to compile shaders. If fullscreen feels slow, press **F11** to switch to a window. [See the four-player fight at sunset](docs/lan-match.png).
 
 After elimination, **Space** switches between survivors. Keep the host app open even when the host is out. At results, choose **Play Again** (Enter) to vote for a rematch. Four votes restart the fight. The host can use **Change Fighters** (C) to return everyone to the room.
 
@@ -364,6 +366,18 @@ unzip -q AEPUAH-Four-Player-LAN-Windows-x64.zip -d "$win_dir"
 The runner checks discovery, lobby state and input handling, then launches four separate game processes for two rounds. Look for four `LAN MATCH CHECKS` summaries ending in `failed []`. The test covers a guest eliminating the host, spectating, agreement on the winner, a rematch, storm damage and a return to the 24-fighter solo setup.
 
 These processes communicate over loopback on one computer. On four physical laptops, verify Wi-Fi discovery, direct join, system permission prompts, aiming and movement under real latency, and matching results on every screen. Include Windows x64 and macOS in the same room for a cross-platform check.
+
+#### Measure LAN frame times on Mac
+
+Run [benchmark-lan.sh](tools/benchmark-lan.sh) on an idle Mac. Pass the exported app to test a download, or omit the app path to use the imported project.
+
+```sh
+./tools/benchmark-lan.sh 'AEPUAH! Four Player LAN.app' --sunset
+```
+
+The script opens one muted 1280 × 720 window at a time with the normal graphics settings and frame cap. The host and guest runs each connect four local processes, three of which run without graphics. The script stages a plaza fight, warms up for three game seconds and samples eight seconds of frame times. It also runs solo as a separate reference. Solo has 20 rookies, different opponent behavior and a larger ring, so the difference in FPS cannot isolate networking cost.
+
+Look for the average FPS, the 95th and 99th percentile frame times, frames over 33 ms and the guest's update rate. The printed folder holds logs and screenshots. `--sunset` captures the late ring after timing ends. To repeat one view, prefix the command with `ROLE=guest`, `ROLE=host` or `ROLE=solo`. Use `RESOLUTION=1920x1080` for a larger window. The optional `--uncapped` turns off VSync and the frame cap in the measured window.
 
 ### World and visual checks
 

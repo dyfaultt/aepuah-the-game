@@ -26,8 +26,9 @@ func draw(h):
 	elif game.elapsed<2.:
 		h._type("GO!",720,288,66,h.LEMON,240,true,10)
 	elif game.outside>0. and game.player.alive:
-		h._bar(523,62,394,46,h.PINK,13)
-		h._type("GET BACK INSIDE    /    %d m"%ceili(game.outside),720,85,23,h.LIGHT,343,true,4)
+		var y:=84 if h.data.banner else 62
+		h._bar(523,y,394,46,h.PINK,13)
+		h._type("GET BACK INSIDE    /    %d m"%ceili(game.outside),720,y+23,23,h.LIGHT,343,true,4)
 	elif game.player.alive and game.player.kind==1 and game.player.charge>=99.99 and not h.data.has("twister_lock"):
 		h._type("AIM AT A RIVAL IN THE OPEN",720,97,17,h.GHOST,295,true,4)
 

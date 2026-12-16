@@ -20,6 +20,7 @@ var batches:Dictionary={}
 var mat:ShaderMaterial
 var glass:StandardMaterial3D
 var door_focus:=Vector3.INF
+var group_focus:Array[Vector3]=[]
 var close_doors:=[]
 var last_focus:=Vector3.INF
 var dark:=Color("302636")
@@ -288,6 +289,7 @@ func reset_doors():
 	for door_info in doors:
 		if door_info.open>0.:_animate(door_info,false,1.)
 	door_focus=Vector3.INF
+	group_focus.clear()
 	last_focus=Vector3.INF
 	active_site=""
 	close_doors.clear()
@@ -313,7 +315,27 @@ func update(player,dt:float):
 # is spectating someone on the other side of town. Lights remain local.
 func update_group(fighters:Array,viewed,dt:float):
 	focus(viewed.position+U*1.2)
-	for d in doors:
+	# Rebuild the shortlist only after a fighter moves a metre. The search
+	# radius exceeds the widest opening threshold (3.14 m) by over a metre.
+	var rebuild:=group_focus.size()!=fighters.size()
+	if not rebuild:
+		for i in fighters.size():
+			if fighters[i].alive and group_focus[i].distance_squared_to(fighters[i].position)>1.:
+				rebuild=true
+				break
+	if rebuild:
+		group_focus.clear()
+		for actor in fighters:group_focus.append(actor.position)
+		close_doors.clear()
+		for d in doors:
+			if d.open>0.:
+				close_doors.append(d)
+				continue
+			for feet in group_focus:
+				if feet.distance_squared_to(d.at)<30.:
+					close_doors.append(d)
+					break
+	for d in close_doors:
 		var near:=false
 		for actor in fighters:
 			if not actor.alive:continue
