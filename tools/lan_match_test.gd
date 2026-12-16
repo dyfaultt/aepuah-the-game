@@ -144,7 +144,7 @@ func run():
 	if hero==3:await create_timer(.45).timeout
 	g.leave_lan()
 	g.start()
-	expect(g.mode in ["late","intro"] and g.fighters.size()==24 and g.player==g.fighters[0],"solo still works")
+	expect(g.mode in ["stall","intro"] and g.fighters.size()==24 and g.player==g.fighters[0],"solo still works")
 	expect(g.fighters.filter(func(a):return a.human).size()==1,"solo bot roles restored")
 	print("LAN MATCH CHECKS ",checks," hero=",hero," failed ",failures)
 	quit(0 if failures.is_empty() else 1)

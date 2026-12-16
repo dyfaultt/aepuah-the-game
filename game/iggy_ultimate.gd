@@ -242,7 +242,7 @@ func _land():
 	b.path_cursor=0
 	b.renew_at=0.
 	b.next_think=0.
-	b.spent_dash=false
+	b.reset_air_actions()
 	b.airtime=0.
 	b.shove=Vector3.ZERO
 	b.velocity=Vector3.DOWN*6.

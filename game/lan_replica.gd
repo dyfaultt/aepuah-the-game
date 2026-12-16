@@ -4,7 +4,7 @@ extends RefCounted
 const MOVES=preload("res://melee.gd")
 const TWISTER=preload("res://iggy_ultimate.gd")
 const POSES=["idle","run","block","cast","swing","grapple","uppercut","stomp",
-	"hit","airdash","dodge","stun","launched","parried","heels","mantle","cheer"]
+	"hit","airdash","dodge","stun","launched","parried","heels","mantle","cheer","gainer"]
 const INTERVAL:=1./30.
 
 # Keep the four fighters together in a small datagram. The common header is
@@ -377,7 +377,9 @@ func render(a,dt:float):
 		a.rope.material_override.set_shader_parameter("stress",tension)
 		a.rope.material_override.set_shader_parameter("sag",0. if a.duel.active or not a.web.caught else minf(.64,a.web.slack*3.4)*(1.-tension))
 	if a.halo:a.halo.position=a.position+Vector3.UP*.12
-	if not stale and a.dodge>0.:a.fx.afterimages.sample(a,dt)
+	a.gainer_time=a.GAINER_DURATION*(1.-a.pose_fraction) if a.pose_action=="gainer" and not a.service else 0.
+	if not stale and (a.dodge>0. or (a.gainer_time>0. and (a.pose_fraction<.25 or a.pose_fraction>.68))):
+		a.fx.afterimages.sample(a,dt)
 	if not stale and distance<1600.:a.fx.thrusters(a,dt)
 	a.backing.visible=not local and distance<484. and a.arena.ray(eye,a.position+Vector3.UP).is_empty()
 	if a.backing.visible:a.backing.display(a.hp,a.gear.max_hp(),a.health,eye)

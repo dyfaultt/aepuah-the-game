@@ -21,7 +21,13 @@ void fragment() {
 	float stipple = 1. - smoothstep(.19,.31,length(fract(grid)-.5) + age*.12);
 	float fade = (1. - smoothstep(.04,1.,age)) * smoothstep(.0,.11,age);
 	vec3 pigment = mix(tint.rgb, vec3(.19,.065,.48), age*.54);
-	vec3 light = mix(vec3(1.,.94,.80), vec3(.6,.94,1.), airborne);
+	vec3 light = mix(vec3(1.,.94,.80), vec3(.6,.94,1.), min(airborne,1.));
+	// The gainer leaves a short run of two-color prints around the turn.
+	if (airborne > 1.5) {
+		pigment = mix(vec3(1.,.035,.13),vec3(.01,.66,1.),smoothstep(.21,.55,age));
+		light = mix(vec3(1.,.86,.21),vec3(.28,1.,1.),smoothstep(.21,.55,age));
+		fade *= 1. - smoothstep(.48,.84,age);
+	}
 	vec3 ink = mix(pigment*.83, light, .12*stipple + .61*rim);
 	ALBEDO = ink;
 	EMISSION = ink * (.19 + .53*rim);

@@ -75,7 +75,7 @@ Anyone who can reach the host with a compatible build can join an open room. A g
 
 Download the **macOS ZIP** attached to [v0.16.1](https://github.com/dyfaultt/aepuah-the-game/releases/tag/v0.16.1), unzip it and open **AEPUAH! The Game 0.16.1.app**. The included executable supports Apple silicon and Intel Macs running macOS 13 or later. It has an ad hoc signature and has not been notarized by Apple. If macOS blocks the app, use the source workflow below.
 
-The release app runs its own exported game pack. Editing a script in a checkout affects runs from source. To try the edit, launch that checkout.
+The v0.16.1 app runs its own exported game pack. To try Dylan J’s outhouse minigame, Double Jump and web tricks, [run the source](#run-the-source).
 
 ### Run the source
 
@@ -109,7 +109,7 @@ To launch straight into the lobby from source, run `godot --path game -- --lan`.
 ## First match
 
 1. **Choose a fighter for Play Solo.** Try Iggy for a straightforward first match. Pick Dylan J to learn aerial movement. Press Enter or controller A to start.
-2. **Get through the opening.** Dylan J has a timing challenge. Press Space when the moving mark crosses the center three times, or Tab to shorten the challenge. During the lift, Space, left click or controller A skips ahead to the countdown. The match starts on **GO**.
+2. **Ride the lift.** Space, left click or controller A skips the ascent. Dylan J’s countdown runs on the way up. At **GO** the match starts while he’s still in the outhouse. Rivals can already fight and take loot. For **The Big Push**, hold Space, left click or A to build pressure, then release in the green. Get three releases in 12 seconds or skip with Tab or controller B. You take control as soon as Dylan steps out.
 3. **Take an upgrade.** The opening camera faces a chest with a chapter item. Walk up, press E to reveal it and E again to see the three cards. Choose a power with Q, F or R. A chapter adds one level for this round. Rivals keep moving while you choose.
 4. **Read the next hit.** Face a rival and watch the projected shape and range label. Tap attack for a short opening or hold to continue. Save stamina for an escape. The cyan pet marker can reach a target outside your own attack.
 5. **Play the map.** Hold Tab to orient yourself. Check in near each gold destination for health and ultimate charge. The purple Cambridge marker points to extra loot. Green crosses mark healing supplies. Stay inside the shrinking circle and move out of the Registrar's red warning.
@@ -140,6 +140,7 @@ Movement, attacks, defense and powers work in both modes. Inventory, the expande
 | Move and look | WASD, mouse or arrow keys to look | Left and right sticks |
 | Walk slowly / sprint | Hold Alt or Option / hold Shift | Light left-stick tilt / hold left-stick click |
 | Jump / catch a ledge | Space, hold or press again near the lip | A, hold or press again |
+| Double Jump (Dylan J only) | Tap Space in open air | Tap A in open air |
 | Roll / air dash | Ctrl or double-tap Shift within 300 ms | B |
 | Basic attack sequence | Left click, press again or hold | RT |
 | Frontal guard / timed parry | Hold right click, start just before contact to parry | Hold Y |
@@ -162,6 +163,10 @@ Movement, attacks, defense and powers work in both modes. Inventory, the expande
 | Music / fullscreen | N / F11 | — |
 
 These bindings are contextual. Controller X resets a practice session, picks up items in a match and dismisses upgrade cards. Keyboard X opens Dylan M’s laptop during combat. While typing, letter keys go to the prompt, including C and T in the lab. Check [the input dispatcher](game/main.gd) when changing button prompts.
+
+**Try Dylan J’s Double Jump in Swing Practice.** Run forward and press Jump again at the top of your leap. Dylan does a gainer, flipping backward as he travels forward. The trail clears as he winks, flashes a peace sign and shouts “BOOYAH!” You can also use the flip after releasing a web. You get one flip before landing and can still air dash.
+
+**Try a high web release.** Let go of Q or LB high above the street and watch Dylan flip, spin or work a puzzle cube while he cracks a joke. You can interrupt the trick with Double Jump or your next swing.
 
 ## Roster and moves
 
@@ -245,7 +250,7 @@ All paths in this table are relative to `game/`.
 | Attack geometry and projected range | [melee.gd](game/melee.gd), [rival.gd](game/rival.gd), [target_read.gd](game/target_read.gd) | [Traveling finisher](game/toss.gd), [contact effects](game/action_fx.gd), [pet zone](game/companion.gd) |
 | Power values and upgrades | [powers.gd](game/powers.gd), [rival.gd](game/rival.gd) | `main.gd` choice handling and AI, `hud.gd` card labels and hints |
 | Hit confirmation and interruptions | [hit_chain.gd](game/hit_chain.gd), [combo_practice.gd](game/combo_practice.gd) | Attacker recovery, guard, hit pause, airborne follow and combo meter |
-| Dylan J movement | [web_aim.gd](game/web_aim.gd), [web_tuning.gd](game/web_tuning.gd), [web_swing.gd](game/web_swing.gd) | [Camera](game/dylan_camera.gd), [pose](game/dylan_pose.gd), [combat grapple](game/dylan_combat.gd), [practice](game/swing_practice.gd) |
+| Dylan J movement | [Double Jump](game/rival.gd), [web aim](game/web_aim.gd), [tuning](game/web_tuning.gd), [swing physics](game/web_swing.gd) | [Camera](game/dylan_camera.gd), [pose](game/dylan_pose.gd), [tricks](game/swing_tricks.gd), [comic bubbles](game/dylan_callout.gd), [combat grapple](game/dylan_combat.gd), [practice](game/swing_practice.gd) |
 | Iggy's ultimate | [iggy_ultimate.gd](game/iggy_ultimate.gd), [style_iggy.gd](game/style_iggy.gd), [iggy_tornado.gd](game/iggy_tornado.gd) | Locked target, floor contact, safe destination, release on death |
 | Braeden | `specials()` and `advance_waves()` in [rival.gd](game/rival.gd) | [Cloud visuals](game/braeden_aura.gd), [swarm](game/braeden_swarm.gd) |
 | Dylan M | [Commands and assistants](game/vibe_coder.gd), [powers](game/vibe_powers.gd), [duel rules](game/service_duel.gd), [online duel](game/service_net.gd) | [duel HUD](game/service_hud.gd), [HUD](game/vibe_hud.gd), [animated titles](game/vibe_titles.gd), [effects](game/vibe_fx.gd), [symbols](game/assistant_model.gd), [audio](game/vibe_audio.gd) |
@@ -254,8 +259,8 @@ All paths in this table are relative to `game/`.
 | Health, damage and defense | [health_feedback.gd](game/health_feedback.gd), [health_marker.gd](game/health_marker.gd), [guard_shell.gd](game/guard_shell.gd) | `take`, `restore`, `fined`, `die` and [damage numbers](game/damage_bursts.gd) |
 | Locomotion and animation | [avatar.gd](game/avatar.gd), [locomotion.gd](game/locomotion.gd), [pose_blend.gd](game/pose_blend.gd), [mantle.gd](game/mantle.gd) | Hand props, foot plants, interruption poses, equipment and distance detail |
 | Campus and streets | [campus.gd](game/campus.gd), [neighborhood.gd](game/neighborhood.gd), [world/](game/world/), [locations/](game/locations/) | [Round placement](game/round_layout.gd), [minimap](game/neighborhood_map.gd), [tour cameras](game/locations/tour.gd) |
-| Intro, portraits and results | [intro.gd](game/intro.gd), [launch_lift.gd](game/launch_lift.gd), [ultimate_cut_in.gd](game/ultimate_cut_in.gd), [podium_cast.gd](game/podium_cast.gd) | Visibility restoration, roster order, camera handoff, rematch |
-| Music and sound | [show.gd](game/show.gd), [sound/](game/sound/), [room ambience](game/world/air.gd) | [Synthesis scripts](tools/sound.py), [cape music](tools/cape_music.py), pause and mute behavior |
+| Intro, portraits and results | [intro.gd](game/intro.gd), [launch_lift.gd](game/launch_lift.gd), [outhouse_intro.gd](game/outhouse_intro.gd), [ultimate_cut_in.gd](game/ultimate_cut_in.gd), [podium_cast.gd](game/podium_cast.gd) | Visibility restoration, roster order, camera handoff, rematch |
+| Music and sound | [show.gd](game/show.gd), [sound/](game/sound/), [room ambience](game/world/air.gd) | [Base sounds](tools/sound.py), [cape music](tools/cape_music.py), [gainer shout](tools/booyah.py), [swing lines](tools/swing_voice.py), [outhouse effects](tools/outhouse_sound.py), pause and mute behavior |
 
 ### Data and state that are easy to confuse
 
@@ -263,7 +268,7 @@ All paths in this table are relative to `game/`.
 - **Array indexes.** The basic attack index is 0–3. The power slot is 0–2. The displayed power level is 1–3. A stat row stores its unit at index 0 and the three values at indexes 1–3. `power(slot, label)` uses the exact text key. Changing a label in one place can break a call site.
 - **Attack timing.** `combo` tracks the attacker's current beat. `target.hit_chain` tracks the defender's response window. `hits` on the stats sheet can count damage outside a confirmed chain. Keep those numbers separate in UI and tests.
 - **Round lifetime.** `clear_round()` retires temporary objects. `setup()` and `_reset_state()` refresh pooled bodies. Add new state to the correct reset path. Test switching heroes, a quick retry and a transition from practice back to a normal match.
-- **Modes.** `game` includes solo and LAN play, exploration and both practice variants. Check `lan_match`, `exploring`, `combo_practice` and `swing_practice` before assuming that every actor, pickup or clock exists. `upgrade` still calls `tick`. Solo `pause` stops the match. LAN options leave the host simulation running.
+- **Modes.** `game` includes solo and LAN play, exploration and both practice variants. Check `lan_match`, `exploring`, `combo_practice` and `swing_practice` before assuming that every actor, pickup or clock exists. The match keeps running in `upgrade` and in Dylan J’s `stall` mode. Solo `pause` stops the match. LAN options leave the host simulation running. A world effect that runs on wall-clock time can drift across pause.
 - **Coordinates.** Use X and Z for horizontal distance. A map `Vector2` stores world X and Z. Y is height. The main camera is offset from the body. A cursor over a visible target can still have an obstructed route from the fighter.
 
 ## Common changes
@@ -342,7 +347,7 @@ Entries below are script stems under [tools/](tools/). Append `.gd`. For example
 | Controls, keyboard and controller transitions | `playtest`, `chapter_input_test`, `weave_test`, `combo_escape_test` |
 | Hit areas, guard and preview | `combat_test`, `guard_test`, `target_test`, `air_fx_test` |
 | Combo timing, escape and UI | `hit_chain_test`, `combo_timing`, `combo_practice_test`, `combo_meter_test`, `combo_escape_test` |
-| Dylan J movement and grapple | `web_test`, `duel_test`, `practice_test`, `practice_launch`, `duel_practice`, `duel_rates`, `pendulum_probe`, `pendulum_rates`, `pendulum_chain`, `dylan_route`, `dylan_pose_test` |
+| Dylan J movement and grapple | `traversal_test`, `web_test`, `duel_test`, `practice_test`, `practice_launch`, `duel_practice`, `duel_rates`, `pendulum_probe`, `pendulum_rates`, `pendulum_chain`, `dylan_route`, `dylan_pose_test` |
 | Iggy and ultimates | `twister_test`, `ultimate_photos`, `upgrades_test` |
 | Dylan M, laptop, targeting and chair | `vibe_test`, `vibe_powers_test`, `service_test`, `weave_test`, `upgrades_test` |
 | Loot, gear, heals and helpers | `loot_test`, `upgrades_test`, `pet_test`, `flight_test`, `summons_test`, `health_test`, `healing_test`, `trip_test` |

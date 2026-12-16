@@ -33,6 +33,59 @@ func reset(yaw:float):
 	g.survey_step(21)
 	g.camera_step(0.)
 
+func release_after(frames:int):
+	reset(-.33)
+	var key:=InputEventKey.new()
+	key.physical_keycode=KEY_Q
+	for down in [true,false]:
+		key.pressed=down
+		g.survey=false
+		g._input(key)
+		g.survey=true
+		if down:g.survey_step(frames)
+	check(p.web_coast and p.swing<=0. and not p.is_on_floor(),"release a caught web with Q")
+
+func release_tricks():
+	var cube:Node3D=r._cube
+	check(is_instance_valid(cube) and cube.get_child_count()==3,"three puzzle layers")
+	if not is_instance_valid(cube) or cube.get_child_count()!=3:return
+	# Release near the bottom of the arc. A skim should neither show a
+	# trick nor advance the sequence for the next high release.
+	release_after(85)
+	g.survey_step(10)
+	g.update_hud()
+	check(r._dylan.trick<0 and not cube.visible and not g.hud.data.has("quip"),"low release stays clear")
+	for variant in 4:
+		release_after(120)
+		g.survey_step(23)
+		check(r._dylan.trick==variant,"wrong release trick "+str(variant))
+		var entry:Basis=r.body.basis
+		var top:float=cube.get_child(2).rotation.y
+		var bottom:float=cube.get_child(0).rotation.y
+		g.survey_step(11)
+		g.update_hud()
+		var bubble:Dictionary=g.hud.data.get("quip",{})
+		check(bubble.get("text","")==r._dylan.QUIPS[variant] and bubble.get("mouth",Vector2.INF).is_finite()
+			and bubble.get("anchor",Vector2.INF).is_finite(),"missing release quip "+str(variant))
+		check(cube.visible==(variant==3),"cube only appears for the puzzle")
+		match variant:
+			0:check(entry.y.z>.8 and r.body.basis.y.y<-.85,"back flip")
+			1:check(entry.y.z<-.8 and r.body.basis.y.y<-.85,"front flip")
+			2:check(entry.z.x<-.8 and r.body.basis.z.z<-.85 and r.body.basis.y.y>0.,"upright spin")
+			3:
+				var palms:Vector3=(r.limb_global("hand_l")+r.limb_global("hand_r"))*.5
+				check(cube.global_position.distance_to(palms)<.04,"puzzle stays between the hands")
+				g.survey_step(11)
+				check(angle_difference(top,cube.get_child(2).rotation.y)>1.
+					and angle_difference(bottom,cube.get_child(0).rotation.y)<-1.,"opposite puzzle turns")
+				p.request_dash(Vector3.RIGHT)
+				g.survey_step(1)
+				g.update_hud()
+				check(p.air_dash and r._dylan.trick<0 and not cube.visible and not g.hud.data.has("quip"),"dash cancels puzzle")
+		g.survey_step(72)
+		g.update_hud()
+		check(p.is_on_floor() and r._dylan.trick<0 and not cube.visible and not g.hud.data.has("quip"),"clean release landing")
+
 func line(yaw:float,hold:int):
 	reset(yaw)
 	p.cast(0)
@@ -98,6 +151,36 @@ func line(yaw:float,hold:int):
 			if r._motion.key=="idle" or r._motion.key=="run":break
 	check(landed and not r._dylan._coasting,"landing failed to exit")
 	return side
+
+func gainer():
+	reset(0.)
+	g.pitch=-.045
+	p.walk=Vector3.FORWARD
+	p.jump()
+	g.survey_step(20)
+	p.jump()
+	g.survey_step(10)
+	check(r._motion.key=="gainer" and r.body.basis.y.z>.3,"gainer starts backward")
+	check(g.fx.afterimages.slots[0].count>=2,"gainer trail missing")
+	g.survey_step(17)
+	g.update_hud()
+	var hand:MeshInstance3D=r.joints.ForeR
+	var head:MeshInstance3D=r.joints.Head
+	var to_camera:Vector3=head.global_position.direction_to(g.cam.global_position)
+	check(r.body.basis.y.y<-.9 and -head.global_basis.z.dot(to_camera)>.85,"spot camera while inverted")
+	check(hand.find_blend_shape_by_name("Peace")==1 and hand.get_blend_shape_value(1)>.99,"missing peace sign")
+	check(head.get_instance_shader_parameter(&"blink")<-.9,"wink at apex")
+	check(g.hud.data.has("quip") and g.hud.data.quip.mouth.is_finite(),"projected comic bubble")
+	g.first_person=true
+	g.camera_step(0.)
+	g.update_hud()
+	check(not g.hud.data.has("quip"),"first person hides callout")
+	g.first_person=false
+	p.evade(Vector3.LEFT)
+	g.survey_step(1)
+	g.update_hud()
+	check(p.gainer_time==0. and hand.get_blend_shape_value(1)==0. and head.get_instance_shader_parameter(&"blink")==0.,"interrupted gainer clears pose")
+	check(not g.hud.data.has("quip"),"air dash cancels bubble")
 
 func combat():
 	reset(0.)
@@ -189,10 +272,12 @@ func run():
 	for actor in g.fighters:
 		if actor!=p:actor.spawn_delay=100.
 	await physics_frame
+	release_tricks()
 	var right=line(-.33,420)
 	var left=line(.55,208)
 	line(.4,172)
 	check(left!=right,"both shoulders must be available")
+	gainer()
 	combat()
 	settled_hold()
 	g.queue_free()

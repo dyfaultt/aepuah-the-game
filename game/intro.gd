@@ -30,7 +30,10 @@ var sun_on:=true
 var campus_on:=true
 var hidden_nodes:Array[Node3D]=[]
 var prop_root:LIFT
+var stall
+var occupied:=false
 var speaker:=AudioStreamPlayer.new()
+var counter:=AudioStreamPlayer.new()
 var dots:ImageTexture
 var skip_pad:=false
 var lift_y:=0.
@@ -44,6 +47,7 @@ func _ready():
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	texture_repeat=CanvasItem.TEXTURE_REPEAT_ENABLED
 	add_child(speaker)
+	add_child(counter)
 	var tile:=Image.create(12,12,false,Image.FORMAT_RGBA8)
 	for x in 12:
 		for y in 12:
@@ -92,6 +96,12 @@ func begin(arena):
 		prop_root=LIFT.new()
 		host.add_child(prop_root)
 	prop_root.global_transform=Transform3D(Basis(Vector3.UP,host.yaw),host.player.global_position)
+	occupied=lead==0 and not host.survey and not host.autoplay
+	if occupied:
+		if not stall:
+			stall=preload("res://outhouse_intro.gd").new()
+			prop_root.platform.add_child(stall)
+		stall.start(skip_pad)
 	for actor in host.fighters:
 		if actor!=host.player:_stash(actor)
 	_stash(host.fx.props)
@@ -118,6 +128,10 @@ func finish():
 	if host==null:return
 	if not arrived:_surface()
 	prop_root.hide()
+	counter.stop()
+	occupied=false
+	if stall:stall.hide()
+	mesh.step_vec=Vector3.ZERO
 	mesh.transform=saved_pose
 	mesh.allow_idle=true
 	mesh.pose(0.,0.,true,"idle",0.)
@@ -143,16 +157,40 @@ func _process(dt:float):
 		hide()
 	else:queue_redraw()
 
+func in_stall()->bool:
+	return occupied and elapsed>=COUNT_START
+
 func skip_to_countdown():
 	if host==null or countdown:return
+	if occupied:counter.stop()
 	elapsed=COUNT_START
 	advance(0.)
 
 func advance(dt:float)->bool:
 	if host==null:return true
 	elapsed=minf(DURATION,elapsed+dt)
+	if occupied:elapsed=minf(COUNT_START,elapsed)
 	if elapsed>DURATION-.000001:elapsed=DURATION
 	if elapsed>=BREAKTHROUGH and not arrived:_surface()
+	if occupied:
+		# Count down over the last five seconds of the ride. The booth
+		# delays the player only. Other fighters move as soon as it docks.
+		if elapsed>=COUNT_START-5. and not counter.playing and elapsed<COUNT_START and not host.fx.silenced:
+			counter.stream=COUNT
+			counter.volume_db=-3.
+			counter.play(elapsed-(COUNT_START-5.))
+		if in_stall():
+			if host.mode=="intro":
+				host.begin_match(true)
+				speaker.stop()
+				if not counter.playing:host.fx.audio("go",-3.)
+			elif stall.advance(dt,host.fx):return true
+		lift_y=-LIFT.HEIGHT*(1.-smoothstep(2.12,7.78,elapsed))
+		prop_root.animate(elapsed,lift_y,arrived)
+		mesh.allow_idle=false
+		stall.present(self,dt)
+		queue_redraw()
+		return false
 	if elapsed>=COUNT_START-.000001 and not countdown:
 		countdown=true
 		elapsed=maxf(COUNT_START,elapsed)
@@ -409,8 +447,15 @@ func _draw():
 		_emblem("GO!",go_time,true)
 		return
 	if host==null:return
+	if in_stall():
+		stall.draw_game(self)
+		return
 	_bars()
 	_title()
+	if occupied and elapsed>=COUNT_START-5.:
+		var seconds:=maxi(1,ceili(COUNT_START-elapsed))
+		_strip(Vector2(176,94),287,62,INK,-.04)
+		_word("MATCH IN  %d"%seconds,Vector2(176,94),39,232,GOLD,-.04)
 	if elapsed<.41:
 		draw_rect(FRAME,Color("030616",1.-smoothstep(.02,.41,elapsed)))
 	var flash:=1.-smoothstep(0.,.252,absf(elapsed-BREAKTHROUGH))

@@ -102,6 +102,57 @@ func opening_chest(p):
 	expect(g.mode=="game" and box.used and p.levels==levels,"Upgrade selected power")
 	expect(g.upgrade_box==null and not box.node.beacon.visible,"Claim removes item")
 
+func test_stall():
+	var s=g.intro.stall
+	var start:Vector3=g.player.position
+	await frames(78)
+	expect(g.intro.occupied and s.cabin.door.rotation.y< -1.,"walk through open door")
+	await frames(110)
+	expect(absf(s.cabin.door.rotation.y)<.1 and g.intro.lift_y> -34.,"occupied stall rides the platform")
+	expect(g.player.position==start and g.elapsed==0.,"only the mesh moves with the deck")
+	await frames(285)
+	expect(g.mode=="intro" and g.elapsed==0.,"live play waits for the deck")
+	await frames(11)
+	expect(g.mode=="stall" and g.intro.in_stall() and s.held==0 and s.count==0,"match starts at street level")
+	send(KEY_Q)
+	attack_click()
+	await frames(26)
+	expect(not g.player.active() and g.player.cds[0]==0. and g.player.hitting<=0.,"no combat in stall")
+	send(KEY_SPACE)
+	await frames(8)
+	send(KEY_SPACE,false)
+	expect(s.count==0 and s.feedback=="TOO SOON!","early release")
+	await frames(26)
+	send(KEY_SPACE)
+	await frames(85)
+	expect(s.count==0 and s.held==0,"overpressure cannot score")
+	send(KEY_SPACE,false)
+	await frames(25)
+	var moved:=false
+	for bot in g.fighters:
+		if bot!=g.player and bot.stats.distance>.5:moved=true
+	expect(moved and g.time<g.LENGTH[0]-2. and g.elapsed>2.,"rivals and clock live during challenge")
+	expect(g.player.alive and g.player.position==start and g.player.hp==100.,"Dylan waits safely inside")
+	var pad:=InputEventJoypadButton.new()
+	pad.button_index=JOY_BUTTON_A
+	for i in 3:
+		if i==1:
+			pad.pressed=true
+			g._input(pad)
+		else:send(KEY_SPACE)
+		for tick in 80:
+			if s.in_zone():break
+			await physics_frame
+		if i==1:
+			pad.pressed=false
+			g._input(pad)
+		else:send(KEY_SPACE,false)
+		expect(s.count==i+1,"release in green "+str(i))
+		if i<2:await frames(30)
+	var exit_start:float=g.elapsed
+	await frames(79)
+	expect(not s.visible and g.mode=="game" and g.elapsed>exit_start+1.2 and g.player.active(),"immediate handoff without resetting match")
+
 func begin():
 	g=load("res://main.tscn").instantiate()
 	root.add_child(g)
@@ -127,14 +178,9 @@ func begin():
 		send(KEY_1+i)
 		expect(g.kind==i,"Roster selection")
 		send(KEY_ENTER)
-		if i==0:
-			expect(g.mode=="late","Pre-lift challenge")
-			for c in 3:
-				while g.cursor<.47:await physics_frame
-				send(KEY_SPACE)
-				await frames(3)
-			expect(g.cuts==3 and g.elapsed==0.,"Snip without consuming match time")
 		expect(g.mode=="intro","Lift")
+		if i==0:await test_stall()
+		else:expect(not g.intro.occupied,"other heroes skip the outhouse")
 		var roster=[]
 		for a in g.fighters:
 			if a.kind<4:expect(a.kind not in roster,"Repeated hero")
@@ -142,21 +188,25 @@ func begin():
 		expect(roster.size()==24,"Roster count")
 		for id in 8:expect(roster.count(id)==(1 if id<4 else 5),"Roster distribution")
 		var spots=g.layout.entries.duplicate()
-		if i==1:
-			await frames(465)
-			expect(g.mode=="intro" and g.elapsed==0.,"Ascent before countdown")
-			await frames(20)
+		if i==0:
+			for bot in g.fighters:
+				if bot!=g.player:bot.spawn_delay=80.
 		else:
-			await frames(3)
+			if i==1:
+				await frames(465)
+				expect(g.mode=="intro" and g.elapsed==0.,"Ascent before countdown")
+				await frames(20)
+			else:
+				await frames(3)
+				send(KEY_SPACE)
 			send(KEY_SPACE)
-		send(KEY_SPACE)
-		send(KEY_Q)
-		await frames(273)
-		expect(g.mode=="intro" and g.elapsed==0. and g.player.cds[0]==0.,"Countdown locks input")
-		for bot in g.fighters:
-			expect(bot.xz().distance_to(spots[bot.number])<.02 and bot.stats.damage==0.,"Fighter waiting for Go")
-			if bot!=g.player:bot.spawn_delay=80.
-		await frames(31)
+			send(KEY_Q)
+			await frames(273)
+			expect(g.mode=="intro" and g.elapsed==0. and g.player.cds[0]==0.,"Countdown locks input")
+			for bot in g.fighters:
+				expect(bot.xz().distance_to(spots[bot.number])<.02 and bot.stats.damage==0.,"Fighter waiting for Go")
+				if bot!=g.player:bot.spawn_delay=80.
+			await frames(31)
 		expect(g.mode=="game","Entry")
 		var p=g.player
 		await frames(4)
@@ -248,16 +298,18 @@ func begin():
 		await frames(2)
 		expect(g.mode=="result","Defeat")
 		send(KEY_ENTER)
-		if i==0:
-			send(KEY_TAB)
-			await frames(100)
 		expect(g.mode=="intro","Retry lift")
 		expect(g.layout.entries!=spots,"Fresh draw on retry")
 		expect(g.player.levels==[1,1,1] and not g.crates[0].revealed,"Retry resets upgrades and chest")
 		send(KEY_SPACE)
 		for bot in g.fighters:
 			if bot!=g.player:bot.spawn_delay=80.
-		await frames(305)
+		if i==0:
+			expect(g.mode=="stall" and g.intro.stall.count==0,"skip lift and reset challenge on retry")
+			send(KEY_TAB)
+			await frames(79)
+			expect(g.elapsed>1.2,"manual flush still costs time")
+		else:await frames(305)
 		expect(g.mode=="game","Retry")
 		g.yaw=0.
 		g.player.position=g.lobby
@@ -278,4 +330,17 @@ func begin():
 		expect(g.mode=="menu","Return to roster")
 		print("Tested character ",i,". Issues so far ",errors)
 		await frames(5)
+	send(KEY_1)
+	send(KEY_ENTER)
+	send(KEY_SPACE)
+	send(KEY_SPACE)
+	g._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	expect(g.intro.stall.held==0,"focus loss releases pressure")
+	await frames(738)
+	expect(g.mode=="stall" and g.intro.stall.feedback=="AUTO-FLUSH!","twelve seconds without input auto-flushes")
+	await frames(65)
+	expect(g.mode=="pause" and not g.intro.visible,"pause at combat handoff while unfocused")
+	g._notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	send(KEY_ESCAPE)
+	expect(g.mode=="game" and g.elapsed>13. and g.time<74.,"no second countdown after timeout")
 	quit(0 if errors.is_empty() else 1)

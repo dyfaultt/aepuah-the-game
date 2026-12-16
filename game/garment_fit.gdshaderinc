@@ -14,7 +14,8 @@ void close_lids(inout vec3 pos,vec2 travel,float material_id) {
 		// A lifted cheek narrows the eye slightly. A full blink overrides
 		// this expression, so the two lids still meet at the same line.
 		float squint=(cadence.z<.5?.047:.039)*smoothstep(-.74,-.09,pressure.w);
-		float amount=mix(squint,1.,blink);
+		float closure=blink<0. ? -blink*step(pos.x,0.) : blink;
+		float amount=mix(squint,1.,closure);
 		pos.yz+=travel*(amount/64.);
 		pos.z-=.0065*min(-travel.x,1.)*4.*amount*(1.-amount);
 	}
