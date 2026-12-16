@@ -1,6 +1,6 @@
 # AEPUAH! The Game · Game design document
 
-**Playable baseline · v0.16.1 · Orange Circle · Heroic cast**
+**Vibe Coder playtest · v0.16.1 baseline · Orange Circle · Heroic cast**
 
 [Project guide](README.md) · [Move and power tables](docs/CHARACTERS.md) · [Match, loot and AI rules](docs/MATCH_RULES.md) · [Working instructions](AGENTS.md)
 
@@ -22,7 +22,7 @@ Use **core rules** as the default for ordinary changes. A request to tune damage
 
 | Area | Preserve in ordinary work | A change that would redesign the system |
 | --- | --- | --- |
-| Playable character | Four ordered basic attacks on one input, two abilities and one ultimate | A fifth basic, third independent ability, second ultimate or extra always-available skill button |
+| Playable character | Four ordered basic attacks on one input, two abilities and one ultimate. Dylan M also has a typed passive. | A fifth basic, another independent power slot or a second ultimate |
 | Encounter | One human against 23 AI competitors, including the three other named characters and twenty rookies | Teams, respawns in the normal match, network play or victory by kill count |
 | Progress | Power levels, gear, consumables and temporary boosts belong to the current round | Permanent combat advantages or inventory carried into a rematch |
 | Counterplay | A visible threat, a bounded effect and a way to avoid, interrupt, block or outlast it | Indefinite hit lock, guaranteed looping launches or an invisible damaging area |
@@ -43,10 +43,12 @@ Use **core rules** as the default for ordinary changes. A request to tune damage
 | Ability 1 | Q / LB, slot 0 | One named power with three levels. It can use charges or a cooldown. |
 | Ability 2 | F / RB, slot 1 | A second named power with three levels. It can change based on stance or movement. |
 | Ultimate | R / LT, slot 2 | A signature action with three levels, paid for with a full ultimate meter. |
+| Dylan M’s passive | Keyboard X, type, Enter | Prompt Engineering shares Claude and Codex with the combat kit. One successful command starts the 8 s cooldown for all three. |
 
 ### What counts toward the limit
 
 - **Count the available actions.** A contextual branch belongs to the original slot when it shares that slot's input, identity and upgrade choice. Dylan J's tap grapple has its own short timer, while holding the same button spends web starts. Both are part of Web Swing.
+- **Dylan M trades safety for delegation.** He must stand still and type `shield`, `seek` or `attack` while the fight continues. Damage interrupts entry. His assistants are physical targets, and assigning one to a task reduces his basic attack strength. Prompt Engineering has no chapter upgrade. The tap and hold follow-ups to Remote Access share the F slot and its cooldown.
 - **Count basic moves separately from impacts.** An area attack can hit several rivals. A pet can hit after its owner misses. An ability can land between beats. None creates a fifth basic attack.
 - **Keep ordinary movement and defense available to every playable character.** Walking, sprinting, jumping, mantling, rolling, air dashing, guarding and parrying are shared systems. A character may interact with them in a distinctive way.
 - **Keep equipment in the inventory.** A cape uses the shared active-item input. A pet, passive, heal, timed effect or summoned helper occupies its existing category. Giving a hero a permanent independent cast through an item key would change the kit even if the HUD still displayed three power cards.
@@ -59,7 +61,7 @@ Use **core rules** as the default for ordinary changes. A request to tune damage
 | Dylan J | Close a gap, turn a grounded hit into an aerial chase and use scenery to leave | Deny the approach with cover, contest the first strike, or save an air dash for the end of the link |
 | Iggy | Control spacing with a wave and decoy, then move one exposed opponent across the arena | Break sight, move under cover or time a dodge with the landing after three heel clicks |
 | Braeden | Make a chosen area expensive to occupy, then threaten two places at once | Step outside the visible clouds, change elevation or put cover between the fighter and the source |
-| Dylan M | Block from the front and pressure a point with delayed helper attacks | Flank the protected direction, leave the projected impact area or force movement during the ultimate |
+| Dylan M | Send Codex after a rival, choose when to silence or swap, then use Claude to escape | Interrupt typing, dodge Codex as he arrives or knock out an assistant. Watch both ends of the blink. |
 
 Use the [full character sheet](docs/CHARACTERS.md) when changing the roster. It contains all sixteen playable basics, the four rookie basics, the twelve named powers and their levels.
 
@@ -84,6 +86,8 @@ Use [rival.gd](game/rival.gd) for action state, [target_read.gd](game/target_rea
 ### Keep a real escape
 
 An attacker owns an animation sequence. Each defender owns a separate [hit chain](game/hit_chain.gd). Only a qualifying contact can refresh the defender's response window. The current attacker can spend one manual damaging power extension. A third fighter can damage the defender without taking over that window. Automatic helpers, pets and repeated cloud ticks cannot keep the chain open.
+
+Cut & Paste can hit a rival at both ends of a short blink. Count at most one contact toward the chain for that rival. Remote Access, Prompt Engineering and Night Shift grant no extensions. Force Quit disables powers for 1.5 seconds and leaves ordinary movement, attacks and defense available.
 
 The finisher closes the link. Release briefly protects the defender against being locked into another chain. The defender can still take damage during that protection. Airborne follow-ups require real contact and still respect floors, walls and ceilings.
 
@@ -159,7 +163,7 @@ The [match reference](docs/MATCH_RULES.md#loot-upgrades-and-inventory) distingui
 | Hit pause | The affected fighter pauses part of its action. The rest of the encounter continues. Gear timers can still run. |
 | Free walk | The player, rooms and camera update without a normal encounter. |
 | Campus Tour | The player moves between preset views and lighting states. No round runs. |
-| Combo Lab and Swing Practice | Their controlled encounters use live movement and combat paths. The ordinary round's loot, deadlines and hazards are absent. |
+| Combo Lab and Swing Practice | Both use live movement and combat without the ordinary round’s hazards or loot deck. Dylan M’s lab starts each attempt with full ultimate charge and one Protein Powder pickup for Seek. |
 | Results | Match simulation ends. A victory presentation can continue. |
 
 ## 6. Communication and visual identity

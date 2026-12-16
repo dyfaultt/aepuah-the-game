@@ -233,35 +233,64 @@ func braeden():
 	expect(not hero.halo and not hero.double_halo,"both clouds released")
 
 func dylan_m():
-	position_target(2.)
+	var p=hero.vibe.p
+	var origin:Vector3=hero.position
+	var distance:=5.+level
+	var burst:=6.+2.*level
+	position_target(1.2)
+	var arrival=game.fighters[5]
+	arrival.spawn_delay=0.
+	arrival.position=origin+Vector3.BACK*(distance+1.)
 	hero.cast(0)
-	near(hero.aura,2.+level,"cover duration")
+	near(hero.position.distance_to(origin),distance,"neutral blink travels backward")
+	expect(hero.position.z>origin.z,"neutral blink direction")
+	near(hero.cds[0],11.-level,"blink cooldown")
+	near(100.-rival.hp,burst,"departure contact")
+	near(100.-arrival.hp,burst,"arrival contact")
 	hero.take(rival,50.,0.)
-	near(100.-hero.hp,50.*.82*(.24-.06*level),"front damage reduction")
-	step((2+level)*60+1)
-	expect(hero.aura<=0. and hero.helper.visible,"shield protection expires before fade")
-	step(16)
-	expect(not hero.helper.visible,"shield fades")
-	var reach:=12.+4.*level
+	near(hero.hp,100.,"blink avoids attacks in transit")
+	arrival.spawn_delay=99.
+	step(24)
+	hero.take(rival,10.,0.)
+	expect(hero.hp<100.,"transit ends")
+	var reach:=12.+3.*level
+	position_target(reach+.1)
+	hero.cast(1)
+	expect(not p.busy() and hero.cds[1]==0.,"out of range leaves Codex available")
 	position_target(reach-.1)
 	hero.cast(1)
-	expect(hero.endpoint.distance_to(rival.position+Vector3.UP)<.01,"target at outer edge")
-	step(33)
-	near(100.-rival.hp,22.+6.*level,"manual helper hit")
-	position_target(3.)
+	expect(p.flight>0. and p.target==null,"Codex launches at outer edge")
+	step(ceili(p.flight*60.-.00001))
+	expect(p.target==rival and hero.cds[1]==0.,"infection attaches before cooldown")
+	step(60)
+	near(100.-rival.hp,3.+level,"first infection tick")
+	step(240)
+	near(100.-rival.hp,5.*(3.+level),"five infection ticks")
+	expect(not p.busy() and p.target==null,"infection retired")
+	near(hero.cds[1],13.-level,"cooldown starts when Codex returns")
+	expect(rival.hit_chain.hits==0,"damage over time never takes a combo")
+	position_target(8.)
 	ultimate(8.)
+	expect(p.sub_hp==[12.,12.,12.,12.],"four projections at full health")
+	# Isolate the turret. Other helpers have independent clocks and health.
+	for slot in range(2,6):hero.vibe.damage(slot,12.)
+	var shots:=ceili(60.*hero.ULT_CAST_TIME)
+	step(shots)
+	near(100.-rival.hp,3.+level,"first turret shot")
+	var interval:float=[1.,.9,.8][level-1]
+	var gap:=roundi(interval*60.)
+	step(gap-1)
+	near(100.-rival.hp,3.+level,"no early turret recast")
 	step(1)
-	var interval:float=[1.1,.94,.78][level-1]
-	near(hero.tick,interval,"automatic helper interval")
-	step(32)
-	near(100.-rival.hp,13.+3.*level,"automatic helper hit")
-	step(ceili(interval*60.)-33)
-	expect(hero.flying<=0.,"no early automatic recast")
-	step(2)
-	expect(hero.flying>0.,"automatic recast on schedule")
+	near(100.-rival.hp,2.*(3.+level),"turret fires on cooldown")
+	expect(p.sub_hp==[0.,0.,0.,0.],"subagents stay knocked out")
 	hero.walk=Vector3.RIGHT
-	step(1)
-	expect(hero.ult<=0.,"movement interrupts Run in Parallel")
+	var chair_start:Vector3=hero.position
+	step(16)
+	expect(hero.ult>0. and hero.position.x>chair_start.x+.25,"drive chair without ending automation")
+	hero.walk=Vector3.ZERO
+	step(480-shots-gap-16+1)
+	expect(hero.ult<=0. and not p.busy(),"turret retires at eight seconds")
 
 func run():
 	seed(7597)

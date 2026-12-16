@@ -113,7 +113,9 @@ func defenses():
 	step(16)
 	t.cast(1)
 	step(33)
-	check(p.guard and p.hp<100. and p.stun<=0. and p.hit_chain.left<=0.,"guarded helper has no hit stun")
+	check(t.vibe.p.target==p and p.hp==100.,"attachment has no initial damage")
+	step(45)
+	check(p.guard and p.hp<100. and p.stun<=0. and p.hit_chain.left<=0.,"infection tick has no hit stun")
 
 func interrupted():
 	pair()
@@ -161,7 +163,7 @@ func indirect():
 	step(2)
 	check(p.hp<100. and p.hit_chain.left<=0.,"aura damage cannot open a combo")
 	pair(3)
-	t.send_helper(true)
+	check(t.vibe.attack(),"automatic command accepted")
 	step(34)
 	check(p.hp<100. and p.hit_chain.left<=0.,"automated helper cannot open a combo")
 	pair()
@@ -359,7 +361,7 @@ func run():
 	area()
 	air()
 	for hero in 4:
-		woven_power(hero,[1,0,1,1][hero])
+		woven_power(hero,[1,0,1,0][hero])
 		await process_frame
 	print("HIT CHAIN CHECKS ",checks," failed ",errors)
 	g.queue_free()

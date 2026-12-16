@@ -1,0 +1,424 @@
+extends RefCounted
+## A fighter owns this state. Helpers are targetable projections, never roster
+## entries. All clocks, including typing, delivery and F holds, use match time.
+const POWERS=preload("res://vibe_powers.gd")
+const VISUALS=preload("res://vibe_fx.gd")
+const SWAP_TIME:=.35
+const LIFE:=25.
+const ARMOR_TIME:=6.
+const REBOOT:=5.
+const MELEE=[
+	["TAP",.36,1.8,"arc",56.,6.,"hand_l"],
+	["CLACK",.40,1.9,"arc",54.,7.,"hand_r"],
+	["CRACK",.46,2.0,"arc",58.,8.,"hand_l"],
+	["CLOSE LID",.63,2.1,"arc",65.,12.,"hand_r"]]
+var a
+var p
+var visuals
+var audio
+var pos:=[Vector3.ZERO,Vector3.ZERO]
+var hp:=[LIFE,LIFE]
+var respawn:=[0.,0.]
+var shield:=0.
+var typing:=false
+var typed:=""
+var error:=""
+var cooldown:=0.
+var notice:=""
+var notice_time:=0.
+var hold:=0.
+var holding:=false
+var _keys:={}
+var _carrying:=false
+var _box
+var _courier:=-1
+var _route:=Vector3.ZERO
+var _travel:=0.
+var _enemy
+var _elapsed:=0.
+var _hits:=0
+var _pursuit:=Vector3.ZERO
+var _preferred
+var _priority:=0.
+var framing:=0.
+var cue:=""
+var cue_age:=1.
+
+func _init(actor):
+	a=actor
+	p=POWERS.new(a)
+	visuals=VISUALS.new(a)
+	audio=preload("res://vibe_audio.gd").new(a.fx)
+
+func reset():
+	cancel_input()
+	_keys.clear()
+	_drop()
+	_enemy=null
+	_preferred=null
+	_priority=0.
+	framing=0.
+	cue=""
+	cue_age=1.
+	hp.fill(LIFE)
+	respawn.fill(0.)
+	shield=0.
+	cooldown=0.
+	notice=""
+	notice_time=0.
+	a.model.vibe_smack=false
+	p.reset()
+	visuals.reset()
+	audio.reset()
+	_home()
+
+func event(label:String,source:Vector3,dest:Vector3):
+	visuals.event(label,source,dest)
+	if a.human and not a.arena.autoplay:
+		if label in ["blink","swap","attach","quit","deploy","ult"]:
+			_cue(label)
+		elif label=="shield" and shield<=0.:_cue("parry")
+		elif label in ["ko","reboot"] and cue_age>.58 and a.ult<=0.:_cue(label)
+	audio.play(self,label)
+
+func _cue(label:String):
+	cue=label
+	cue_age=0.
+
+func say(words:String,duration:=1.55):
+	notice=words
+	notice_time=duration
+
+func can_start_ultimate()->bool:
+	return not a.gear.flight.on and _courier<0 and _enemy==null and p.flight<=0. and hp.min()>0.
+
+func available(i:int)->bool:
+	return hp[i]>0. and i!=_courier and (i!=1 or (_enemy==null and not p.busy()))
+
+func remember(t):
+	_preferred=t
+	_priority=2.4
+
+func nearest(radius:float,basic:=false):
+	var best=null
+	var distance:=radius*radius
+	for b in a.arena.fighters:
+		if not a.can_hit(b) or b.twister:continue
+		var diff:Vector3=b.position-a.position
+		if basic and not a.in_height(diff.y):continue
+		var d:float=a.flat(diff).length_squared() if basic else diff.length_squared()
+		if d>radius*radius or (d>distance and (b!=_preferred or _priority<=0.)):continue
+		if not a.arena.sees(a,b):continue
+		if b==_preferred and _priority>0.:return b
+		distance=d
+		best=b
+	return best
+
+func cancel_input():
+	_keys.clear()
+	typing=false
+	typed=""
+	error=""
+	hold=0.
+	holding=false
+
+func interrupted():
+	if typing:say("Prompt interrupted")
+	cancel_input()
+
+func _open():
+	if cooldown>0.:
+		say("Terminal ready in %.1f s"%cooldown,.72)
+		return
+	if not a.ready_to_act() or a.silence>0. or a.ult>0. or a.gear.flight.on:
+		say("Terminal unavailable",.72)
+		return
+	cancel_input()
+	a._clear_weave()
+	a.dash_buffer=0.
+	a.walk=Vector3.ZERO
+	a.want_run=false
+	a.mantle.held=false
+	a.velocity.x=0.
+	a.velocity.z=0.
+	a.arena.mouse_attack=false
+	a.arena.trigger_r=false
+	a.arena.shift_pressed=false
+	a.arena.last_shift=-1000
+	typing=true
+	audio.play(self,"open")
+
+# Text entry consumes all bindings including S, E, H, A, C and T. A held
+# letter remains masked from movement until the corresponding release.
+func input(e:InputEvent)->bool:
+	if not a.active():return false
+	var key:=0
+	var rb:=false
+	if e is InputEventKey:
+		key=e.physical_keycode if e.physical_keycode else e.keycode
+		if not e.pressed:_keys.erase(key)
+		rb=key==KEY_F
+	elif e is InputEventJoypadButton:rb=e.button_index==JOY_BUTTON_RIGHT_SHOULDER
+	if typing:
+		if e is InputEventKey and e.pressed:
+			if e.is_echo() and key!=KEY_BACKSPACE:return true
+			if key==KEY_ESCAPE:cancel_input()
+			elif key in [KEY_ENTER,KEY_KP_ENTER]:submit()
+			elif key==KEY_BACKSPACE:
+				typed=typed.left(-1)
+				error=""
+				event("type",a.position,a.position)
+			elif not (e.meta_pressed or e.ctrl_pressed or e.alt_pressed):
+				var letter:int=e.unicode if e.unicode else key
+				if ((letter>=65 and letter<=90) or (letter>=97 and letter<=122)) and typed.length()<18:
+					_keys[key]=true
+					if error!="":typed=""
+					typed+=String.chr(letter).to_lower()
+					error=""
+					event("type",a.position,a.position)
+		elif e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_B:cancel_input()
+		return true
+	if key==KEY_X and e.pressed and not e.is_echo():
+		_open()
+		return true
+	if key==KEY_R and e.pressed and a.charge>=99.99 and not can_start_ultimate():
+		say("Land first" if a.gear.flight.on else "Waiting for agents",.9)
+		return true
+	if rb and not e.is_echo():
+		if e.is_pressed() and p.target!=null:
+			if can_recast():
+				hold=0.
+				holding=true
+			return true
+		if not e.is_pressed() and holding:
+			if can_recast():p.recast(false)
+			hold=0.
+			holding=false
+			return true
+	return false
+
+func masks(key:int)->bool:
+	return typing or _keys.has(key)
+
+func can_recast()->bool:
+	return not typing and a.active() and p.target!=null and not a.item_busy() and a.stun<=0. and a.silence<=0. and a.dodge<=0. and not a.guard
+
+func submit():
+	if not typing:return
+	if a.silence>0. or not a.active() or a.stun>0. or a.item_busy():
+		interrupted()
+		return
+	error=""
+	match typed:
+		"shield":
+			if not available(0):error="Claude unavailable"
+			elif shield>0.:error="Shield already active"
+			else:
+				shield=ARMOR_TIME
+				say("Shield online")
+		"seek":
+			if not available(0) and not available(1):error="Both agents busy"
+			elif not seek(0 if available(0) else 1):error="No visible loot within 20 m"
+			else:say("Retrieving loot")
+		"attack":
+			if not available(1):error="Codex unavailable"
+			elif not attack():error="No enemy within 15 m"
+			else:say("Codex dispatched")
+		_:error="Try shield, seek or attack"
+	if error!="":
+		a.fx.audio("vc_glitch",-12.,1.65)
+		return
+	_cue(typed)
+	cooldown=8.
+	typing=false
+	event("enter",a.position,a.position)
+	typed=""
+
+func absorb()->bool:
+	if shield<=0.:return false
+	shield=0.
+	a.fx.ring(a.position,1.65,a.fx.ORANGE,.28)
+	a.fx.burst(a.position+Vector3.UP,a.fx.ORANGE,16)
+	event("shield",a.position,a.position)
+	say("Hit absorbed")
+	return true
+
+func attack()->bool:
+	if not available(1):return false
+	_enemy=nearest(15.)
+	if _enemy==null:return false
+	_elapsed=0.
+	_hits=0
+	_pursuit=pos[1]
+	event("attack",_pursuit,_enemy.position+Vector3.UP)
+	return true
+
+func _chase(dt:float):
+	_elapsed+=dt
+	if not is_instance_valid(_enemy) or not a.can_hit(_enemy) or _elapsed>3. or not a.arena.sees(a,_enemy):
+		_enemy=null
+		return
+	var aim:Vector3=_enemy.position+Vector3.UP*1.2
+	var side:Vector3=_enemy.basis.x*(.44 if _hits%2 else -.44)
+	_pursuit=_pursuit.move_toward(aim+side,dt*22.)
+	pos[1]=_pursuit
+	if aim.distance_to(_pursuit)>.62 or _elapsed<.2+.36*_hits:return
+	_enemy.take(a,6.,.32,false,_pursuit)
+	a.fx.burst(aim,Color("48bcff"),6)
+	_hits+=1
+	if _hits>=3:_enemy=null
+
+# A pickup keeps its inventory identity, quantity and fresh bonus. It stays
+# contestable until the helper actually arrives. On KO, release the item.
+func seek(slot:int)->bool:
+	if _courier>=0:return false
+	var g=a.arena
+	var limit:=400.
+	for box in g.pickups:
+		if box.used or box.reserved>g.elapsed or box.get("moving",false) or box==g.upgrade_box:continue
+		var d:float=box.at.distance_squared_to(a.position)
+		if d>limit or not a.gear.wants(box.id,box.tier,false):continue
+		if not g.ray(a.position+Vector3.UP,box.at+Vector3.UP*.66).is_empty():continue
+		limit=d
+		_box=box
+	if _box==null:return false
+	_courier=slot
+	_travel=0.
+	_route=pos[slot] if slot<2 else a.position+Vector3.UP
+	return true
+
+func _drop():
+	if _carrying:
+		_box.node.position=_box.at
+		_box.moving=false
+		_carrying=false
+		a.arena.loot_dirty=true
+	_box=null
+	_courier=-1
+
+func _delivery(dt:float):
+	var g=a.arena
+	_travel+=dt
+	if _box.used or _box==g.upgrade_box or _travel>5. or (_courier==3 and (a.ult<=0. or p.sub_hp[1]<=0.)):
+		_drop()
+		return
+	var target:Vector3=a.position+Vector3.UP if _carrying else _box.at+Vector3.UP*.85
+	var next:=_route.move_toward(target,dt*16.)
+	if not g.ray(_route,next).is_empty() and next.distance_to(_route)>.001:
+		_drop()
+		say("Route blocked")
+		return
+	_route=next
+	if _courier<2:pos[_courier]=_route
+	else:p.sub_pos[1]=_route
+	if _carrying:_box.node.position=_route-Vector3.UP*.82
+	if _route.distance_to(target)>.25:return
+	if not _carrying:
+		if _box.reserved>g.elapsed:
+			_drop()
+			return
+		if not _box.revealed:
+			_box.revealed=true
+			a.stats.chests+=1
+			a.fx.reveal(_box.node,_box.tier,_box.id,true)
+			_box.node.mesh=null
+			_box.node.lid.hide()
+			_box.node.beacon.position.y=.64
+			_box.loose=true
+		_carrying=true
+		_box.moving=true
+		return
+	# Land beside the player, out of the chair and the camera's sightline.
+	var spot:Vector3=a.position+a.facing*1.22+a.basis.x*.47
+	if g.ray(a.position+Vector3.UP,spot+Vector3.UP):spot=a.position
+	var floor_hit=g.ray(spot+Vector3.UP*.25,spot-Vector3.UP*120.)
+	if a.is_on_floor() and (not floor_hit or absf(floor_hit.position.y-a.position.y)>.55):
+		spot=a.position
+		floor_hit=g.ray(spot+Vector3.UP*.25,spot-Vector3.UP*120.)
+	_box.at=Vector3(spot.x,(floor_hit.position.y if floor_hit else 0.)+.11,spot.z)
+	_box.reserved=g.elapsed+3.
+	say("Delivered   /   "+g.LOOT.title(_box.id))
+	if a.human:a.fx.audio("loot",-5.,1.22)
+	_drop()
+
+func _home():
+	for i in 2:
+		var side:=1. if i else -1.
+		var lateral:Vector3=a.basis.x.lerp(a.facing.cross(Vector3.UP),framing)
+		pos[i]=a.position+lateral*side*(.68+.025*framing)+Vector3.UP*(1.57+.08*sin(a.arena.elapsed*3.+PI*i)+framing*.025)+a.basis.z*.06
+
+func _volley():
+	if a.hitting<=0. or a.model.vibe_smack:return
+	var fraction:float=a.action_fraction()
+	var out:=smoothstep(.08,.46,fraction)*(1.-smoothstep(.46,.97,fraction))
+	var center:float=a.attack_range-a.attack_width if a.attack_shape=="circle" else a.attack_range
+	if is_instance_valid(a.aim_target):center=minf(center,a.position.distance_to(a.aim_target.position))
+	for i in 2:
+		if not available(i) or (a.combo<2 and i!=a.combo and available(a.combo)):continue
+		var aim:Vector3=a.position+Vector3.UP*(1.1+.35*sin(PI*out))+a.attack_dir*center
+		pos[i]=pos[i].lerp(aim+a.attack_dir.cross(Vector3.UP)*(.23 if i else -.23),out)
+
+func step_for(beat:int)->Array:
+	if not available(0) and not available(1):return MELEE[beat]
+	return a.MOVES.STRINGS[3][beat]
+
+func update(dt:float):
+	cue_age+=dt
+	framing=move_toward(framing,1. if typing else 0.,dt*5.7)
+	cooldown=maxf(0.,cooldown-dt)
+	notice_time=maxf(0.,notice_time-dt)
+	shield=maxf(0.,shield-dt)
+	_priority=maxf(0.,_priority-dt)
+	if typing and (a.item_busy() or a.silence>0. or a.stun>0.):interrupted()
+	if holding:
+		hold+=dt
+		if not can_recast() or hold>=SWAP_TIME:
+			if can_recast():p.recast(true)
+			holding=false
+			hold=0.
+	_home()
+	for i in 2:
+		if respawn[i]<=0.:continue
+		respawn[i]=maxf(0.,respawn[i]-dt)
+		if respawn[i]<.00001:
+			hp[i]=LIFE
+			respawn[i]=0.
+			event("reboot",pos[i],pos[i])
+	p.update(dt)
+	if _enemy!=null:_chase(dt)
+	if _courier>=0:_delivery(dt)
+	_volley()
+	visuals.update(self,dt)
+	audio.update(a)
+
+func damage(slot:int,amount:float):
+	var life=hp if slot<2 else p.sub_hp
+	var index:=slot if slot<2 else slot-2
+	if life[index]<=0.:return
+	var at:Vector3=pos[index] if slot<2 else p.sub_pos[index]
+	life[index]=maxf(0.,life[index]-amount)
+	a.fx.burst(at,Color("ff944e") if slot==0 else Color("57caff"),4)
+	if life[index]>0.:return
+	if slot<2:
+		respawn[slot]=REBOOT
+		if slot==1:_enemy=null
+		say(("Claude" if slot==0 else "Codex")+" rebooting")
+	if _courier==slot:_drop()
+	p.knockout(slot)
+	event("ko",at,at)
+
+# Helpers use the same swept footprint and wall test as the attack. A fighter
+# can strike the attached Codex at arm's reach even though it sits on their back.
+func hit_helpers(src,center=null,radius:=0.,amount:=0.):
+	if not src.can_hit(a):return
+	for i in (6 if a.ult>0. else 2):
+		if (hp[i] if i<2 else p.sub_hp[i-2])<=0.:continue
+		var at:Vector3=pos[i] if i<2 else p.sub_pos[i-2]
+		var start:Vector3=src.position+Vector3.UP
+		if center==null:
+			if not (i==1 and p.target==src) and not src.covers(at-Vector3.UP,.27):continue
+		else:
+			start=center+Vector3.UP
+			if start.distance_squared_to(at)>(radius+.27)*(radius+.27):continue
+		if a.arena.ray(start,at).is_empty():
+			damage(i,src.attack_damage if center==null else amount)

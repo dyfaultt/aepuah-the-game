@@ -1,0 +1,200 @@
+extends SceneTree
+## Input and interaction checks through the live roster, lab and fighter.
+var game
+var a
+var v
+var b
+var failed:=[]
+var checks:=0
+
+func _initialize():call_deferred("run")
+
+func check(ok:bool,label:String):
+	checks+=1
+	if not ok:
+		failed.append(label)
+		push_error(label)
+
+func key(code:int,down:=true):
+	var e:=InputEventKey.new()
+	e.pressed=down
+	e.physical_keycode=code
+	e.keycode=code
+	if code>=KEY_A and code<=KEY_Z:e.unicode=code+32
+	game.survey=false
+	game._input(e)
+	game.survey=true
+
+func press(code:int):
+	key(code)
+	key(code,false)
+
+func command(value:String,send:=true):
+	press(KEY_X)
+	for ch in value.to_upper():press(ch.unicode_at(0))
+	if send:press(KEY_ENTER)
+
+func advance(n:int):
+	game.survey_step(n)
+	game.update_hud()
+
+func fresh():
+	press(KEY_P)
+	advance(4)
+
+func run():
+	seed(3493)
+	game=load("res://main.tscn").instantiate()
+	root.add_child(game)
+	game.fx.silenced=true
+	game.survey=true
+	await physics_frame
+	press(KEY_4)
+	press(KEY_C)
+	a=game.player
+	b=game.fighters[1]
+	v=a.vibe
+	game.combo_practice.response=3
+	advance(6)
+	check(a.kind==3 and v.hp==[25.,25.] and a.charge==100.,"lab starts fully charged")
+	var at:Vector3=a.position
+	command("shielp")
+	check(v.typing and v.error!="" and v.cooldown==0.,"mistake can be corrected without cost")
+	press(KEY_BACKSPACE)
+	press(KEY_D)
+	check(v.typed=="shield","physical keystrokes")
+	advance(16)
+	check(a.position.distance_to(at)<.055 and not a.want_run,"terminal anchors Dylan")
+	press(KEY_ENTER)
+	check(v.cue=="shield","command enters the correct animation")
+	check(not v.typing and v.shield==6. and v.cooldown==8.,"valid command starts shared cooldown")
+	press(KEY_X)
+	check(not v.typing,"cooldown rejects new prompt")
+	a.take(b,95.,22.,true,null,a.CHAIN.FINISH)
+	check(a.hp==100. and a.shove==Vector3.ZERO and a.stun==0. and v.shield==0.,"one full block")
+	a.take(b,10.,0.,true)
+	check(a.hp<100.,"second hit hurts")
+	fresh()
+	command("attack",false)
+	check(v.typed=="attack" and game.combo_preset==1 and not game.combo_practice.distant,"C and T stay inside terminal")
+	a.take(b,1.,0.)
+	check(not v.typing and v.cooldown==0.,"damage cancels prompt")
+	command("attack")
+	check(not v.available(1) and v.available(0),"only assigned agent is busy")
+	advance(80)
+	check(is_equal_approx(b.hp,82.) and b.hit_chain.left<=0. and v.available(1),"three six-damage contacts with no chain")
+	fresh()
+	b.position+=Vector3.RIGHT*30.
+	command("attack")
+	check(v.typing and v.cooldown==0.,"no target never consumes a prompt")
+	press(KEY_ESCAPE)
+	check(game.mode=="game" and not v.typing,"Escape cancels before pause")
+	fresh()
+	var box=game.pickups[0]
+	command("seek")
+	check(v.cooldown==8. and not v.available(0),"courier departs")
+	advance(25)
+	check(box.get("moving",false) and not game.available(a,box,false),"pickup unavailable in transit")
+	advance(35)
+	check(game.nearby(a)==box and box.at.distance_to(a.position)<1.6 and v.available(0),"same item delivered to feet")
+	press(KEY_E)
+	check(box.used and a.gear.heals.get("protein")==1 and game.pickups.size()==1,"E collects original quantity once")
+	fresh()
+	box=game.pickups[0]
+	var prior:Vector3=box.at
+	command("seek")
+	advance(24)
+	v.damage(0,25.)
+	check(box.node.position==prior and game.available(a,box,false),"KO releases carried loot")
+	press(KEY_Q)
+	check(a.cds[0]==0. and not v.available(0),"Claude offline")
+	v.damage(1,30.)
+	a.strike()
+	check(a.attack_shape=="arc" and a.attack_range<2. and a.model.vibe_smack,"fallback laptop swing")
+	advance(296)
+	check(v.hp==[0.,0.],"not yet rebooted")
+	advance(14)
+	check(v.hp==[25.,25.],"agents reboot after five seconds")
+	fresh()
+	# Test against a rival's real attack footprint, including a deliberate
+	# swing at a symbol that misses Dylan himself.
+	b.position=a.position+Vector3(-1.25,0.,-1.56)
+	b.facing=Vector3.BACK
+	b.begin_beat(1)
+	b.attack_dir=Vector3.BACK
+	b.smack()
+	check(v.hp[0]<25. and v.hp[1]==25. and a.hp==100.,"a line strike can pick off just Claude")
+	fresh()
+	b.position=a.position+Vector3.RIGHT*3.
+	a.facing=Vector3.FORWARD
+	a.strike()
+	check(a.aim_target==b and a.attack_dir.dot(Vector3.RIGHT)>.99,"auto-target a visible opponent off axis")
+	advance(17)
+	check(b.hp<100.,"auto-aim contact")
+	fresh()
+	b.position=a.position+Vector3.FORWARD*4.
+	press(KEY_F)
+	advance(32)
+	check(v.p.target==b,"F captures a target")
+	key(KEY_F)
+	advance(5)
+	key(KEY_F,false)
+	check(v.cue=="quit","tap displays Force Quit")
+	check(b.silence>1.4 and v.p.target==null and a.cds[1]>0.,"F tap interrupts and starts cooldown")
+	fresh()
+	b.position=a.position+Vector3.FORWARD*6.
+	press(KEY_F)
+	advance(33)
+	key(KEY_F)
+	advance(24)
+	key(KEY_F,false)
+	check(v.cue=="swap","hold displays swap")
+	check(a.position.distance_to(b.position)<1.5 and a.cds[0]<=0. and v.p.target==null,"F hold swaps, preserving Q")
+	fresh()
+	b.position=a.position+Vector3.FORWARD*5.
+	press(KEY_F)
+	advance(32)
+	press(KEY_R)
+	check(a.ult>7.9 and v.p.target==null and v.p.sub_hp==[12.,12.,12.,12.],"R takes over infection, spawns four jobs")
+	at=a.position
+	a.walk=Vector3.RIGHT
+	advance(46)
+	check(a.position.distance_to(at)>2. and a.ult>7. and b.hp<100.,"chair steers while jobs run")
+	check(a.model.position.y>.23 and absf(a.position.y-at.y)<.05,"throne lifts but collider stays on pavement")
+	check(v.visuals.circuits.jets[0].visible and v.visuals.circuits.diadem.visible,"throne engines and crown engage")
+	a.jump()
+	check(a.velocity.y<.05,"seat does not gain jump altitude")
+	a.gear.active="sky"
+	a.gear.use_active()
+	check(not a.gear.flight.on,"cannot start cape flight from throne")
+	a.gear.active=""
+	# Simulate a held right stick direction. A bare Q from here would aim
+	# backwards into the wall beside the lab.
+	a.cast(0)
+	check(a.cds[0]>0. and a.ult>0.,"Q works in chair")
+	check(v.cue=="blink" and a.model.vibe_chair,"blink keeps chair presentation")
+	v.damage(4,13.)
+	advance(15)
+	check(v.p.sub_hp[2]==0.,"destroyed subprocess stays down")
+	press(KEY_ESCAPE)
+	var left:float=a.ult
+	await physics_frame
+	await physics_frame
+	check(game.mode=="pause" and a.ult==left,"pause holds all jobs")
+	press(KEY_ESCAPE)
+	a.walk=Vector3.ZERO
+	advance(430)
+	check(is_zero_approx(a.model.position.y) and not v.visuals.circuits.diadem.visible and not v.visuals.circuits.jets[1].visible,"touchdown hides engines and crown")
+	check(not a.model.vibe_chair and is_zero_approx(a.model.rotation.y) and not v.visuals.glow.visible,"chair swivel and light retire")
+	check(a.ult<=0. and v.p.sub_hp.max()==0. and v.available(1),"end of shift releases agents")
+	fresh()
+	command("shi",false)
+	press(KEY_ESCAPE)
+	v.damage(1,30.)
+	fresh()
+	check(v.cue.is_empty() and not v.visuals.circuits.disc.visible,"no residual title or dial")
+	check(v.hp.min()==25. and not v.typing and v.cooldown==0. and v.p.target==null,"reset clears all temporary state")
+	print("VIBE INPUT CHECKS ",checks," failed ",failed)
+	game.queue_free()
+	await process_frame
+	quit(int(not failed.is_empty()))

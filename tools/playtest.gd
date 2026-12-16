@@ -37,6 +37,7 @@ func test_reach(p):
 	near.position.z-=reach+BODY-.03
 	far.position.z-=reach+BODY+.03
 	side.position.x+=1.30
+	if p.vibe:p.vibe.remember(near) # fighting a rival takes priority over a closer bystander
 	p.strike()
 	var cue=g.fx.action_fx.waves.back()
 	expect(is_equal_approx(cue.material_override.get_shader_parameter("radius"),reach),"Footprint radius")
@@ -211,8 +212,13 @@ func begin():
 			send(KEY_Q,false)
 			expect(p.swing==0.,"Web release")
 		await frames(73)
+		if p.vibe:
+			var host=g.fighters[4]
+			host.position=p.position+p.facing*3.
+			host.next_think=90.
+			host.spawn_delay=0.
 		send(KEY_F)
-		expect(p.cds[1]>0,"Secondary ability %d"%i)
+		expect(p.vibe.p.flight>0. if p.vibe else p.cds[1]>0,"Secondary ability %d"%i)
 		await frames(110)
 		if i==1:
 			var target=g.fighters[4]

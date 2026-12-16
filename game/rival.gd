@@ -19,9 +19,8 @@ var charge=25.
 const POWERS=preload("res://powers.gd")
 var levels:=[1,1,1]
 var webs:=1
-var helper_damage:=0.
-var manual_helper:=false
-var helper_duration:=.46
+var vibe
+var silence:=0.
 var glow_time:=0.
 var shield
 var column
@@ -70,11 +69,6 @@ var tick=0.
 const TWISTER=preload("res://iggy_ultimate.gd")
 var heel_cast
 var twister
-var helper
-var helper2
-var flying=0.
-var endpoint=Vector3.ZERO
-var from_point=Vector3.ZERO
 var fine_tick=0.
 var next_think=0.
 var destination=Vector3.ZERO
@@ -134,15 +128,12 @@ func setup(game,index:int,who:int,p:Vector3):
 			spare_toss=TOSS.new()
 			spare_toss.node=model.make_barbell(fx.props)
 			spare_toss.node.hide()
-		if kind==3:
-			helper=fx.ghost(self,Color("ffab25"))
-			helper.position=Vector3(-.74,1.42,0)
-			helper2=fx.ghost(fx.props,fx.MINT,false)
 	model.setup(kind)
 	if kind>=4:model.set_variant((index-4)/4)
 	if gear:gear.close()
 	gear=preload("res://gear.gd").new()
 	gear.setup(self)
+	if kind==3 and not vibe:vibe=preload("res://vibe_coder.gd").new(self)
 	_reset_state()
 	angle_bias=1. if randf()>.5 else -1.
 	charge=30. if human else randf_range(0.,25.)
@@ -155,7 +146,7 @@ func _reset_state():
 	hit_chain.clear()
 	air_carry=0.
 	air_float=0.
-	manual_helper=false
+	silence=0.
 	mantle.reset()
 	duel.reset()
 	if kind==0:web=preload("res://web_swing.gd").new()
@@ -166,7 +157,6 @@ func _reset_state():
 		"parries":0,"casts":0,"hits":0,"dodges":0,"ultimates":0,"assists":0,"upgrades":0,"checkins":0}
 	levels=[1,1,1]
 	webs=1
-	helper_damage=0.
 	glow_time=0.
 	if shield:shield.reset()
 	if column:column.hide()
@@ -208,9 +198,6 @@ func _reset_state():
 	last_can=Vector3.ZERO
 	tick=0.
 	clear_twister()
-	flying=0.
-	endpoint=Vector3.ZERO
-	from_point=Vector3.ZERO
 	fine_tick=0.
 	next_think=0.
 	rival=null
@@ -246,15 +233,12 @@ func _reset_state():
 	waves.clear()
 	dust_clock=0.
 	projectile=null
-	assistants.clear()
 	sees_player=false
 	path.clear()
 	path_cursor=0
 	renew_at=0.
 	backing.hide()
-	if helper:
-		helper.hide()
-		helper2.hide()
+	if vibe:vibe.reset()
 
 func xz()->Vector2:return Vector2(position.x,position.z)
 func active()->bool:return alive and spawn_delay<=0 and not (human and arena.mode=="late")
@@ -349,7 +333,6 @@ var impact_pause=0.
 var waves=[]
 var dust_clock=0.
 var projectile
-var assistants=[]
 
 # Keep a late tap during recovery for eight frames. Never turn a blocked
 # dodge, a spent air charge or an empty stamina bar into a delayed action.
@@ -392,6 +375,7 @@ func evade(direction:Vector3):
 	if human:fx.audio("miss",-6,1.75 if airborne else 1.4)
 
 func jump():
+	if vibe and ult>0.:return
 	if item_busy() or gear.flight.on:return
 	if swing>0:return
 	if duel.uppercut>0.:
@@ -406,9 +390,13 @@ func jump():
 	velocity.y=duel.jump_speed() if kind==0 else 8.4
 	if human:fx.audio("jump",-4)
 
-func opener_range():return MOVES.STRINGS[style][0][2]*gear.reach()
+func basic_step(i:int)->Array:
+	return vibe.step_for(i) if vibe else MOVES.STRINGS[style][i]
+
+func opener_range():return basic_step(0)[2]*gear.reach()
 func action_fraction():return clampf(1.-hitting/hit_length,0.,1.)
 func strike():
+	if vibe and (vibe.typing or ult>0.):return
 	if duel.active or duel.uppercut>0.:
 		duel.buffer_melee()
 		return
@@ -438,6 +426,7 @@ func _clear_weave():
 	queued=false
 
 func find_focus(reach:float=attack_range,shape:String=attack_shape):
+	if vibe:return vibe.nearest(reach+MOVES.BODY_RADIUS,true)
 	# Favor the opponent under the reticle over a closer one outside the lane.
 	# Still allow deliberate strafing around a rival at arm's length.
 	var best=null
@@ -464,7 +453,7 @@ func aimed_direction(focus,shape:String)->Vector3:
 		var diff=flat(focus.position-position)
 		var lock=diff.normalized()
 		var limit=.95 if shape=="line" and diff.length()>2.6 else .50
-		if diff.length()>.16 and lock.dot(direction)>limit:return lock
+		if diff.length()>.16 and (vibe!=null or lock.dot(direction)>limit):return lock
 	return direction
 
 func aim():
@@ -474,7 +463,8 @@ var footprint:=MOVES.Footprint.new()
 
 func begin_beat(i):
 	combo=i
-	var step=MOVES.STRINGS[style][i]
+	var step=basic_step(i)
+	if vibe:model.vibe_smack=step[3]=="arc"
 	model.combo_stage=i
 	move_title=step[0]
 	limb=step[6]
@@ -485,6 +475,8 @@ func begin_beat(i):
 	attack_half=footprint.half
 	attack_width=footprint.width
 	attack_damage=step[5]
+	if vibe and not model.vibe_smack and (not vibe.available(0) or not vibe.available(1)):
+		attack_damage*=.7
 	stamina-=MOVES.COST[i]
 	walk_age=0.
 	hitting=hit_length
@@ -499,37 +491,13 @@ func begin_beat(i):
 		lunge=clampf(flat(aim_target.position-position).length()-1.35,0.,.32)
 	previous_limb=Vector3.ZERO
 	cue=fx.tell(position,attack_dir,attack_range,attack_half,color,hit_length*MOVES.RELEASE,self,attack_shape,attack_width)
-	if kind==3:
-		for j in (2 if i>=2 else 1):
-			var assistant=fx.ghost(fx.props,fx.MINT if (j+i)%2 else fx.ORANGE)
-			assistants.append(assistant)
-		move_assistants()
+	if vibe and i==3 and not model.vibe_smack:
+		vibe.event("deploy",position,position+attack_dir*(attack_range-attack_width))
 	if human:fx.audio("miss",-8,[1.22,1.06,1.15,.77][combo])
-
-func move_assistants():
-	var progress=action_fraction()
-	var out=smoothstep(.12,MOVES.RELEASE,progress)
-	var center=attack_range-attack_width if attack_shape=="circle" else attack_range
-	var casting_pos=position+Vector3.UP*1.22
-	for i in assistants.size():
-		var ghost=assistants[i]
-		var side=-1. if (i+combo)%2 else 1.
-		var lateral=attack_dir.cross(Vector3.UP)*side
-		var lane=attack_width*(.54 if assistants.size()==2 else 0.)
-		ghost.position=casting_pos+attack_dir*lerpf(.24,center,out)+lateral*lerpf(.66,lane,out)
-		ghost.position.y+=sin(out*PI)*.32-.42*out
-		ghost.scale=Vector3.ONE*maxf(.01,.68*(1.-smoothstep(.49,.76,progress)))
-		fx.spirit_alpha(ghost,1.-smoothstep(.49,.76,progress))
-		ghost.look_at(arena.cam.position,Vector3.UP,true)
-		if progress<.49:
-			var head=ghost.position
-			fx.limb_trail(head-attack_dir*.19,head,fx.MINT if side>0 else fx.ORANGE)
 
 func clear_move():
 	if is_instance_valid(cue):fx.release(cue)
 	cue=null
-	for ghost in assistants:fx.release(ghost)
-	assistants.clear()
 
 func cancel_chain():
 	if gear.buddy:gear.buddy.cancel()
@@ -570,7 +538,6 @@ func melee_step(dt):
 		return
 	hitting=maxf(0.,hitting-dt)
 	if not contact_done:aim()
-	if not assistants.is_empty():move_assistants()
 	if not contact_done and action_fraction()>=MOVES.RELEASE:
 		contact_done=true
 		if is_instance_valid(cue):fx.release(cue)
@@ -641,11 +608,14 @@ func smack():
 		return
 	var did_hit=false
 	for target in arena.fighters:
+		if target.vibe:target.vibe.hit_helpers(self)
 		if not can_hit(target):continue
 		if not covers(target.position,MOVES.BODY_RADIUS) or not arena.sees(self,target):continue
 		var before=target.hp
 		target.take(self,attack_damage,13. if combo==3 else 1.85+combo*.48,false,null,CHAIN.FINISH if combo==3 else CHAIN.MELEE)
-		if target.hp<before:did_hit=true
+		if target.hp<before:
+			did_hit=true
+			if vibe:vibe.remember(target)
 		if stun>.25:break
 	if did_hit and parry_time<=0.:confirm_hit()
 
@@ -654,7 +624,7 @@ func confirm_hit():
 	if human:
 		impact_pause=.052 if combo==3 else .022
 		arena.kick=.097 if combo==3 else .033
-		if combo==3 and landed==4:arena.announce(move_title+"!",.69)
+		if combo==3 and landed==4 and (not vibe or model.vibe_smack):arena.announce(move_title+"!",.69)
 
 func parried(away:Vector3):
 	duel.interrupt(self)
@@ -696,6 +666,7 @@ func take(src,damage:float,push:float,no_guard=false,origin=null,hit_type:=0,mov
 			if kind==0 and ult>0:refresh_webs()
 			if human:fx.audio("miss",-6,1.8)
 		return
+	if vibe and damage>0. and vibe.absorb():return
 	var dir=flat(position-(src.position if origin==null else origin)).normalized()
 	var blocked:bool=not no_guard and guarding(src.position if origin==null else origin)
 	if blocked:
@@ -721,11 +692,8 @@ func take(src,damage:float,push:float,no_guard=false,origin=null,hit_type:=0,mov
 		if shield:shield.impact(stamina/gear.max_hp(),not guard)
 		if human or src.human:fx.audio("guard",-2)
 		fx.burst(position+Vector3.UP*1.22,fx.GOLD,6)
-	if kind==3 and (aura>0 or ult>0) and facing.dot(-dir)>-.18:
-		var residual=1.-power(0,"Damage blocked")*.01
-		damage*=residual
-		push*=residual
 	if damage<=0:return
+	if vibe:vibe.interrupted()
 	damage*=src.gear.hit(self)
 	if src.buff>0:damage*=1.2
 	if not src.human or arena.autoplay:
@@ -749,7 +717,8 @@ func take(src,damage:float,push:float,no_guard=false,origin=null,hit_type:=0,mov
 		hit_chain.contact(self,src,hit_type,move_stun)
 	if push>1:
 		if not blocked and hit_chain.escape<=0. and hit_chain.left<=0.:_stun=maxf(_stun,.105)
-		if human or src.human:fx.audio("hit",-3)
+		if src.human and src.vibe:src.vibe.audio.hit(src)
+		elif human or src.human:fx.audio("hit",-3)
 	fx.burst(position+Vector3.UP*1.2,src.color,6)
 	src.gain(damage*.82)
 	gain(damage*.35)
@@ -764,6 +733,7 @@ func restore(amount:float):
 
 func fined(dmg:float):
 	if gear.trip>0. or dodge>0. or invul>0.:return
+	if vibe and dmg>0.:vibe.interrupted()
 	stats.taken+=minf(hp,dmg)
 	health.lose(hp,maxf(0.,hp-dmg))
 	if human or backing.visible:fx.action_fx.readout.damage_bursts.push(self,minf(hp,dmg))
@@ -816,13 +786,18 @@ func die(src):
 	fx.burst(position+Vector3.UP,color,21)
 	fx.dust(position,velocity,"land")
 	hide()
-	if is_instance_valid(helper2):fx.release(helper2)
+	if vibe:vibe.reset()
 	clear_twister()
 	if is_instance_valid(halo):fx.release(halo);halo=null
 	if is_instance_valid(double_halo):fx.release(double_halo);double_halo=null
 	if is_instance_valid(rope):fx.release(rope)
 
 func _power_ready(slot:int,wait:=0.)->bool:
+	if silence>0.:return false
+	if vibe:
+		if vibe.typing or (slot<2 and not vibe.available(slot)):return false
+		if slot==2 and not vibe.can_start_ultimate():return false
+		if not vibe.p.ready(slot,wait):return false
 	if gear.flight.on and kind==0 and slot!=2:return false
 	if kind==0 and slot==1:
 		# The six-frame cooldown edge can round just above .01 seconds.
@@ -868,6 +843,7 @@ func cast(slot:int):
 	if duel.active:
 		if slot==1:duel.buffer_leg(self)
 		return
+	if silence>0.:return
 	if kind==0 and slot==0:
 		if not can_aim_web():return
 		var point:Vector3=arena.web_target if human and not arena.autoplay else arena.web_aim.target(arena,self)
@@ -888,6 +864,9 @@ func cast(slot:int):
 	_activate(slot)
 
 func _activate(slot:int):
+	if vibe and slot<2:
+		vibe.p.activate(slot)
+		return
 	if slot==2:
 		charge=0.
 		ult_age=0.
@@ -907,7 +886,9 @@ func _activate(slot:int):
 				if last_can==Vector3.ZERO or last_can.distance_to(position)>23.*gear.reach():last_can=position+facing*4.*gear.reach()
 				double_halo=fx.ring(last_can,cloud_radius(),color,0.,true)
 				aura=maxf(aura,ult)
-			3:tick=0.
+			3:
+				_clear_weave()
+				vibe.p.activate(2)
 		return
 	if kind==0 and slot==0:
 		# Ground launches use stock. A clean airborne transfer keeps the
@@ -951,9 +932,6 @@ func _activate(slot:int):
 				last_can.y=.03
 				fx.beam(position+Vector3.UP,last_can,color,.36)
 				wave(3.4,power(1,"Damage"),5.,last_can,power(1,"Stun"),true)
-		3:
-			if slot==0:aura=power(0,"Duration")
-			else:send_helper(false)
 	fx.power(self,slot)
 
 func release_web():
@@ -967,20 +945,6 @@ func release_web():
 func release_line():
 	if is_instance_valid(rope):fx.release(rope)
 
-func send_helper(automatic:bool):
-	manual_helper=not automatic
-	helper_damage=power(2,"Damage per cast") if automatic else power(1,"Damage")
-	var reach=power(1,"Target range")*gear.reach()
-	var t=arena.closest(self,reach,.36)
-	from_point=position+Vector3.UP*1.36
-	endpoint=arena.cast_to(position,facing,reach*.75)+Vector3.UP
-	if t!=null:endpoint=t.position+Vector3.UP
-	# A nearby manual cast can connect between two melee beats.
-	# Keep the full travel time at range and on automatic casts.
-	helper_duration=.46 if automatic else lerpf(.34,.46,smoothstep(4.,12.,from_point.distance_to(endpoint)))
-	fx.beam(from_point,endpoint,fx.MINT,helper_duration)
-	flying=helper_duration
-
 func wave(r:float,dmg:float,push:float,center=null,hold=0.,manual:=false):
 	r*=gear.reach()
 	if center==null:center=position
@@ -992,6 +956,9 @@ func advance_waves(dt):
 	for pulse in waves:
 		pulse.age+=dt
 		var reach=pulse.radius*minf(1.,pulse.age/.38)
+		if pulse.age-dt<.38 and pulse.age>=.38:
+			for rival_actor in arena.fighters:
+				if rival_actor.vibe:rival_actor.vibe.hit_helpers(self,pulse.origin,pulse.radius,pulse.dmg)
 		for a in arena.fighters:
 			if not can_hit(a) or a.number in pulse.crossed:continue
 			var diff=a.position-pulse.origin
@@ -1047,26 +1014,12 @@ func specials(dt):
 		if ult<=0 and is_instance_valid(double_halo):
 			fx.release(double_halo)
 			double_halo=null
-	if kind==3:
-		fx.present(helper,aura>0 or ult>0)
-		if helper.visible:
-			helper.position.y=1.4+.12*sin(arena.elapsed*6.)
-			helper.look_at(arena.cam.global_position,Vector3.UP,true)
-		if ult>0 and tick<=0. and flying<=0.:
-			send_helper(true)
-			tick=power(2,"Time per cast")
-		fx.present(helper2,flying>0)
-		if flying>0:
-			flying-=dt
-			helper2.position=from_point.lerp(endpoint,1.-maxf(flying,0.)/helper_duration)
-			helper2.look_at(arena.cam.global_position,Vector3.UP,true)
-			if flying<=0:
-				fx.burst(endpoint,fx.MINT)
-				wave(2.9,helper_damage,8.,endpoint-Vector3.UP,0.,manual_helper)
+	if vibe:vibe.update(dt)
 
 func advance(dt:float):
 	if not alive:return
 	health.advance(dt)
+	silence=maxf(0.,silence-dt)
 	if spawn_delay>0:spawn_delay-=dt
 	visible=active()
 	gear.advance(dt)
@@ -1150,8 +1103,9 @@ func advance(dt:float):
 		if combo==3:spd*=.72
 		if not is_on_floor():spd=maxf(spd,4.5)
 	if kind==0 and ult>0:spd*=1.+power(2,"Speed bonus")*.01
-	if kind==3 and ult>0 and walk.length()>.22 and human and not arena.autoplay and casting<=0.:ult=0.
-	if kind==3 and (ult>0 or casting>0):spd=0.
+	if vibe:
+		if vibe.typing:spd=0.
+		elif ult>0.:spd=6.5
 	spd*=gear.stats
 	if stun>0 or gear.frozen>0.:spd=0.
 	if sprint and is_on_floor() and stun<=0.:stamina=maxf(0.,stamina-dt*10.)
@@ -1271,6 +1225,7 @@ func advance(dt:float):
 	if swing>0. or web_coast:
 		look=flat(velocity) if speed>1. else flat(anchor-position)
 	if duel.active or duel.uppercut>0.:look=duel.direction
+	if vibe and vibe.typing:look=facing.rotated(Vector3.UP,-1.59)
 	if hitting>0:look=attack_dir
 	if gear.flight.laser>0.:look=facing
 	if dodge>0:look=Vector3.ZERO
@@ -1278,7 +1233,7 @@ func advance(dt:float):
 	var act="idle" if speed<.45 else "run"
 	var pct=0.
 	if guard:act="block"
-	if casting>0 or (kind==3 and ult>0):
+	if casting>0 or (vibe and (ult>0 or vibe.typing)):
 		act="cast"
 		pct=clampf(1.-casting/(ULT_CAST_TIME if model.skill==2 else CAST_TIME),0.,1.)
 	if swing>0:
@@ -1306,7 +1261,7 @@ func advance(dt:float):
 	if pickup_time>0:
 		pickup_time=maxf(0.,pickup_time-dt)
 		var hop=sin(PI*pickup_time/.5)
-		model.position.y=hop*.22
+		if not vibe or ult<=0.:model.position.y=hop*.22
 		if hop>.1 and act in ["idle","run"]:act="cheer"
 	if parry_time>0.:
 		act="parried"

@@ -8,6 +8,8 @@ const HEAL_ICONS=preload("res://art/healing.svg")
 const GEAR_ICONS=preload("res://art/loot.svg")
 var filter:=ColorRect.new()
 var guide:=false
+var vibe_hud:=preload("res://vibe_hud.gd").new()
+var vibe_titles:=preload("res://vibe_titles.gd").new()
 var cut_in:=preload("res://ultimate_cut_in.gd").new()
 var radar := preload("res://neighborhood_map.gd").new()
 var data: Dictionary = {}:
@@ -15,6 +17,7 @@ var data: Dictionary = {}:
 		data = value
 		radar.sync(value)
 		cut_in.sync(value)
+		vibe_titles.sync(value)
 		if cut_in.visible:radar.hide()
 		if value.mode!="pause":guide=false
 		filter.visible=value.mode in ["game","upgrade"] and not value.big_map and (value.gear.trip>0. or value.gear.nightmare>0.)
@@ -35,7 +38,7 @@ const GHOST := Color("#b9caee")
 const SHADE := Color(0.012,0.012,0.077,0.64)
 const COLORS := [Color("#ffae25"),Color("#54cdff"),Color("#c9fc42"),Color("#d794ff")]
 const NAMES := ["DYLAN J","IGGY","BRAEDEN","DYLAN M"]
-const TAGS := ["BEAST MODE","THE HEADLINER","THE STINK WIZARD","THE PROMPT ENGINEER"]
+const TAGS := ["BEAST MODE","THE HEADLINER","THE STINK WIZARD","THE VIBE CODER"]
 const POWERS=preload("res://powers.gd")
 const KEEPSAKES=preload("res://art/chapters.svg")
 const MOVES=POWERS.NAMES
@@ -43,11 +46,12 @@ const HINTS := [
 	["Hold to swing. Tap on a rival to grapple.","Uppercut on foot. Stomp in the air.","Chain leaps and recover stamina"],
 	["Knock them back with a note","Send out a singing decoy","Launch one rival across the map"],
 	["Surround yourself in toxic fog","Stun nearby rivals with a can","Spread a second cloud of flies"],
-	["Summon an amber guard","Send a spirit to contest a spot","Deploy both assistants at once"]]
-const FACES := [Rect2(159,108,206,206),Rect2(471,102,184,184),Rect2(789,119,213,213),Rect2(1183,181,209,209)]
+	["Blink and burst at both ends","Infect. Tap to silence or hold to swap.","Hover and command six agents"]]
+const FACES := [Rect2(159,108,206,206),Rect2(471,102,184,184),Rect2(789,119,213,213),Rect2(316,22,408,408)]
 const SKILLS := ["Q","F","R"]
 const PAD_SKILLS := ["LB","RB","LT"]
 const CENTER := Vector2(720,405)
+const VIBE_ART := preload("res://art/dylan_m.png")
 const ATLAS := preload("res://art/cast.png")
 const ICONS := preload("res://art/powers.svg")
 const DISPLAY := preload("res://art/Anton.ttf")
@@ -72,8 +76,9 @@ func _ready():
 	filter.material=ShaderMaterial.new()
 	filter.material.shader=preload("res://trip.gdshader")
 	filter.hide()
-	add_child(radar)
 	add_child(cut_in)
+	vibe_titles.install(self)
+	add_child(radar)
 	body.font_names = PackedStringArray(["Helvetica Neue","Arial","DejaVu Sans"])
 	body.font_weight = 700
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -176,9 +181,12 @@ func _button(key: String,title: String,x: float,y: float,w: float,h: float,hot: 
 		_copy(hot,at,y+h*.5,15,LIGHT,true,hot_w-11)
 
 func _pic(id: int,x: float,y: float,w: float):
-	draw_texture_rect_region(ATLAS,Rect2(x,y,w,w),FACES[id])
+	draw_texture_rect_region(VIBE_ART if id==3 else ATLAS,Rect2(x,y,w,w),FACES[id])
 
 func _glyph(i: int,x: float,y: float,w: float):
+	if kind==3:
+		vibe_hud.glyph(self,i,x,y,w)
+		return
 	draw_texture_rect_region(ICONS,Rect2(x,y,w,w),Rect2(i*200,kind*200,200,200))
 
 func _stamp(text: String,x: float,y: float,w: float,col: Color):
@@ -223,10 +231,13 @@ func _menu():
 		_type(NAMES[i],x+60,y+133,19,INK if selected else LIGHT,108,true)
 		if selected:
 			_poly([x+48,y+149,x+72,y+149,x+60,y+161],LEMON)
-	_type(TAGS[kind],52,446,34,accent,500)
+	if kind==3:
+		_type(TAGS[kind],52,436,30,accent,445)
+		vibe_hud.roster(self)
+	else:_type(TAGS[kind],52,446,34,accent,500)
 	for i in 3:
-		var y := 503.0+i*55
-		var col: Color = LEMON if i==2 else accent
+		var y := 521.0+i*50 if kind==3 else 503.0+i*55
+		var col: Color = vibe_hud.TINT[i] if kind==3 else LEMON if i==2 else accent
 		_bar(47,y-23,62,46,col,10)
 		_bar(49,y-21,58,42,NAVY,9)
 		_glyph(i,58,y-20,40)
@@ -283,7 +294,7 @@ func _play():
 		_upgrade()
 	else:
 		_abilities()
-		if data.box:_offer(data.box)
+		if data.box and not (kind==3 and data.gear.fighter.vibe.typing):_offer(data.box)
 	# Keep the small camera dot for combat when the web snaps off-center.
 	if not data.has("web_point") or CENTER.distance_squared_to(data.web_point)>625.:
 		draw_circle(CENTER,4.,INK)
@@ -309,12 +320,19 @@ func _play():
 		_type(data.mark,at.x,at.y-38,17,LEMON,126,true,4)
 		_diamond(at-Vector2(0,10),11,LEMON)
 		draw_circle(at-Vector2(0,10),4.,INK)
+	if kind==3 and data.mode=="game":vibe_hud.draw(self,data.gear.fighter)
 	var note:String=data.banner
+	# The local cast has a dedicated impact title. Keep the ordinary
+	# warning for the affected player and other fighters.
+	if kind==3 and note.begins_with("FORCE QUIT") and data.gear.fighter.vibe.cue=="quit" and data.gear.fighter.vibe.cue_age<.94:
+		note=""
+	if kind==3 and note=="NIGHT SHIFT" and data.gear.fighter.ult>0.:note=""
 	if data.fine:note="$50 FINE   /   "+data.fine.to_upper()
 	if note:
 		var w:=clampf(note.length()*11.5+46,160,434)
-		_bar(720.-w*.5,39,w,36,Color(INK,.94),11)
-		_type(note,720,57,20,PINK if data.fine else LEMON,w-30,true)
+		var y:=124. if kind==3 and data.ult>0. and data.ult_age<3.47 else 57.
+		_bar(720.-w*.5,y-18,w,36,Color(INK,.94),11)
+		_type(note,720,y,20,PINK if data.fine else LEMON,w-30,true)
 
 func _grapple_reticle(at:Vector2):
 	if not Rect2(18,18,1404,770).has_point(at):return
@@ -573,6 +591,7 @@ func _status():
 	_hp_delta(355,745,34)
 	var msg:=""
 	if g.frozen>0.:msg="FROZEN   %.1fs"%g.frozen
+	elif g.fighter.silence>0.:msg="FORCE QUIT   %.1fs"%g.fighter.silence
 	elif data.parried>0.:msg="STUNNED   %.1fs"%data.parried
 	elif g.trip>0.:msg="IMMUNE   %.1fs"%g.trip
 	elif g.double_hit:msg="2× NEXT HIT"
@@ -590,7 +609,11 @@ func _abilities():
 		var locked:bool=(data.webs==0 if web else cooldown>0.) if i<2 else data.charge<99.99 and data.ult<=0.
 		if web and (data.get("web_chain",false) or data.has("grapple_point") or data.get("web_held",false)):locked=false
 		if kind==0 and i==1 and data.get("can_drop",false):locked=false
-		var tint:=GHOST if locked else LEMON if i==2 else LIGHT
+		var override:=""
+		if kind==3:
+			override=vibe_hud.slot_label(self,g.fighter,i,x)
+			if override:locked=true
+		var tint:Color=GHOST if locked else vibe_hud.TINT[i] if kind==3 else LEMON if i==2 else LIGHT
 		_bar(x,698,76,66,INK,12)
 		_bar(x+3,701,70,60,Color("452368") if i==2 else NAVY,11)
 		_glyph(i,x+13,702,50)
@@ -601,6 +624,7 @@ func _abilities():
 		elif i==2 and data.ult>0.:label="%.1fs"%data.ult
 		elif web and data.get("web_chain",false):label="LINK"
 		elif web and data.levels[i]>1 and data.webs>0:label="×%d"%data.webs
+		if override:label=override
 		if label:_type(label,x+37,734 if locked else 741,20,LIGHT,54,true,4)
 		for j in 3:_bar(x+10+j*16,753,14,4,COLORS[kind] if j<data.levels[i] else Color("536083"),1)
 		var key:String=(PAD_SKILLS if pad else SKILLS)[i]
@@ -711,8 +735,10 @@ func _pause():
 	for i in 3:
 		var x := 526.0+i*194
 		var web:=kind==0 and i==0
-		_keycap(("HOLD " if web else "")+(PAD_SKILLS if pad else SKILLS)[i],x,502,87 if web else 51,COLORS[kind])
+		_keycap(("HOLD " if web else "")+(PAD_SKILLS if pad else SKILLS)[i],x,502,87 if web else 51,vibe_hud.TINT[i] if kind==3 else COLORS[kind])
 		_type(MOVES[kind][i],x,539,19,LIGHT,178,true)
+	if kind==3 and not data.get("exploring",false):
+		_copy("Keyboard X   Open laptop     /     Type shield, seek or attack     /     Enter  Run",707,707,16,LIGHT,true,568)
 	_button("guide","LOOT GUIDE   /   ITEM CONTROLS",477,563,486,43,"X" if pad else "I",46,true)
 	_button("resume","RESUME",407,625,278,60,"A" if pad else "ESC",58)
 	_button("menu","ROSTER",707,625,244,60,"Y" if pad else "M",46,true)

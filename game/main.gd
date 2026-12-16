@@ -124,6 +124,7 @@ var creature_t=0.
 
 func _ready():
 	var args=OS.get_cmdline_user_args()
+	if OS.has_feature("vibe_coder") and "--verify" not in args:kind=3
 	survey="--survey" in args
 	test="--verify" in args
 	if survey or test:seed(31337)
@@ -229,6 +230,7 @@ func clear_round():
 	if is_instance_valid(preview):preview.hide()
 	summons.clear()
 	for actor in fighters:
+		if actor.vibe:actor.vibe.reset()
 		actor.hit_chain.clear()
 		actor.clear_twister()
 		actor.gear.close()
@@ -260,6 +262,7 @@ func set_mode(m:String):
 		shift_pressed=false
 		last_shift=-SHIFT_WINDOW_MS-1
 		if player:
+			if player.vibe:player.vibe.cancel_input()
 			player.dash_buffer=0.
 			player.mantle.held=false
 			player.mantle.buffered=0.
@@ -503,7 +506,7 @@ func place_pickup(at:Vector3,id:String,tier:int)->Dictionary:
 	return box
 
 func available(a,box,bot:bool)->bool:
-	if box.used or (bot and box.reserved>elapsed):return false
+	if box.used or box.get("moving",false) or (bot and box.reserved>elapsed):return false
 	if not box.revealed:return true
 	return a.gear.wants(box.id,box.tier,bot)
 
@@ -727,6 +730,9 @@ func _shift(pressed:bool,now:int):
 
 func _input(e):
 	if test or survey:return
+	if mode=="game" and not exploring and player and player.vibe and player.vibe.input(e):
+		get_viewport().set_input_as_handled()
+		return
 	# Key-up must also work during hit-stop, while paused and over loot cards.
 	if web_buttons and not e.is_pressed() and web_button(e):
 		web_buttons&=~web_button(e)
@@ -856,19 +862,30 @@ func _input(e):
 				var selected:String=player.gear.selected_heal
 				if selected!="":announce(LOOT.title(selected)+" x%d"%player.gear.heals[selected],.68)
 			if k==KEY_Q or b==JOY_BUTTON_LEFT_SHOULDER:
+				if player.vibe:
+					player.facing=Vector3.FORWARD.rotated(Vector3.UP,yaw)
+					player.walk=_movement()
 				if player.kind==0:begin_web_hold(web_button(e))
 				else:player.cast(0)
-			if k==KEY_F or b==JOY_BUTTON_RIGHT_SHOULDER:player.cast(1)
+			if k==KEY_F or b==JOY_BUTTON_RIGHT_SHOULDER:
+				player.cast(1)
 			if k==KEY_R:player.cast(2)
 
 func joy(i:int)->float:
 	var n=Input.get_joy_axis(0,i)
 	return n if absf(n)>.17 else 0.
-func key(i:int)->float:return float(Input.is_physical_key_pressed(i))
+func key(i:int)->float:
+	if player and player.vibe and player.vibe.masks(i):return 0.
+	return float(Input.is_physical_key_pressed(i))
 func _movement()->Vector3:
 	return Vector3(key(KEY_D)-key(KEY_A)+joy(JOY_AXIS_LEFT_X),0,key(KEY_S)-key(KEY_W)+joy(JOY_AXIS_LEFT_Y)).limit_length().rotated(Vector3.UP,yaw)
 
 func drive(dt):
+	if player.vibe and player.vibe.typing:
+		player.walk=Vector3.ZERO
+		player.want_run=false
+		player.defend(false)
+		return
 	if (trigger_r or mouse_attack) and (player.combo>0 or player.walk_age>=.25):
 		player.buffer_follow()
 	var turn=0. if mode=="upgrade" else (key(KEY_RIGHT)-key(KEY_LEFT))*1.8
@@ -910,13 +927,23 @@ func camera_step(dt):
 	air_view=lerpf(air_view,weight,1.-exp(-dt*12.))
 	var tilt=maxf(-1.48,pitch-.118*combat_view*(1.-flow)-.062*clampf(player.position.y,0.,2.)-.19*air_view*(1.-flow))
 	if player.kind==1:tilt=minf(1.48,tilt+.12*wind+.14*fling)
+	var desk:float=player.vibe.framing if player.vibe else 0.
+	var chair:float=smoothstep(.0,.52,player.ult_age)*smoothstep(.0,.43,player.ult) if player.vibe else 0.
+	var reveal:=chair*smoothstep(.29,1.1,player.ult_age)*(1.-smoothstep(2.14,3.14,player.ult_age))
+	if player.vibe:
+		tilt=lerpf(tilt,-.28,desk)-chair*.081
+		tilt=lerpf(tilt,.04,reveal*.67)
 	var look=Vector3.FORWARD.rotated(Vector3.RIGHT,tilt).rotated(Vector3.UP,yaw)
 	var pivot=player.position+Vector3.UP*(camera_height()-.51*air_view*(1.-flow))
 	if player.twister and player.twister.flight_time==0.:
 		pivot+=player.flat(player.twister.center-player.position)*wind
 	var retreat=maxf(air_view,combat_view)
 	var back:float=CAMERA_BACK+wind*2.25+.64*combat_view+1.34*air_view*(1.-flow)+1.36*swing_view+.63*rush
-	var end=pivot-look*back+right*(CAMERA_SIDE-.16*retreat-.22*flow)
+	if player.vibe:
+		# Preserve the aim vector and leave the ground visible below the jets.
+		back+=.35+.63*chair-.48*desk-.48*reveal
+		pivot.y+=.176*chair-.08*reveal-.31*desk
+	var end=pivot-look*back+right*(CAMERA_SIDE-.16*retreat-.22*flow-.77*desk)
 	if dj:
 		end+=dylan_view.drift+look*dylan_view.hit
 		end+=dylan_view.close_up*(right*.56-look*.52)
@@ -939,6 +966,12 @@ func camera_step(dt):
 	var lens:float=65. if player.gear.flight.on else 60. if player.dodge>0 else 51. if player.want_run else CAMERA_FOV+11.*combat_view
 	if wind>0.:lens=maxf(lens,CAMERA_FOV+wind*16.+fling*4.)
 	if dj:lens=maxf(lens,CAMERA_FOV+6.5*flow+(dylan_view.WIDE_FOV-CAMERA_FOV-6.5)*rush)
+	if player.vibe:
+		var v=player.vibe
+		if v.cue in ["blink","swap","quit"]:
+			var jolt:=1.-smoothstep(.02,.31,v.cue_age)
+			lens+=jolt*(7. if v.cue=="quit" else 15.)
+		lens+=chair*4.2-2.8*desk
 	cam.fov=lerpf(cam.fov,lens,1. if dt<=0 else 1.-exp(-dt*9.))
 	if flash>.1:cam.position+=Vector3(sin(local_clock*88.),cos(local_clock*69.),0)*.06*flash
 	# The short arm used against an interior wall must never show the
@@ -1145,10 +1178,13 @@ func duel(a,target,distance:float)->bool:
 	a.facing=a.flat(target.position-a.position).normalized()
 	if a.gear.active in LOOT.CAPES:a.gear.flight.bot(target)
 	elif a.gear.active=="drive" and a.gear.police_cd<=0. and elapsed>=3.:a.gear.use_active()
+	if a.vibe and a.vibe.p.target and a.vibe.p.remaining<3. and a.vibe.can_recast():
+		if target.casting>0.:a.vibe.p.recast(false)
+		elif distance>7. and a.hp>45.:a.vibe.p.recast(true)
 	if a.kind<4 and distance<10. and a.charge>=100. and randf()<.33:a.cast(2)
 	if a.kind<4 and distance<8. and randf()<.22:
 		var use=0 if a.kind==1 or a.kind==2 else 1
-		if a.cds[use]>0:use=1-use
+		if a.cds[use]>0 or (a.vibe and a.vibe.p.busy()):use=1-use
 		if a.kind!=0 or (use==1 and a.duel.in_bot_range(a,target)):a.cast(use)
 	if target.hitting>0 and not target.contact_done and target.covers(a.position,a.MOVES.BODY_RADIUS) and a.guard_until<elapsed and randf()<.45:
 		a.guard_until=elapsed+1.24

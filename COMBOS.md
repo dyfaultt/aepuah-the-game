@@ -4,6 +4,16 @@
 
 Pick any fighter on the roster and press **C** or **D-pad up**. The lab puts a single opponent on the Memorial Hall walk. Rounds outside the lab use **Standard**.
 
+## Dylan M in the Vibe Coder playtest
+
+These drills use the [Vibe Coder build](README.md#mac-export-and-release). The 0.15.0 comparisons below record the earlier kits.
+
+1. Choose **4**, then **C**. Press **P** between drills to restore the agents, full ultimate meter and one Protein Powder pickup.
+2. Press **X**, type `seek`, press **Enter**, then press **E** when the delivery arrives. Try `shield` or `attack` on the next attempt.
+3. With **Close** selected, tap attack and press **Q** during the first hit. Watch the departure pulse hit while you blink backward. Only one pulse can extend the chain against that rival.
+4. Press **F**. Once Codex attaches, tap **F** again to silence the opponent or hold it again to land behind them. Switch the partner to **Dodge** with **B** and watch the initial attachment miss.
+5. Switch to **Stand** with **B**, send Codex with **F**, then press **R** once Codex attaches. Drive with **WASD** and press **Q** to blink in the chair. The infection and the automated agents can deal damage without adding a combo reset.
+
 ## Try Dylan J
 
 1. Leave the partner on **Far** and **Counter**. Aim at the mint grapple brackets, then tap and release **Q** or **LB**.
@@ -40,7 +50,7 @@ In the CSV, hero IDs 0–3 are Dylan J, Iggy, Braeden and Dylan M. `contacts` in
 
 - The first clean strike can interrupt a swing or queued ability. A dodge, parry or held frontal guard stops the combo from starting. Guard break has its own stun. A grapple closes distance and leaves the first punch contestable.
 - Each connected melee hit refreshes the short window up to a time limit. On Standard, the initial limit is 1.60 seconds of stun. One damaging ability from the same fighter can refill the window and add 0.50 seconds to that limit. The countdown shows the time actually available, including any clip at the limit.
-- When a launcher or Review Bomb opens the fight it uses its own stun duration. Try **Leg Day** with Dylan J, **Sound Check** with Iggy, **Review Bomb** with Braeden or **ChatGPT, Handle This** with Dylan M. The ability has to land. Pets, automatic helpers, lingering effects and other fighters cannot refill your timer.
+- When a launcher or Review Bomb opens the fight it uses its own stun duration. The 0.15.0 trials used **Leg Day** with Dylan J, **Sound Check** with Iggy, **Review Bomb** with Braeden or **ChatGPT, Handle This** with Dylan M. The ability has to land. Pets, automatic helpers, lingering effects and other fighters cannot refill your timer.
 - A finisher closes the chain. After release, the defender gets 0.30 seconds of protection against a new combo lock. Damage still applies. Attacking in the air softens a fall briefly. Missing repeatedly cannot suspend you indefinitely.
 - Every impact gets its own number. Gold marks outgoing hits of at least 20, cream marks smaller hits and red shows incoming damage. The yellow health trail records recent loss. Green shows healing.
 

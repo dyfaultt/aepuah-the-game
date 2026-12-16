@@ -26,6 +26,7 @@ func begin(g):
 func close(g):
 	g.end_web_hold()
 	g.echoes.clear()
+	g.pickups.clear()
 	g.eliminations.clear()
 
 func input(g,k:int,b:int)->bool:
@@ -68,6 +69,9 @@ func _restart(g):
 	var offset:=Vector3(g.CAMERA_SIDE,0.,-10.) if distant else Vector3(.19,0.,-1.47)
 	p.setup(g,0,g.kind,origin)
 	p.model.ink()
+	if p.vibe:
+		p.charge=100.
+		g.place_pickup(origin+Vector3(-4.,0.,-4.),"protein",1)
 	t.setup(g,1,(g.kind+1)%4,origin+offset)
 	t.next_think=INF
 	t.facing=-offset.normalized()

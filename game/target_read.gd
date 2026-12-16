@@ -131,7 +131,7 @@ func _combo_spot(p,t)->Vector2:
 
 func _scan(fx,p):
 	var committed:bool=p.hitting>0. and not p.contact_done
-	var ready:bool=p.ready_to_act() and p.hit_cool<=0. and p.stamina>=17. and not p.landing
+	var ready:bool=(not p.vibe or (not p.vibe.typing and p.ult<=0.)) and p.ready_to_act() and p.hit_cool<=0. and p.stamina>=17. and not p.landing
 	var beat:int=p.combo
 	if not committed:
 		if p._follow_left>0. or (p.hitting>0. and p.contact_done):
@@ -144,7 +144,7 @@ func _scan(fx,p):
 	if not committed and not ready and not buddy:return
 	var area:MOVES.Footprint=p.footprint
 	if ready:
-		next.configure(MOVES.STRINGS[p.style][beat],p.gear.reach())
+		next.configure(p.basic_step(beat),p.gear.reach())
 		area=next
 	var limit:float=maxf(area.reach+2.,6. if p.gear.buddy else 4.)
 	for t in p.arena.fighters:
@@ -172,6 +172,8 @@ func _scan(fx,p):
 		mark.melee=read(p,mark.target,area,forward,beat) if committed or ready else ""
 		mark.pet=read_pet(buddy,mark.target) if buddy else ""
 		if mark.melee==CLEAR:can_land=true
+		elif p.vibe and p.vibe.p.target==mark.target and mark.melee=="OUT OF RANGE":
+			mark.melee="BASIC OUT OF RANGE"
 	# Keep the rival brackets and hit readout during pursuit. Projecting a
 	# second full-height ground corridor through the fighters hides the kick.
 	var pursuing:bool=p.kind==0 and p.duel.pursuit>0. and not p.is_on_floor()
@@ -181,7 +183,7 @@ func _scan(fx,p):
 
 func _defense(t,origin:Vector3)->String:
 	if t.dodge>0.:return "DODGE"
-	if t.invul>0. or t.gear.trip>0.:return "IMMUNE"
+	if t.invul>0. or t.gear.trip>0. or (t.vibe and t.vibe.shield>0.):return "IMMUNE"
 	if t.guarding(origin):return "PARRY" if t.guard_age<.21 else "GUARD"
 	return CLEAR
 

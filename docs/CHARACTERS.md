@@ -2,7 +2,7 @@
 
 [Project guide](../README.md) · [Game design](../GAME_DESIGN.md) · [Match rules](MATCH_RULES.md)
 
-**AEPUAH! 0.16.1 · Heroic cast**
+**AEPUAH! · Vibe Coder playtest on the 0.16.1 baseline · Heroic cast**
 
 **Jump to** [Basic attacks](#basic-attacks) · [Abilities and ultimates](#abilities-and-ultimates) · [Defense](#defense-charge-and-damage) · [Combo limits](#what-keeps-a-combo-fair) · [Test a change](#reproduce-and-extend)
 
@@ -16,7 +16,8 @@ Every playable fighter has **four basic attacks in an ordered sequence, two abil
 | --- | --- | --- | --- |
 | Basic attacks 1–4 | Left click | RT | Tap for the first two beats. Press again during the sequence or hold to continue. Beat four finishes the sequence. |
 | First ability | Q | LB | Slot 0. Dylan J distinguishes a tap on a rival from a hold on scenery. |
-| Second ability | F | RB | Slot 1. Dylan J checks whether he is grounded. |
+| Second ability | F | RB | Slot 1. Dylan J checks whether he is grounded. Dylan M can tap or hold again once Codex attaches. |
+| Dylan M’s passive | X, then a command and Enter | Keyboard required | Prompt Engineering assigns one helper task. All three commands share one timer. |
 | Ultimate | R | LT | Slot 2. Requires a full meter and no active ultimate. |
 | Guard and parry | Hold right click | Hold Y | Shared defense. Face the incoming attack. |
 | Dodge | Ctrl or double-tap Shift within 0.30 s | B | Roll on the ground or dash once per jump. |
@@ -105,13 +106,38 @@ Cloud ticks require clear sight and a height difference of at most 1.24 m. They 
 
 ### Dylan M · kind 3
 
+**The Vibe Coder** delegates to two targetable symbols. Claude (orange) and Codex (blue) each have **25 HP** and reboot after **5 s**. A knocked-out assistant cannot respond to commands or use its power. An assistant already chasing or fetching also cannot take another assignment.
+
+**Input / Output.** Basics automatically aim at a visible opponent in range, favoring a recent target for 2.4 s. With one assistant available, Dylan deals 70% of the listed base damage. With neither available, he swings his laptop. Tap, Clack, Crack and Close Lid use the same timing and stamina as his four normal beats, with 6 / 7 / 8 / 12 damage and 1.8 / 1.9 / 2 / 2.1 m of reach.
+
+#### Prompt Engineering
+
+Press **X** during combat to open the laptop. Dylan stands still while you type. Use **Backspace** to correct a typo, **Enter** to submit or **Esc** to cancel. Damage interrupts typing. The **8 s shared cooldown** starts only when a command succeeds. The game recognizes these three local commands without an internet connection.
+
+| Command | Assistant | Result |
+| --- | --- | --- |
+| `shield` | Claude | Block one hit for up to 6 s, including its damage, knockback and stun. It can stop Triple Twister at pickup. It cannot stack or prevent fines. |
+| `seek` | Either free assistant, Claude first | Fetch the nearest eligible, visible pickup within 20 m. Press **E** to claim it on delivery. See [claim rules](MATCH_RULES.md#how-a-claim-works). |
+| `attack` | Codex | Pursue a visible opponent within 15 m for up to 3 s. Each of three contacts deals 6 damage. Losing sight or losing the target ends the pursuit. |
+
+#### Combat powers
+
 | Slot | Base values | Behavior |
 | --- | --- | --- |
-| Q · Claude, Cover Me | 12 s cooldown, 3 / 4 / 5 s duration, 82 / 88 / 94% blocked | Reduce damage and push from covered directions. Facing still matters. This protection is separate from manual guard. |
-| F · ChatGPT, Handle This | 10 s cooldown, 16 / 20 / 24 m target range, 28 / 34 / 40 damage | Send an assistant to a chosen point. Without a target, aim to 75% of range, stopping short of cover. Travel takes 0.34–0.46 s before a 2.9 m wave. |
-| R · Run in Parallel | 8 s maximum, one cast every 1.10 / 0.94 / 0.78 s, 16 / 19 / 22 damage per cast | Apply Q’s directional protection and automatically send assistants using F’s range. Movement input above 0.22 after casting cancels the channel for a human player. |
+| Q · Cut & Paste | 6 / 7 / 8 m, 10 / 9 / 8 s cooldown, 0.18 s immunity | Blink in the movement direction or backward at rest, including in midair. Departure and arrival each deal 8 / 10 / 12 damage within 3 / 3.5 / 4 m. Solid scenery shortens the blink. Under 0.5 m of clear travel cancels it for free. |
+| F · Remote Access | 15 / 18 / 21 m range, 4 / 5 / 6 damage per second for 5 s | Codex attaches to a visible opponent and tracks them through cover. Recast to end the infection early. The 12 / 11 / 10 s cooldown starts on recall. |
+| R · Night Shift | 8 s, 14 m turret range, 4 / 5 / 6 damage per shot every 1 / 0.9 / 0.8 s | Six agents work while Dylan steers his hovering throne. Q remains available. Activation ends the basic sequence. |
 
-Manual F can extend a combo. The automatic version cannot. In [`rival.gd`](../game/rival.gd), `send_helper` captures the endpoint and `specials` resolves arrival. Shared expanding waves reach full radius in 0.38 s. Each checks cover and a 1 m height tolerance and normally passes each target once.
+**After Codex attaches**, wait for all five ticks or use one of these two follow-ups. Both end the infection.
+
+- **Tap F / RB again** for Force Quit. It interrupts a special in preparation and locks powers for 1.5 s. The opponent can still move, guard and use basics.
+- **Hold F / RB again for 0.35 s** for Hot Swap. Dylan appears behind the target, facing them, with Q still available if charged. If the space is blocked the infection continues.
+
+**Defending against F.** No target means no launch or cooldown. Once Codex launches, dodge at contact or break sight during the 0.20–0.45 s flight to force a miss. A committed miss, target loss or Codex knockout starts the normal recall cooldown. Once attached, Codex can be hit by the host’s basic attacks.
+
+**Agent orchestration.** Dylan rises on a powered throne. The lift is visual. He remains grounded and vulnerable, and jumping and cape flight are unavailable during the shift. Night Shift requires both main assistants online and a full meter. Finish a courier job, `attack` or outbound F first, and land if using a cape. An attached infection can pass straight to a subagent. Claude grants a single-hit shield lasting up to 3 s, with at least 4 s between grants. Codex runs the turret. Four helpers with 12 HP each intercept nearby rivals, fetch loot, infect an opponent and pursue a target. A defeated helper stays down for the rest of that ultimate.
+
+Only Cut & Paste can spend the normal manual power extension. If both bursts catch the same opponent they can both deal damage, but only one counts toward the chain. Prompt attacks, infection ticks and Night Shift jobs never extend it. See [assistant state](../game/vibe_coder.gd) and [power resolution](../game/vibe_powers.gd).
 
 ## Defense, charge and damage
 
@@ -150,7 +176,7 @@ When changing a character, keep these behaviors testable.
 ```sh
 godot --headless --path game --import
 for suite in combat_test guard_test weave_test hit_chain_test combo_practice_test \
-  combo_timing combo_escape_test duel_test web_test twister_test upgrades_test
+  combo_timing combo_escape_test duel_test web_test twister_test upgrades_test vibe_test vibe_powers_test
 do
   godot --headless --path game --fixed-fps 60 --script "../tools/$suite.gd" || exit 1
 done

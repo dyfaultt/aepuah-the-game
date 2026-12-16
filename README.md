@@ -10,6 +10,17 @@ Choose one of four brothers and outlast the other 23 fighters in a condensed ver
 
 **Every playable character has four basic attacks in order, two abilities and one ultimate.** A single attack button drives the four moves. Abilities can change with the situation. Dylan J can tap Q to grapple a rival or hold Q to swing from scenery. Both actions use his first ability slot.
 
+## Playtest Dylan M · The Vibe Coder
+
+Open **AEPUAH! The Vibe Coder.app** or [run this checkout](#run-the-source). The [separate Mac export](#mac-export-and-release) starts with Dylan M selected. The v0.16.1 download above has his earlier kit.
+
+Press **4** on the roster, then **C** for Combo Lab. Each attempt starts with a full ultimate meter and one Protein Powder pickup. **P** resets the attempt. For a normal match, press **Enter** on the roster instead.
+
+1. Press **X**, type `shield`, `seek` or `attack`, then press **Enter**. Try `seek` first and press **E** to take the delivery. The laptop holds you still, and damage interrupts typing. **Esc** cancels.
+2. Press **F** to send Codex at a visible rival. Once the symbol attaches, wait for damage, tap **F** again to silence powers or hold **F** again to appear behind the rival.
+3. Hold attack, then press **Q** to escape. Steer with WASD or leave the keys up to blink backward. Both ends of the blink deal damage.
+4. Reset with **P**, then press **R** to start Night Shift. Steer the hovering throne with WASD while the agents work. It follows the ground, so you cannot jump or fly during Night Shift. You can still blink with **Q**.
+
 ## Find your starting point
 
 | I want to… | Start here |
@@ -97,6 +108,8 @@ Inside the lab, **C / D-pad up** cycles Quick, Standard and Long. **B / D-pad do
 | Basic attack sequence | Left click, press again or hold | RT |
 | Frontal guard / timed parry | Hold right click, start just before contact to parry | Hold Y |
 | First ability / second ability | Q / F | LB / RB |
+| Dylan M’s laptop | X, type a command, then Enter | Keyboard required for typing |
+| Dylan M’s attached Codex | Tap F again to silence, hold F again to swap | Tap or hold RB again |
 | Ultimate at full charge | R | LT |
 | Reveal, take, inspect or swap | E | X |
 | Leave an item | Z | D-pad right |
@@ -111,7 +124,7 @@ Inside the lab, **C / D-pad up** cycles Quick, Standard and Long. **B / D-pad do
 | Retry from results | Enter | A |
 | Music / fullscreen | N / F11 | — |
 
-These bindings are contextual. X resets a practice session, picks up items in a match and dismisses upgrade cards. A card click should never start a punch. Keyboard bindings use physical keys. Check [the input dispatcher](game/main.gd) when changing button prompts.
+These bindings are contextual. Controller X resets a practice session, picks up items in a match and dismisses upgrade cards. Keyboard X opens Dylan M’s laptop during combat. While typing, letter keys go to the prompt, including C and T in the lab. Check [the input dispatcher](game/main.gd) when changing button prompts.
 
 ## Roster and moves
 
@@ -120,12 +133,12 @@ These bindings are contextual. X resets a practice session, picks up items in a 
 | 1 · Dylan J | Close distance, launch, chase | Iron Jab → DB Cross → Power Hook → Squat Toss | Web Swing | Leg Day | Beast Mode |
 | 2 · Iggy | Create space, distract, displace | High Note → Mic Sweep → Two Step → Curtain Call | Sound Check | Throw Your Voice | Triple Twister |
 | 3 · Braeden | Control space around two points | Fly Swat → Funk Cloud → Tilt Kick → Rage Quit | Personal Space | Review Bomb | Lord of the Flies |
-| 4 · Dylan M | Project attacks and protect the front | Input → Output → Recompile → Deploy | Claude, Cover Me | ChatGPT, Handle This | Run in Parallel |
+| 4 · Dylan M | Assign jobs and blink through a fight | Input → Output → Recompile → Deploy | Cut & Paste | Remote Access | Night Shift |
 
 - **Dylan J** can grapple a marked rival with a tap or swing from an anchor with a hold. On foot F launches, in the air F stomps. A successful pursuit can earn a reduced-damage follow-up during cooldown.
 - **Iggy** needs a marked target in the open before committing Triple Twister. The same target can escape by dodging at touchdown. The three heel clicks are a timing cue.
 - **Braeden** can place Review Bomb away from himself and use the ultimate to threaten both positions. Overlapping clouds give coverage without doubling the tick on one target.
-- **Dylan M** can face an opponent to reduce incoming damage while assistants attack. Movement after the initial cast can end Run in Parallel early.
+- **Dylan M** automatically targets visible rivals. His two symbols each have 25 HP and reboot five seconds after a knockout. If both are unavailable, he fights at close range with his laptop. See [Dylan M’s kit](docs/CHARACTERS.md#dylan-m--kind-3) for agent availability, cooldowns and counters.
 
 The [character reference](docs/CHARACTERS.md) lists damage, duration, reach, shape, resource costs, all three power levels and the difference between a manual and automatic hit. The [match reference](docs/MATCH_RULES.md) covers the ring, bot behavior, gear, healing, summons, scoring and resets.
 
@@ -193,7 +206,8 @@ All paths in this table are relative to `game/`.
 | Hit confirmation and interruptions | [hit_chain.gd](game/hit_chain.gd), [combo_practice.gd](game/combo_practice.gd) | Attacker recovery, guard, hit pause, airborne follow and combo meter |
 | Dylan J movement | [web_aim.gd](game/web_aim.gd), [web_tuning.gd](game/web_tuning.gd), [web_swing.gd](game/web_swing.gd) | [Camera](game/dylan_camera.gd), [pose](game/dylan_pose.gd), [combat grapple](game/dylan_combat.gd), [practice](game/swing_practice.gd) |
 | Iggy's ultimate | [iggy_ultimate.gd](game/iggy_ultimate.gd), [style_iggy.gd](game/style_iggy.gd), [iggy_tornado.gd](game/iggy_tornado.gd) | Locked target, floor contact, safe destination, release on death |
-| Braeden and Dylan M | `specials()`, `advance_waves()` and `send_helper()` in [rival.gd](game/rival.gd) | [Cloud visuals](game/braeden_aura.gd), [swarm](game/braeden_swarm.gd), [assistants](game/assistant_model.gd) |
+| Braeden | `specials()` and `advance_waves()` in [rival.gd](game/rival.gd) | [Cloud visuals](game/braeden_aura.gd), [swarm](game/braeden_swarm.gd) |
+| Dylan M | [Commands and assistants](game/vibe_coder.gd), [powers](game/vibe_powers.gd) | [HUD](game/vibe_hud.gd), [animated titles](game/vibe_titles.gd), [effects](game/vibe_fx.gd), [symbols](game/assistant_model.gd), [audio](game/vibe_audio.gd) |
 | Loot and healing | [loot.gd](game/loot.gd), [gear.gd](game/gear.gd), [treasure.gd](game/treasure.gd) | `collect`, `claim` and `choose` in `main.gd`, [healing props](game/healing_props.gd), [trip effects](game/trip_effect.gd) |
 | Temporary allies, pets and equipment | [summons.gd](game/summons.gd), [companion.gd](game/companion.gd), [flight.gd](game/flight.gd) | Owner and target lifetime, credit and count of roster survivors |
 | Health, damage and defense | [health_feedback.gd](game/health_feedback.gd), [health_marker.gd](game/health_marker.gd), [guard_shell.gd](game/guard_shell.gd) | `take`, `restore`, `fined`, `die` and [damage numbers](game/damage_bursts.gd) |
@@ -289,6 +303,7 @@ Entries below are script stems under [tools/](tools/). Append `.gd`. For example
 | Combo timing, escape and UI | `hit_chain_test`, `combo_timing`, `combo_practice_test`, `combo_meter_test`, `combo_escape_test` |
 | Dylan J movement and grapple | `web_test`, `duel_test`, `practice_test`, `practice_launch`, `duel_practice`, `duel_rates`, `pendulum_probe`, `pendulum_rates`, `pendulum_chain`, `dylan_route`, `dylan_pose_test` |
 | Iggy and ultimates | `twister_test`, `ultimate_photos`, `upgrades_test` |
+| Dylan M, laptop, targeting and chair | `vibe_test`, `vibe_powers_test`, `weave_test`, `upgrades_test` |
 | Loot, gear, heals and helpers | `loot_test`, `upgrades_test`, `pet_test`, `flight_test`, `summons_test`, `health_test`, `healing_test`, `trip_test` |
 | Rigs, clothing and animation | `anatomy_test`, `avatar_test`, `maps_test`, `fabric_test`, `motion_test`, `stride_test` |
 | Map and traversal | `locations_test`, `traversal_test`, `surfaces_test`, `world/field`, `world/circle_test` |
@@ -340,6 +355,8 @@ For a manual pass, try the same action after changing hero, opening and dismissi
 
 ## Mac export and release
 
+For **The Vibe Coder** playtest, run [`./tools/build-vibe-mac.sh`](tools/build-vibe-mac.sh) from the repository root. It exports fresh game resources, signs and checks **AEPUAH! The Vibe Coder.app**, then creates **AEPUAH-Vibe-Coder-macOS.zip**. With a local **AEPUAH! The Game 0.16.1.app** in the output folder, the script reuses a copy of that player. Otherwise it uses the installed macOS export template. The original app stays intact.
+
 The [macOS preset](game/export_presets.cfg) targets a universal app. It requires Godot 4.5.1 export templates. The [check-and-build script](tools/check-and-build.sh) is a macOS zsh workflow. It runs a long series of tests and autoplay, **writes the app at the preset's export path** and checks its signature. Use individual tests for work that needs no export.
 
 ```sh
@@ -348,7 +365,7 @@ The [macOS preset](game/export_presets.cfg) targets a universal app. It requires
 
 The script prints its temporary log folder. If it stops on a summary check, inspect the corresponding log before diagnosing the exporter. For a new release, keep `config/version` in [project.godot](game/project.godot), both version fields and `export_path` in the preset, the script's final signature check, and the release links synchronized.
 
-For the current version, these commands verify and package an existing local export. Choose a fresh destination to preserve previous packages.
+For the original v0.16.1 release, these commands verify and package an existing local export. Choose a fresh destination to preserve previous packages.
 
 ```sh
 app='AEPUAH! The Game 0.16.1.app'

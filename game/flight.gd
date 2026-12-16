@@ -132,6 +132,9 @@ func reset():
 	cooldown=0.
 
 func toggle():
+	if fighter.kind==3 and fighter.ult>0.:
+		if _player():fighter.vibe.say("Cape offline during Night Shift",.85)
+		return
 	if on:
 		if not _navy and not slamming and fighter.stun<=0. and fighter.gear.frozen<=0.:_dive()
 		return

@@ -71,7 +71,7 @@ func actor_effects():
 	var lead=game.player
 	lead.begin_beat(2)
 	var cue=lead.cue
-	expect(cue!=null and lead.assistants.size()==2,"active cue and helper pair")
+	expect(cue!=null and lead.vibe.hp==[25.,25.],"active cue and helper pair")
 	lead.cancel_chain()
 	expect(not cue.visible and fx.ghosts.all(func(n):return not n.visible),"cancel returns cue and helpers")
 	lead.begin_beat(2)
@@ -103,7 +103,7 @@ func actor_effects():
 	game.stage_survey()
 	expect(not light.visible and not borrowed.visible,"clear live effects across restart")
 	expect(trails.trails.is_empty() and action.waves.is_empty(),"no previous-round silhouettes or waves")
-	expect(lead in game.fighters and lead.helper2!=null and not lead.helper2.visible,"preserve idle helper")
+	expect(lead in game.fighters and lead.vibe.available(1) and lead.vibe.p.target==null,"preserve idle helper")
 	var iggy=game.actor_pool[1]
 	var decoy=game.echo_pool[0]
 	var lights=fx.party_lights(game.campus.transforms[2])
@@ -138,21 +138,21 @@ func hero_fades():
 		game.cam.position=center+Vector3(0.,1.64,6.)
 		game.cam.look_at(center+Vector3.UP*1.3)
 	dylan.rope=fx.beam(dylan.model.hand_global(),dylan.position+Vector3(-1.,4.,0.),Color.WHITE,0.,.036,dylan.rope)
-	coder.aura=.5
-	coder.from_point=coder.position+Vector3.UP
-	coder.endpoint=coder.from_point+Vector3.RIGHT
-	coder.flying=.4
-	coder.specials(.01)
+	# Exercise the shared fade pool directly. Gameplay agents use their
+	# own damage and reboot animation rather than these temporary ghosts.
+	var guide=fx.ghost(coder,Color("ffab25"))
+	var projection=fx.ghost(fx.props,fx.MINT,false)
+	fx.present(guide,true)
+	fx.present(projection,true)
 	var lamp=fx.stage_light(iggy)
 	var energy:float=lamp.get_child(0).light_energy
-	var shell=coder.helper.get_child(0).material_override
-	var group=[dylan.rope,coder.helper,coder.helper2,lamp,decoy]
+	var shell=guide.get_child(0).material_override
+	var group=[dylan.rope,guide,projection,lamp,decoy]
 	expect(group.all(func(n):return n.visible),"all hero visuals active")
 	if photo:await game.snap("hero-live")
 	dylan.release_web()
-	coder.aura=0.
-	coder.flying=0.
-	coder.specials(.01)
+	fx.release(guide)
+	fx.release(projection)
 	fx.release(lamp)
 	game.echoes[0].until=game.elapsed-.1
 	game.events(0.)
@@ -161,7 +161,7 @@ func hero_fades():
 	for node in group:
 		var strength=fx.finishing.bound[node].ink.get_shader_parameter("opacity")
 		expect(node.visible and strength!=null and strength>0. and strength<1.,"shader fade for "+node.name)
-	expect(shell.get_shader_parameter("opacity")==coder.helper.material_override.get_shader_parameter("opacity"),"shield and guide fade together")
+	expect(shell.get_shader_parameter("opacity")==guide.material_override.get_shader_parameter("opacity"),"shield and guide fade together")
 	var dimmed:float=lamp.get_child(0).light_energy
 	expect(dimmed>0. and dimmed<energy,"spotlight power follows cone")
 	if photo:await game.snap("hero-fade")
@@ -175,14 +175,14 @@ func hero_fades():
 	game.echo(iggy,iggy.position)
 	expect(game.echoes[0].node!=decoy,"a decoy finishing its fade keeps its slot")
 	expect(game.echoes[0].node._meshes[0].material_override!=decoy._meshes[0].material_override,"independent decoy opacity")
-	fx.present(coder.helper,true)
+	fx.present(guide,true)
 	expect(shell.get_shader_parameter("opacity")==1.,"recasting restores full shield")
 	fx._physics_process(.4)
-	expect(coder.helper.visible and not decoy.visible and not coder.helper2.visible and not dylan.rope.visible and not lamp.visible,"only the recast remains active")
-	fx.release(coder.helper)
+	expect(guide.visible and not decoy.visible and not projection.visible and not dylan.rope.visible and not lamp.visible,"only the recast remains active")
+	fx.release(guide)
 	fx._physics_process(.1)
 	fx.reset()
-	expect(not coder.helper.visible and fx.finishing.bound[coder.helper].left==0.,"reset clears pending fades")
+	expect(not guide.visible and fx.finishing.bound[guide].left==0.,"reset clears pending fades")
 
 func run():
 	seed(7503)

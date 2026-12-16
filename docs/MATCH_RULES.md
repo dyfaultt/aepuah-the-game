@@ -2,7 +2,7 @@
 
 [Project guide](../README.md) · [Game design](../GAME_DESIGN.md) · [Character kits](CHARACTERS.md)
 
-**Baseline** · AEPUAH! 0.16.1, Orange Circle, Heroic cast. Distances are in meters, times are in simulation seconds, and damage values are base amounts unless marked otherwise. These are the current playtest rules. When a change deliberately alters a rule, update the corresponding behavior, player-facing explanation and tests together.
+**Vibe Coder playtest** · AEPUAH! 0.16.1 baseline, Orange Circle, Heroic cast. Distances are in meters, times are in simulation seconds, and damage values are base amounts unless marked otherwise. These are the current playtest rules. When a change deliberately alters a rule, update the corresponding behavior, player-facing explanation and tests together.
 
 [Round flow](#round-flow-and-clocks) · [World](#fixed-world-and-changing-placements) · [Storm and objectives](#phases-objectives-and-hazards) · [Loot](#loot-upgrades-and-inventory) · [Healing](#healing) · [Scoring](#health-attribution-and-standings) · [Bots](#bot-behavior-and-temporary-fighters) · [Tests](#regression-checks-by-change)
 
@@ -15,7 +15,7 @@ One local player and 23 computer-controlled opponents enter the same arena. The 
 | Named fighters | 4 | Dylan J, Iggy, Braeden and Dylan M appear once each. The chosen fighter belongs to the player. All four can earn chapter upgrades. |
 | Rookies | 20 | Five groups of four visual variants fill the remaining roster slots. Each rookie competes independently, can use equipment and can win. Rookies have the shared basic combo and cannot spend chapter upgrades. |
 | Officers and shadow doubles | Temporary | They have health, collision and attacks. They never earn a placement, drop loot, take objectives or contribute to the survivor count. |
-| Pets, Iggy's echoes and Dylan M's helpers | Attachments or effects | These belong to a fighter. Their visible presence never adds another survivor. |
+| Pets, Iggy's echoes and Dylan M's helpers | Attachments or effects | These belong to a fighter. Claude, Codex and their four temporary helpers can be knocked out without changing the survivor count or awarding an elimination. |
 
 Use `fighters[0]` for the local player. `kind` selects a character or rookie model, `number` identifies an actor in this round, and the persistent pool slot identifies the reusable body. The three values can differ. For example, a human Iggy has number 0 and kind 1. The live `fighters` array can grow beyond 24 when summons join. Count only living actors with an empty `summon_type` for standings.
 
@@ -38,7 +38,7 @@ The exceptional modes have separate entry points in [main.gd](../game/main.gd). 
 | [Campus Tour](../game/locations/tour.gd) | Fifteen stops, three views each, optional dusk, no active match. |
 | Free walk | One player on the south walk of Plaza Park, first-person view initially, ordinary movement, doors and map, no normal encounter or match clock. |
 | [Swing Practice](../game/swing_practice.gd) | Dylan J starts on Chapman Grand. The Iggy training partner returns after at least 2.25 seconds once the player moves clear of the respawn point. Practice replenishes web starts between swings. |
-| [Combo Lab](../game/combo_practice.gd) | Two real fighters. Compare timing, response and range without storm or loot. A knockout resets the trial after 2.3 seconds. Leaving restores Standard timing for regular matches. |
+| [Combo Lab](../game/combo_practice.gd) | Two fighters, no storm or random loot. Dylan M starts with 100 charge and a single Protein Powder pickup for Seek. Press P or controller X to reset. A knockout restarts the trial after 2.3 seconds. Leaving restores Standard timing. |
 | `--verify` | Seeded autoplay cycles through the four heroes and skips the lift. It follows each round to the last survivor even if the selected fighter dies early. |
 | `--survey` | The capture harness steps the game explicitly. To test whether pause really stops the clock, exercise `_physics_process` as [loot_test.gd](../tools/loot_test.gd) does. |
 
@@ -98,6 +98,8 @@ Eliminated nonhuman roster fighters may leave a **revealed loose item** in a cle
 2. Taking a chapter collectible opens three live upgrade cards. A successful choice raises exactly one ability or ultimate by one level, from 1 to a maximum of 3. A fully upgraded hero has spent six upgrades. A capped choice cannot consume an item. Rookies cannot upgrade. Eligible hero bots choose a random uncapped slot.
 3. The open picker reserves its item while the player remains active, near and in sight. Movement, guard and dodge still work. Clicking a card cannot start a basic attack. Power shortcuts select a card without casting. Cancel, move away, lose sight or die to release the item without spending it.
 4. A fighter can hold one active item, one pet, each distinct passive once, and a separate stack of each healing item. Swapping an active item or pet leaves the old one available at the pickup. A used spot cannot pay out another fresh-equipment bonus through swaps.
+
+**Dylan M’s courier.** The `seek` command and Night Shift’s fetch helper target the nearest visible, eligible, unreserved pickup within 20 m. A rival can still claim it before the courier arrives. The courier opens a sealed chest and carries its contents. The pickup becomes unavailable while carried. If the courier is knocked out or the route becomes blocked, the original pickup becomes available again at its source. A completed delivery leaves the item at Dylan’s feet with a 3 s reservation. Press **E** to take it. Normal inventory limits, swaps, upgrade choices and one-time bonuses still apply.
 
 For each fresh **equipment** claim, refill stamina, subtract four seconds from both ordinary ability cooldowns down to zero, and apply a 20% outgoing damage bonus. Rarity determines the base charge award and new bonus timer. The timer is assigned again on a new claim. Chapter items and medicine do not grant this bonus.
 
@@ -163,6 +165,7 @@ Ordinary bots reevaluate goals every 0.115–0.205 s. They begin near their own 
 - Sight and distance influence target choice. Base search distances by phase are 8, 10, 12 and 19 m, plus the actor number modulo three. Storm urgency, low health, nearby loot and Iggy's decoy can change the goal. Bots close in during the final seconds.
 - Bots normally leave medicine until at or below 75% health and carry one healing stack at a time. They try a selected heal below 47% health. They replace equipped items only for a higher rarity and respect the player's inspection reservation.
 - Bots share one new path search per simulation step. They reuse paths, check both sides before cutting a corner and separate near other active fighters. The navigation grid expands scenery footprints by 0.64 m and disallows diagonals past obstructions.
+- Dylan M’s bot can use the attached Codex to interrupt a cast or close a gap. Only the human types laptop commands. The automated jobs during Night Shift also run for the bot.
 - Bot attacks against the live human use a 0.82 damage multiplier. Other bot attacks use 0.34, 0.40, 0.61 and 0.96 by phase. Autoplay uses phase scaling for everyone. Test a real human-versus-bot interaction before drawing balance conclusions from autoplay.
 - Officers pursue only the original marked rival until defeated or that rival dies. Other fighters can attack them except the summoner. A shadow and its original can attack one another. Summons bypass loot, check-ins, decoys, fines and the ordinary goal selection, while sharing rookie movement and combat.
 
