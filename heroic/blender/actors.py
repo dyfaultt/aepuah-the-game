@@ -1203,7 +1203,7 @@ def torso():
         elif k==3:quarter_zip(cloth)
     end()
 
-def sculpt_hand(x,s,closed):
+def sculpt_hand(x,s,closed,peace=False):
     hstart=len(verts)
     # Keep the middle of the grip at the existing animation target. In this
     # frame lateral distance is positive toward the back of either hand.
@@ -1316,13 +1316,20 @@ def sculpt_hand(x,s,closed):
         # The little finger sits higher, the middle knuckle projects the most.
         base=[.755,.751,.754,.763][j]
         r=[.012,.0123,.0116,.0104][j]
-        if open_hand:
+        if open_hand or (peace and j<2):
             # A loose cascade of bent fingers. The proximal phalanx of the
             # index leads, while the last two curl back beneath the palm.
             out=[.014,.003,-.008,-.021][j]
             ends=[.676,.665,.674,.696]
             curl=[.013,.023,.031,.037][j]
             reach=ends[j]
+            if peace:
+                # Fan the first two fingers from the knuckles. The other
+                # digits and thumb keep their curled grip, including nails.
+                out=(.047,-.045)[j]
+                reach=(.652,.642)[j]
+                curl=.002
+                r*=1.16
             path=[(.004,y*.76+.008,.781,1.45,.94),(.012,y*.91+.003,base+.008,1.31,1.04),
                   (.013,y,base,1.21,1.15),(.011,y+.11*out,base-.011,.98,1.),
                   (.009,y+.33*out,reach+.049,.90,.95),(.008,y+.42*out,reach+.042,1.01,1.09),
@@ -1341,7 +1348,7 @@ def sculpt_hand(x,s,closed):
                   (-.013,y,z-.041,.94,1.08),(-.021,y,z-.036,.85,.99),
                   (-.026,y,z-.028,.85,.99),(-.028,y,z-.019,.8,1.03),
                   (-.029,y,z-.012,.66,.95),(-.028,y,z-.008,.20,.90)]
-        if closed and not mic:
+        if closed and not mic and not (peace and j<2):
             # Pull the finger pads against the heel of the hand. The thumb
             # crosses the curled index and middle fingers in a closed grip.
             # The last phalanx folds into the palm. Equal spacing along its
@@ -1395,12 +1402,20 @@ def forearm_end(x,s):
     sculpt_hand(x,s,True)
     grip=verts[v0:]
     del verts[v0:],families[v0:],flow_coords[v0:],cols[v0*4:],faces[f0:]
+    if k==0 and s>0:
+        sculpt_hand(x,s,True,peace=True)
+        peace=verts[v0:]
+        del verts[v0:],families[v0:],flow_coords[v0:],cols[v0*4:],faces[f0:]
     sculpt_hand(x,s,False)
     assert len(verts)-v0==len(grip)
     obj=end()
     obj.shape_key_add(name="Basis",from_mix=False)
     key=obj.shape_key_add(name="Grip",from_mix=False)
     for i,point in enumerate(grip):key.data[v0+i].co=proportions.contour(k,part_name,point)
+    if k==0 and s>0:
+        assert len(peace)==len(grip)
+        key=obj.shape_key_add(name="Peace",from_mix=False)
+        for i,point in enumerate(peace):key.data[v0+i].co=proportions.contour(k,part_name,point)
 
 def limbs(s,key):
     x=s*[.281,.249,.247,.247][k];b=s*.04

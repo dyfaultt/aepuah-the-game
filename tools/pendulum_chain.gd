@@ -1,5 +1,5 @@
 extends SceneTree
-## A real airborne chain from Chapman Grand along the center of the avenue.
+## A real airborne chain from Chapman Grand east along Almond Avenue.
 ## Placement happens once on the roof, then only aim, jump, stick and Q change.
 ## --rapid releases early, --corner stays on one line, --trace logs movement.
 ## --finish turns down the side street and lands, --capture runs in
@@ -10,7 +10,12 @@ var errors:=[]
 var checks:=0
 var trace:=false
 var recording:=false
-const CORNERS:=[Vector3(98,8.7,38.6),Vector3(79,8.2,42),Vector3(62,7.6,21.4),Vector3(36.6,9.3,38.6),Vector3(15.4,12.5,15.4),Vector3(-1.4,12.5,14.5),Vector3(-31,8.2,42),Vector3(-52.5,7.1,38.6),Vector3(-64,8.2,18),Vector3(-94,8.2,42),Vector3(-115,8.6,21)]
+# Camera landmarks only. The live reticle still picks each actual grip.
+const CORNERS:=[
+	Vector3(-54.96,8.21,60),Vector3(-30.59,4.74,59.37),Vector3(-10.66,10.41,61.19),
+	Vector3(10.55,12.98,39.79),Vector3(29.164,4.84,59.37),Vector3(45.04,8.21,60),
+	Vector3(65.27,4.69,61),Vector3(94.04,8.21,60),Vector3(110.46,5.16,35),
+	Vector3(132.44,6.06,56.58),Vector3(143.04,8.21,36)]
 
 func _initialize():call_deferred("run")
 
@@ -43,9 +48,10 @@ func run():
 		if rival!=p:rival.spawn_delay=100.
 	await physics_frame
 	var grand:Transform3D=g.campus.neighborhood.chosen[4]
+	var avenue:Vector3=grand*Vector3(0.,0.,g.campus.neighborhood.SETBACK)
 	p.position=grand*Vector3(0,13.12,3.65)
-	p.rotation.y=PI
-	g.yaw=PI
+	p.rotation.y=0.
+	g.yaw=0.
 	g.pitch=-.08
 	p.want_run=true
 	p.facing=grand.basis.z
@@ -74,40 +80,38 @@ func run():
 	var crest:float=p.position.y
 	var trough:=crest
 	var low_speed:=0.
-	var high:bool="--rapid" not in OS.get_cmdline_user_args()
+	var rapid:bool="--rapid" in OS.get_cmdline_user_args()
 	var corner:bool="--corner" in OS.get_cmdline_user_args()
 	var finish:bool="--finish" in OS.get_cmdline_user_args()
 	var fastest_turn:=0.
 	var peak_turn:=0.
 	for frame in 1200:
 		if recording:await physics_frame
-		var center:float=(30.-p.position.z)*.58-p.velocity.z*.65
-		p.walk=Vector3(-1.,0.,clampf(center*.66,-2.5,2.5)).normalized()
-		var index:=shots
-		while index<CORNERS.size()-1 and CORNERS[index].x>p.position.x-8.:index+=1
-		var aim:Vector3=CORNERS[index]-p.position
-		var toward:=atan2(-aim.x,-aim.z)
-		var tilt:=atan2(aim.y-1.22,p.flat(aim).length())+.125
-		if high:
-			toward=clampf(toward,PI*.5-.64,PI*.5+.64)
-			if index==4:toward-=.17
-			tilt=clampf(tilt,-.19,.36)
-		g.yaw=lerpf(PI,2.23,smoothstep(0.,38.,frame)) if frame<42 else lerp_angle(g.yaw,toward,.093 if high else .24)
-		g.pitch=.04 if frame<65 else lerpf(g.pitch,tilt,.086 if high else .24)
+		var center:float=(avenue.z-p.position.z)*.58-p.velocity.z*.65
+		p.walk=Vector3(1.,0.,clampf(center*.66,-2.5,2.5)).normalized()
+		# Look toward the next roof during the swing and lead the transfer by 100 ms.
+		var index:=shots+int(p.swing>0.)
+		var aim:Vector3=CORNERS[index]-p.position-p.velocity*.1
+		var toward:=clampf(atan2(-aim.x,-aim.z),-PI*.5-1.30,-PI*.5+1.30)
+		var tilt:=clampf(atan2(aim.y-1.22,p.flat(aim).length())+.04,-.36,.48)
+		g.yaw=lerpf(0.,-1.80,smoothstep(0.,38.,frame)) if frame<42 else lerp_angle(g.yaw,toward,.17)
+		g.pitch=-.19 if frame<65 else lerpf(g.pitch,tilt,.19)
 		if corner and frame>85:
-			g.yaw=lerpf(2.23,PI,smoothstep(85.,154.,frame))
+			g.yaw=lerpf(-1.8,-PI,smoothstep(85.,154.,frame))
 			g.pitch=.16
-			p.walk=Vector3.LEFT.lerp(Vector3.BACK,smoothstep(96.,147.,frame)).normalized()
+			p.walk=Vector3.RIGHT.lerp(Vector3.BACK,smoothstep(96.,147.,frame)).normalized()
 		if finish and shots==9 and p.swing>0.:
-			g.yaw=lerpf(g.yaw,-.15,smoothstep(698.,765.,frame))
-			g.pitch=lerpf(g.pitch,-.045,smoothstep(702.,754.,frame))
-			p.walk=p.walk.lerp(Vector3.FORWARD,smoothstep(698.,751.,frame))
+			var turn:=smoothstep(.32,1.15,p.swing)
+			g.yaw=lerp_angle(g.yaw,-PI+.1,turn)
+			g.pitch=lerpf(g.pitch,-.045,turn)
+			p.walk=p.walk.lerp(Vector3.BACK,turn)
 		p.facing=Vector3.FORWARD.rotated(Vector3.UP,g.yaw)
 		var target:Vector3=g.web_target
 		if frame>=next and p.swing<=0. and target.is_finite() and target not in anchors:
 			press(true)
 			if p.swing>0.:
 				print("FIRE #",shots+1," f",frame," at ",p.position," grip ",p.anchor," v ",p.velocity)
+				check(p.anchor not in anchors,"distinct anchor "+str(shots+1))
 				anchors.append(p.anchor)
 				descending=false
 				crest=p.position.y
@@ -125,7 +129,7 @@ func run():
 		last=p.position
 		min_y=minf(min_y,p.position.y)
 		max_speed=maxf(max_speed,p.velocity.length())
-		if p.is_on_floor() or p.position.x< -183.:
+		if p.is_on_floor() or p.position.x>183.:
 			print("ENDED at ",p.position," frame ",frame)
 			break
 		if p.swing>0. and p.web.caught:
@@ -135,15 +139,14 @@ func run():
 			descending=descending or p.velocity.y<1.
 			var gap:Vector3=p.flat(p.anchor-p.position)
 			var reach:float=gap.dot(p.flat(p.velocity))/maxf(1.,p.flat(p.velocity).length())
-			var rise:bool=p.velocity.y>5. or (p.velocity.y>2.5 and p.position.x<p.anchor.x-3.)
+			var rise:bool=p.velocity.y>(3. if rapid else 4.)
 			if corner:
 				fastest_turn=maxf(fastest_turn,p.velocity.z)
 				peak_turn=maxf(peak_turn,p.position.y if frame>120 else 0.)
 				if frame>=220:break
 				continue
-			if high:rise=p.velocity.y>10.5 or (p.velocity.y>4. and (p.position.x<p.anchor.x-4. or absf(p.velocity.z)>8.))
 			var release_now:bool=(descending and rise and reach<.5) or p.swing>1.9
-			if finish and shots==9:release_now=p.velocity.z< -16. and p.velocity.x>5. or p.swing>2.4
+			if finish and shots==9:release_now=p.velocity.z>16. and p.velocity.x>5. or p.swing>2.4
 			if release_now:
 				var before:Vector3=p.velocity
 				if reach<.5:passed+=1
@@ -153,12 +156,13 @@ func run():
 				crest=p.position.y
 				trough=crest
 				check(p.velocity.is_equal_approx(before),"release velocity "+str(shots))
-				next=frame+(8 if high else 5)
+				check(p.web_coast and p.web_chain,"airborne transfer "+str(shots))
+				next=frame+(5 if rapid else 8)
 				if shots>=10:break
 	if finish and shots==10:
 		for j in 84:
 			if recording:await physics_frame
-			g.yaw=lerp_angle(g.yaw,-.2,.055)
+			g.yaw=lerp_angle(g.yaw,-PI+.05,.055)
 			g.pitch=lerpf(g.pitch,-.18,.06)
 			p.facing=Vector3.FORWARD.rotated(Vector3.UP,g.yaw)
 			p.walk=p.facing if j<55 else Vector3.ZERO
