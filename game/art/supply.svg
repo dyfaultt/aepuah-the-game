@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="672" height="112" viewBox="0 0 672 112">
+  <defs>
+    <g id="cross">
+      <path fill="#141630" d="M-17-41H17V-17H41V17H17V41H-17V17H-41V-17H-17Z"/>
+      <path fill="#45ffbc" d="M-10-34H10V-10H34V10H10V34H-10V10H-34V-10H-10Z"/>
+      <path fill="#e2fff3" d="M-10-34H10V-29H-5V-6H-34V-10H-10Z"/>
+    </g>
+    <g id="stack">
+      <path fill="#17172f" d="M47 17H218L194 95H25Z" stroke="#fef7de" stroke-width="5"/>
+      <use href="#cross" x="49" y="56"/>
+      <path fill="#fff7db" d="M107 39H121L127 49L137 39H152L133 58L144 76H129L123 66L113 76H98L117 57Z"/>
+    </g>
+  </defs>
+  <use href="#cross" x="112" y="56"/>
+  <g transform="translate(224)">
+    <use href="#stack"/>
+    <path fill="#feec46" d="M173 30H187L175 81H158L166 47L154 52L157 39Z"/>
+  </g>
+  <g transform="translate(448)">
+    <use href="#stack"/>
+    <path fill="#feec46" d="M153 50Q156 29 178 29Q198 29 194 45Q192 55 171 67H190L186 81H144L147 69Q176 51 178 46Q180 41 175 41Q171 41 169 50Z"/>
+  </g>
+</svg>

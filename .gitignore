@@ -1,0 +1,24 @@
+.godot/
+__pycache__/
+*.blend1
+*.blend
+.DS_Store
+*.app/
+*.zip
+*.pck
+.env
+.env.*
+export_credentials.cfg
+
+# Local archives and personal reference material
+/versions/
+/Dylan J/
+/references/
+/Walk the photo map.command
+/character_lab/
+/heroic/variants/
+/previews/*
+!/previews/portraits/
+/previews/portraits/*
+!/previews/portraits/Heroic-lineup.jpg
+!/previews/portraits/Heroic-heads.jpg

@@ -1,0 +1,174 @@
+extends SceneTree
+## Real physics body on a repeatable ledge at the quad, plus real input events.
+var g
+var p
+var errors:=[]
+var checks:=0
+var base:Vector3
+var shelf:StaticBody3D
+var lid:StaticBody3D
+
+func expect(ok,why:String):
+	checks+=1
+	if not ok:
+		errors.append(why)
+		push_error(why)
+
+func _initialize():call_deferred("run")
+func block(size:Vector3)->StaticBody3D:
+	var b:=StaticBody3D.new()
+	var shape:=CollisionShape3D.new()
+	shape.shape=BoxShape3D.new()
+	shape.shape.size=size
+	b.add_child(shape)
+	g.add_child(b)
+	return b
+
+func ledge(height:float,ceiling:=false):
+	shelf.global_position=base+Vector3(0.,height-2.,-2.)
+	lid.global_position=base+Vector3(0.,height+(1.65 if ceiling else 19.),0.)
+
+	shelf.force_update_transform()
+	lid.force_update_transform()
+
+func place(height:=2.40,gap:=.40):
+	ledge(height)
+	p.mantle.reset()
+	p.global_position=base+Vector3(0.,.056,gap)
+	p.velocity=Vector3.ZERO
+	p.walk=Vector3.ZERO
+	p.facing=Vector3.FORWARD
+	p.rotation.y=0.
+	p.stamina=100.
+	g.survey_step(8)
+
+func press(k,down:=true,repeat:=false):
+	var e:=InputEventKey.new()
+	e.physical_keycode=k
+	e.pressed=down
+	e.echo=repeat
+	g.survey=false
+	g._input(e)
+	g.survey=true
+
+func test_keys():
+	place(2.,8.)
+	press(KEY_C)
+	expect(p.dodge<=0.,"C retired")
+	press(KEY_SHIFT)
+	press(KEY_SHIFT,true,true)
+	press(KEY_SHIFT)
+	expect(p.dodge<=0.,"one held key and echo")
+	press(KEY_SHIFT,false)
+	g.last_shift-=301
+	press(KEY_SHIFT)
+	expect(p.dodge<=0.,"expired second tap")
+	press(KEY_SHIFT,false)
+	g.set_mode("pause")
+	g.set_mode("game")
+	press(KEY_SHIFT)
+	expect(p.dodge<=0.,"no carry across menus")
+	press(KEY_SHIFT,false)
+	var a:Vector3=p.position
+	press(KEY_SHIFT)
+	press(KEY_SHIFT,false)
+	expect(p.dodge>0. and not p.air_dash and p.stamina==78.,"double tap ground")
+	g.survey_step(3)
+	expect(a.distance_to(p.position)>.86,"launch speed")
+	g.survey_step(35)
+	var travel:=a.distance_to(p.position)
+	expect(travel>4.1 and travel<5.5,"controlled exit "+str(travel))
+	place(2.,8.)
+	g.yaw=PI*.5
+	p.jump()
+	g.survey_step(7)
+	press(KEY_SHIFT)
+	press(KEY_SHIFT,false)
+	press(KEY_SHIFT)
+	press(KEY_SHIFT,false)
+	expect(p.dodge>0. and p.air_dash and p.dodge_dir.x<-.99,"midair uses current yaw")
+	g.survey_step(18)
+	p.request_dash(Vector3.RIGHT)
+	expect(p.dodge<=0. and p.spent_dash,"one air charge")
+	g.survey_step(50)
+	g.yaw=0.
+	p.stamina=5.
+	p.request_dash(Vector3.RIGHT)
+	expect(p.dodge<=0. and p.dash_buffer<=0.,"no deferred stamina bypass")
+	place()
+	p.casting=.065
+	p.request_dash(Vector3.BACK)
+	expect(p.dodge<=0. and p.dash_buffer>0.,"buffer through last frames")
+	g.survey_step(7)
+	expect(p.dodge>0. and p.dodge_dir==Vector3.BACK,"launch on recovery")
+	g.survey_step(35)
+
+func test_climb(k:int):
+	var label:=" hero "+str(k)
+	place()
+	p.jump()
+	p.walk=Vector3.FORWARD
+	p.mantle.held=true
+	g.survey_step(22)
+	expect(p.mantle.active and p.model.prior=="mantle","climbing"+label)
+	p.strike()
+	p.evade(Vector3.LEFT)
+	p.defend(true)
+	expect(p.hitting<=0. and p.dodge<=0. and not p.guard,"hands busy"+label)
+	g.survey_step(38)
+	expect(p.is_on_floor() and absf(p.position.y-base.y-2.4)<.05 and p.position.z<base.z,"on top "+str(p.position-base)+label)
+	expect(not p.mantle.active and not p.spent_dash,"recovered"+label)
+	place()
+	p.jump()
+	g.survey_step(20)
+	expect(not p.mantle.active,"no involuntary catch"+label)
+	p.jump()
+	g.survey_step(3)
+	expect(p.mantle.active,"tap to pull"+label)
+	p.stun=.18
+	g.survey_step(2)
+	expect(not p.mantle.active and p.position.z>base.z,"interrupted"+label)
+	g.survey_step(48)
+	place(3.46)
+	p.jump()
+	p.mantle.held=true
+	g.survey_step(34)
+	expect(not p.mantle.active and p.position.y<base.y+1.55,"no wall climb"+label)
+	place()
+	ledge(2.4,true)
+	p.jump()
+	p.mantle.held=true
+	g.survey_step(24)
+	expect(not p.mantle.active,"blocked ceiling"+label)
+	place()
+	p.jump()
+	g.survey_step(19)
+	p.walk=Vector3.BACK
+	p.mantle.held=true
+	g.survey_step(3)
+	expect(not p.mantle.active,"steering away"+label)
+
+func run():
+	seed(345123)
+	g=load("res://main.tscn").instantiate()
+	root.add_child(g)
+	g.survey=true
+	shelf=block(Vector3(6.,4.,4.))
+	lid=block(Vector3(6.,.19,4.))
+	for k in 4:
+		base=Vector3.UP*250.
+		ledge(2.)
+		g.kind=k
+		g.start()
+		g.stage_survey()
+		p=g.player
+		for a in g.fighters:
+			if a!=p:a.spawn_delay=90.
+		base=g.campus.global_position+Vector3(0.,0.,30.)
+		if k==0:test_keys()
+		test_climb(k)
+	print("TRAVERSAL CHECKS ",checks," failed ",errors)
+	g.queue_free()
+	await process_frame
+	await process_frame
+	quit(0 if errors.is_empty() else 1)

@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 100" width="1440" height="160">
+<g stroke="#171931" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+<!-- Rush bid -->
+<g transform="rotate(-8 50 50)">
+<path fill="#f58b27" d="M9 37L45 10Q50 6 55 10L91 37V82H9Z"/>
+<path fill="#fff8db" d="M20 19H80V71H20Z"/>
+<path stroke-width="5" fill="none" d="M32 31V49H37C44 49 44 40 37 40H32H36C43 40 43 31 36 31ZM50 31V49M59 31V49H62C74 49 74 31 62 31Z"/>
+<path fill="#ffb72d" d="M9 37L50 65L91 37V84H9Z"/>
+<path fill="#ffe55d" d="M9 84L43 57Q50 51 57 57L91 84Z"/>
+<circle cx="50" cy="62" r="10" fill="#ff4560" stroke-width="3"/>
+<path fill="#fff7de" stroke="none" d="M50 55L56 62L50 69L44 62Z"/>
+</g>
+<!-- Founders pin -->
+<g transform="translate(100) translate(2 2) scale(.96) rotate(8 50 50)">
+<path fill="#ef3d6d" d="M30 42L12 87L30 80L40 94L53 55L65 94L74 80L91 84L70 40Z"/>
+<path fill="#ffbc28" d="M50 6L61 14L75 15L79 28L88 39L81 51L79 64L65 67L54 76L42 69L28 69L23 56L13 46L19 32L20 19L35 16Z"/>
+<circle cx="50" cy="41" r="25" fill="#187aab"/>
+<path fill="#34dfd4" stroke="none" d="M28 38Q35 13 60 21L35 57Q28 51 28 38Z"/>
+<path fill="#fff3a1" stroke-width="3" d="M50 20L56 34L71 35L60 46L63 60L50 53L37 60L40 46L29 35L44 34Z"/>
+</g>
+<!-- House key -->
+<g transform="translate(200)">
+<path fill="#ee9532" d="M49 33L9 74V91H28V82H39V71H49L63 53Z"/>
+<path fill="#ffda49" d="M49 30L8 71V86H24V77H35V66H46L62 50Z"/>
+<path stroke="#fff9c8" d="M15 74L43 46"/>
+<path fill="#ffcc2d" d="M40 41L41 24L67 6L93 24V44L69 61H53Q40 57 40 41Z"/>
+<path fill="#fff292" stroke="none" d="M44 26L67 10L84 22L64 18L44 36Z"/>
+<path fill="#2387aa" d="M53 33L67 21L81 33H77V45H57V33Z"/>
+<path fill="#acebe4" stroke="none" d="M65 36H70V43H65Z"/>
+<path fill="#fff681" stroke="none" d="M21 8L25 19L36 23L25 27L21 38L17 27L6 23L17 19Z"/>
+</g>
+<!-- Chapter gavel -->
+<g transform="translate(300)">
+<path fill="#b85a3d" d="M54 37L10 78Q3 86 12 92Q18 97 24 89L64 45Z"/>
+<path stroke="#ffa04c" d="M18 80L43 56"/>
+<path fill="#ffce41" d="M32 60L44 48L54 58L41 70Z"/>
+<g transform="translate(1 10) scale(.9) rotate(38 57 36)">
+<rect x="29" y="18" width="57" height="36" rx="4" fill="#bd5434"/>
+<path fill="#ffda52" d="M47 18H66V54H47Z"/>
+<path fill="#84395c" d="M24 14H36V58H24Q20 58 20 54V18Q20 14 24 14ZM78 14H90Q94 14 94 18V54Q94 58 90 58H78Z"/>
+<path stroke="#fff099" d="M42 25H72"/>
+</g>
+<path fill="#99403d" d="M54 91V84Q54 79 62 79H82Q90 79 90 84V91Z"/>
+<path stroke="#ffd037" d="M54 89H90M63 70L60 65M73 70L75 64M83 73L89 69"/>
+</g>
+<!-- Pledge book -->
+<g transform="translate(401 4) scale(.96) rotate(-11 50 50)">
+<path fill="#332663" d="M29 13H82V89H26Q14 89 14 78V24Q14 13 29 13Z"/>
+<path fill="#fff2cb" d="M26 69H78V85H26Q12 85 15 76Q16 69 26 69Z"/>
+<path stroke="#c39075" stroke-width="3" d="M28 78H74"/>
+<path fill="#a476ff" d="M27 8H82V70H27Q15 70 15 80V20Q15 8 27 8Z"/>
+<path fill="#7547c8" d="M29 8V70Q16 70 15 80V20Q15 8 29 8Z"/>
+<path fill="#ffde54" d="M38 23H72V38Q72 52 55 60Q38 52 38 38Z"/>
+<path fill="#7c45cf" stroke="none" d="M54 27L48 39H55L52 53L65 36H58L62 27Z"/>
+<path fill="#ff4971" stroke-width="3" d="M44 74H59V94L51 88L44 94Z"/>
+<path stroke="#ffed85" d="M20 22H25M20 55H25"/>
+</g>
+<!-- Rush pennant -->
+<g transform="translate(500)">
+<path fill="#f8b047" d="M26 12L36 14L17 91L7 89Z"/>
+<path fill="#fff3c3" d="M26 14L95 47L14 67Z"/>
+<path fill="#fb385a" d="M38 20L95 47L26 64Z"/>
+<path fill="#fff9dc" stroke="none" d="M48 29L52 39L65 42L54 47L54 56L46 50L35 54L40 44L35 37L45 38Z"/>
+<circle fill="#ffdc48" cx="31" cy="13" r="8"/>
+<path stroke="#fff37a" d="M72 15L68 24M87 26L80 31M61 66L67 74M76 63L86 67"/>
+</g>
+<!-- Alumni ring -->
+<g transform="translate(600)">
+<g transform="rotate(20 50 50)">
+<path fill="#f4a02a" fill-rule="evenodd" d="M13 37H87V58Q85 91 50 93Q14 90 13 58ZM32 48V60Q33 76 50 77Q67 76 68 60V48Z"/>
+<path fill="#ffde54" d="M13 35L23 18H77L87 35V64L68 51H32L13 64Z"/>
+<path fill="#2773d2" d="M25 21L35 10H65L75 21V40L64 51H36L25 40Z"/>
+<path stroke="none" fill="#52dff8" d="M28 23L38 13H62L37 47L28 38Z"/>
+<path stroke="#fce28d" d="M26 70Q32 83 47 85"/>
+<path stroke="none" fill="#fff8de" d="M50 14L55 26L66 30L55 34L50 46L45 34L34 30L45 26Z"/>
+</g>
+<path stroke="#fff691" d="M83 7V23M75 15H91"/>
+</g>
+<!-- Chapter charter -->
+<g transform="translate(702 1) scale(.96) rotate(10 50 50)">
+<path fill="#de9748" d="M17 12H76Q92 12 90 31H25Z"/>
+<path fill="#fff1bd" d="M23 12H78Q67 12 70 29L76 74Q79 89 63 89H17L12 26Q11 12 23 12Z"/>
+<path fill="#ffca65" d="M63 89H24Q12 89 11 73L59 72Q58 83 63 89Z"/>
+<path stroke="#994639" d="M26 27H56M26 37H56M27 47H42"/>
+<path fill="#ff3859" d="M57 62L51 94L64 85L75 93L74 64Z"/>
+<circle fill="#ffb32b" cx="65" cy="58" r="18"/>
+<circle fill="#d83a61" cx="65" cy="58" r="11" stroke-width="3"/>
+<path fill="#fff5a2" stroke="none" d="M65 50L71 58L65 66L59 58Z"/>
+</g>
+<!-- Formal invitation -->
+<g transform="translate(800)">
+<g transform="rotate(8 50 50)">
+<rect fill="#ffcc3e" x="17" y="9" width="66" height="82" rx="5"/>
+<path fill="#fff7df" stroke-width="3" d="M24 16H76V84H24Z"/>
+<path fill="#38466f" d="M24 18L50 71L76 18V84H24Z"/>
+<path fill="#596fa7" stroke-width="3" d="M25 18L50 72L29 58L34 51L24 49ZM75 18L50 72L71 58L66 51L76 49Z"/>
+<circle fill="#171931" cx="50" cy="58" r="3" stroke="none"/>
+</g>
+<g transform="rotate(-7 50 39)">
+<path fill="#ff497e" d="M48 34Q22 13 10 21Q5 39 11 57Q24 62 48 44L53 45Q76 63 89 56Q95 39 90 20Q78 13 53 34Z"/>
+<path stroke="#8e255a" fill="none" d="M25 33L40 39L27 44M75 33L60 39L73 44"/>
+<rect fill="#ffcc42" x="40" y="29" width="20" height="21" rx="6"/>
+<path stroke="#ff9bbb" d="M15 26L23 27M77 26L84 24"/>
+</g>
+</g>
+</g>
+</svg>
