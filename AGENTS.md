@@ -2,6 +2,10 @@
 
 Start with the [README](README.md) for setup, file ownership and test commands. Read the [game design document](GAME_DESIGN.md) before changing gameplay. The [character reference](docs/CHARACTERS.md) contains attack, power and timing tables. The [match reference](docs/MATCH_RULES.md) covers progression, the world, inventory, bots and scoring.
 
+## Branches and review
+
+Use your own work branch. The shared starting branches are `work/dylanmassaro` and `work/bcootey`. Check the current branch before committing. Open a pull request against `main` with a description of the change, tests and any remaining concerns. Leave approval and merging into `main` to @dyfaultt. Do not push directly to `main` or update someone else's branch.
+
 ## Preserve the current design
 
 - Each playable character has **four ordered basic attacks on one input, two abilities and one ultimate**. Contextual actions stay in their existing slots. Gear and pets are separate. Four basic moves do not guarantee four uninterrupted hits.

@@ -29,7 +29,7 @@ Choose one of four brothers and outlast the other 23 fighters in a condensed ver
 
 ### Play the Mac build
 
-Sign in with a GitHub account that can read this private repository. Download the **macOS ZIP** attached to [v0.16.1](https://github.com/dyfaultt/aepuah-the-game/releases/tag/v0.16.1), unzip it and open **AEPUAH! The Game 0.16.1.app**. The included executable supports Apple silicon and Intel Macs running macOS 13 or later. It has an ad hoc signature and has not been notarized by Apple. If macOS blocks the app, use the source workflow below.
+Download the **macOS ZIP** attached to [v0.16.1](https://github.com/dyfaultt/aepuah-the-game/releases/tag/v0.16.1), unzip it and open **AEPUAH! The Game 0.16.1.app**. The included executable supports Apple silicon and Intel Macs running macOS 13 or later. It has an ad hoc signature and has not been notarized by Apple. If macOS blocks the app, use the source workflow below.
 
 The release app runs its own exported game pack. Editing a script in a checkout affects runs from source. To try the edit, launch that checkout.
 
@@ -37,7 +37,7 @@ The release app runs its own exported game pack. Editing a script in a checkout 
 
 The standard Godot 4.5.1 build is sufficient. The repository includes the meshes, shaders, textures, audio and font. Blender is only needed to regenerate models. The tested configuration uses Forward+ and Metal on macOS. Other platforms have no release preset here.
 
-1. Clone the repository using a GitHub account with access.
+1. Clone the repository with the command below.
 2. In Godot's Project Manager, import [game/project.godot](game/project.godot). Wait for the first asset import to complete.
 3. Press **F5** to run the project. The roster should show a rotating full-size character. Use **1–4** to check all four models.
 
@@ -130,6 +130,21 @@ These bindings are contextual. X resets a practice session, picks up items in a 
 The [character reference](docs/CHARACTERS.md) lists damage, duration, reach, shape, resource costs, all three power levels and the difference between a manual and automatic hit. The [match reference](docs/MATCH_RULES.md) covers the ring, bot behavior, gear, healing, summons, scoring and resets.
 
 ## First session for contributors
+
+### Branches and review
+
+Run `git fetch origin`, switch to your own branch, then confirm it with `git status --short --branch` before editing.
+
+| GitHub login | Switch to your branch | Push your commits |
+| --- | --- | --- |
+| `dylanmassaro` | `git switch work/dylanmassaro` | `git push origin work/dylanmassaro` |
+| `bcootey` | `git switch work/bcootey` | `git push origin work/bcootey` |
+
+Push your commits to your branch and open a pull request into `main`. If you don't have write access, use a branch in your own fork. Describe what changed, how to reproduce it and which tests passed. Push revisions to the same branch.
+
+**Only @dyfaultt can merge into `main`.** [CODEOWNERS](.github/CODEOWNERS) assigns every file to @dyfaultt. Other contributors can review changes, but their reviews cannot satisfy the [branch rules](https://github.com/dyfaultt/aepuah-the-game/rules). New commits dismiss previous approvals.
+
+### Before you edit
 
 Start with [AGENTS.md](AGENTS.md) and the [game design document](GAME_DESIGN.md). Use the references for details and the implementation for the behavior of the current checkout. The release tag identifies a specific build. Check the current branch before assuming it has the same values as the release.
 
@@ -345,7 +360,7 @@ codesign --verify --deep --verbose "$app" &&
   shasum -a 256 "$archive"
 ```
 
-When releasing a requested build, verify the unzipped app launches, tag the tested commit and attach the package to the private release. Check the remote asset's size and digest against the local ZIP. Source and packages have separate lifecycles. Editing a README does not require replacing the game build.
+When releasing a requested build, verify the unzipped app launches, tag the tested commit and attach the package to the GitHub release. Check the remote asset's size and digest against the local ZIP. Source and packages have separate lifecycles. Editing a README does not require replacing the game build.
 
 ## Troubleshooting
 
@@ -375,6 +390,6 @@ The older notes preserve useful reasoning, experiments and local capture paths. 
 
 ### Repository boundaries and credits
 
-This is a private project. Keep source, tracked art, tests, usage notes and required notices together. The original photo references, Cast Atelier comparison workspace, past snapshots, generated Blender files, app bundles and ZIPs stay outside the source commit. [The ignore file](.gitignore) also excludes Godot caches and local credential files. Check the staged file list before sharing changes.
+This repository is public. Keep source, tracked art, tests, usage notes and required notices together. The original photo references, Cast Atelier comparison workspace, past snapshots, generated Blender files, app bundles and ZIPs stay outside the source commit. [The ignore file](.gitignore) also excludes Godot caches and local credential files. Check the staged file list before sharing changes.
 
 Keep the [Anton font license](game/art/Anton-LICENSE.txt), [companion asset license](game/companions/LICENSE.txt) and [neutral head mesh notice](heroic/blender/neutral/NOTICE.md) with the corresponding assets. The first two are explicitly included in the Mac export preset.
