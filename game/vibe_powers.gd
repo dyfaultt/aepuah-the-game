@@ -5,20 +5,11 @@ const CHAIN = preload("res://hit_chain.gd")
 const BODY_RADIUS = preload("res://melee.gd").BODY_RADIUS
 const AMBER := Color("ff832b")
 const BLUE := Color("45cfff")
-const SERVICE := preload("res://service_match.gd")
-const SERVICE_RANGE := [26., 31., 36.]
-const SERVICE_COOLDOWN := 45.
 const TRANSIT := .18
 const SUB_HEALTH := 12.
 const ORBIT_HEIGHT := .84
 
 var actor
-var flight := 0.
-var _travel := 0.
-var _departure := Vector3.ZERO
-var _mark
-var target
-var _cooldown := 0.
 
 # The two orange jobs intercept and fetch. Blue infects and pursues.
 var sub_pos: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
@@ -38,9 +29,6 @@ func _init(fighter):
 	actor = fighter
 
 func reset():
-	_mark = null
-	target = null
-	flight = 0.
 	_infection = null
 	_hunter = null
 	_night = false
@@ -48,10 +36,7 @@ func reset():
 	sub_pos.fill(Vector3.ZERO)
 
 func busy() -> bool:
-	return flight > 0. or target != null or _night
-
-func _range() -> float:
-	return SERVICE_RANGE[actor.levels[1] - 1] * actor.gear.reach()
+	return actor.vibe.suit.active or actor.vibe.hacks.busy() or _night
 
 func ready(slot: int, wait := 0., heading := Vector3.ZERO) -> bool:
 	# Check geometry when a queued move commits. An earlier check would
@@ -63,10 +48,8 @@ func ready(slot: int, wait := 0., heading := Vector3.ZERO) -> bool:
 		if actor.human: v.say("Path blocked", .72)
 		return false
 	if slot == 1:
-		if busy(): return false
-		if v.nearest(_range(), false, false, true) != null: return true
-		if actor.human: v.say("No rival within %d m" % _range(), .72)
-		return false
+		if actor.gear.flight.on and actor == actor.arena.player: v.say("Land first")
+		return not busy() and not actor.gear.flight.on
 	return true
 
 func activate(slot: int, heading := Vector3.ZERO) -> bool:
@@ -74,34 +57,34 @@ func activate(slot: int, heading := Vector3.ZERO) -> bool:
 	if slot == 2:
 		_start_night()
 		return true # R shares the game's regular meter and cast animation
-	var dest := Vector3.ZERO
-	if slot == 0:
-		dest = _blink_end(heading)
-		if not dest.is_finite(): return false
-		a.cds[0] = (11. - a.levels[0]) / a.gear.stats
-	else:
-		_mark = a.vibe.nearest(_range(), false, false, true)
-		if not _mark: return false
-		_departure = a.vibe.pos[1]
-		_travel = clampf(a.position.distance_to(_mark.position) / 44., .20, .45)
-		flight = _travel
-		_cooldown = SERVICE_COOLDOWN
-		if a.human: a.fx.audio("silk_cast", -6., 1.35)
-		if _mark == a.arena.player: a.arena.announce("DENIAL OF SERVICE   /   DODGE", _travel)
+	if slot == 1: return a.vibe.hacks.open()
+	var dest := _blink_end(heading)
+	if not dest.is_finite(): return false
+	a.cds[0] = (11. - a.levels[0]) / a.gear.stats
 	a.stats.casts += 1
 	a.casting = a.CAST_TIME
 	a.model.skill = slot
 	a.fx.power(a, slot)
-	if slot == 0: _blink(dest)
+	_blink(dest)
+	return true
+
+# Flight is a laptop command. Only its missiles share the F input.
+func flight() -> bool:
+	var a = actor
+	if not a.ready_to_act() or a.silence > 0. or not a.vibe.suit.start(): return false
+	a.mantle.buffered = 0.
+	a.dash_buffer = 0.
+	a.stats.casts += 1
+	a.casting = a.vibe.suit.ACTIVATE
+	a.model.skill = 1
+	a.fx.power(a, 1)
 	return true
 
 func knockout(slot: int):
-	if slot == 1 and flight > 0.: _recall()
 	if slot == 4: _infection = null
 	if slot == 5: _hunter = null
 
 func update(dt: float):
-	if flight > 0.: _outbound(dt)
 	if _night:
 		if actor.ult > 0.: _night_step(dt)
 		else:
@@ -168,39 +151,11 @@ func _blink(to: Vector3):
 			enemy.take(a, a.power(0, "Burst damage"), 2., false, point, tag, .17)
 			touched.append(enemy)
 
-# Denial of Service --------------------------------------------------------------
-
 func _valid(enemy) -> bool:
 	return is_instance_valid(enemy) and actor.can_hit(enemy)
 
 func _socket(enemy) -> Vector3:
 	return enemy.position + Vector3.UP * (enemy.bar_height * .57) - enemy.facing * .42
-
-func _outbound(dt: float):
-	var a = actor
-	if not _valid(_mark):
-		_recall()
-		return
-	flight = maxf(0., flight - dt)
-	var u := 1. - flight / _travel
-	a.vibe.pos[1] = _departure.lerp(_socket(_mark), u) + Vector3.UP * (.52 * sin(u * PI))
-	if flight > .00001: return
-	flight = 0.
-	if a.twister or _mark.twister or _mark.dodge > 0. or _mark.invul > 0. or _mark.gear.trip > 0. or not a.arena.sees(a, _mark):
-		if _mark.dodge > 0.: _mark.take(a, 0., 0.)
-		if a.human: a.arena.announce("ACCESS DENIED", .68)
-		_recall()
-		return
-	target = _mark
-	a.vibe.remember(target)
-	_mark = null
-	SERVICE.new(a, target)
-
-func _recall():
-	actor.cds[1] = _cooldown
-	target = null
-	_mark = null
-	flight = 0.
 
 # Night Shift ----------------------------------------------------------------
 
@@ -292,7 +247,7 @@ func _pursuit(dt: float):
 func _zap(origin: Vector3, enemy, damage: float) -> bool:
 	var impact: Vector3 = enemy.position + Vector3.UP
 	if not actor.arena.ray(origin, impact).is_empty(): return false
-	var before: float = enemy.hp
+	var before: float = enemy.combat_hp()
 	actor.vibe.event("zap", origin, impact)
 	enemy.take(actor, damage, 0., false, origin)
-	return enemy.hp < before
+	return enemy.combat_hp() < before

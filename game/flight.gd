@@ -132,6 +132,9 @@ func reset():
 	cooldown=0.
 
 func toggle():
+	if fighter.vibe and fighter.vibe.suit.active:
+		if _player():fighter.vibe.say("Suit active",.85)
+		return
 	if fighter.kind==3 and fighter.ult>0.:
 		if _player():fighter.vibe.say("Cape offline during Night Shift",.85)
 		return

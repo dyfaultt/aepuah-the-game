@@ -12,7 +12,7 @@ In **Play Solo**, a player picks one of four brothers, lands somewhere on a fami
 
 An opening choice illustrates the intended trade-off. The player can spend a few seconds upgrading a power at the first chest, pursue a nearby rival, or sprint toward Bibber. The upgrade screen leaves the world running. Sprinting can cost the stamina needed for a roll. Fighting early can put a wounded rival between the player and the next safe route. Each choice has a consequence the player can see.
 
-In **[Online / LAN](README.md#four-player-lan)**, each of four friends takes a different brother and starts facing the fountain at Orange Circle. Everyone starts with level 1 powers and faces a shrinking ring. Dylan M can earn F upgrades by winning duels. There are no AI competitors or pickups. A player who spends stamina to close the gap may have little left to escape a second opponent.
+In **[Online / LAN](README.md#four-player-lan)**, each of four friends takes a different brother and starts facing the fountain at Orange Circle. Everyone starts with level 1 powers and faces a shrinking ring. Dylan M’s Quick Hacks upgrade automatically after 50 and 100 seconds. There are no AI competitors or pickups. A player who spends stamina to close the gap may have little left to escape a second opponent.
 
 ### How to use these rules
 
@@ -46,12 +46,12 @@ Use **core rules** as the default for ordinary changes. A request to tune damage
 | Ability 1 | Q / LB, slot 0 | One named power with three levels. It can use charges or a cooldown. |
 | Ability 2 | F / RB, slot 1 | A second named power with three levels. It can change based on stance or movement. |
 | Ultimate | R / LT, slot 2 | A signature action with three levels, paid for with a full ultimate meter. |
-| Dylan M’s passive | Keyboard X, type, Enter | Prompt Engineering shares Claude and Codex with the combat kit. Typing has no time limit or command cooldown. Press X again immediately after submitting. Each task still requires a free assistant. |
+| Dylan M’s passive | Keyboard X, type, Enter | Prompt Engineering shares Claude and Codex with the combat kit. Typing has no time limit. Each task needs a free assistant. The laptop closes on successful submission and stays unavailable during Overdrive. |
 
 ### What counts toward the limit
 
 - **Count the available actions.** A contextual branch belongs to the original slot when it shares that slot's input, identity and upgrade choice. Dylan J's tap grapple has its own short timer, while holding the same button spends web starts. Both are part of Web Swing.
-- **Dylan M trades safety for delegation.** He must stand still and type `shield`, `seek` or `attack` while the fight continues. Damage interrupts entry. Each active assistant recovers 2.5 HP per second up to 25 HP. A knockout takes the assistant offline for five seconds before a full reboot. Each basic attack checks availability as it starts. One free assistant preserves each attack’s full reach (4.55 / 4.96 / 6.20 / 6.55 m) but deals 70% damage. With both busy or offline, the HUD shows **WEAK MELEE** and Dylan switches to 1.8–2.1 m laptop swings. Prompt Engineering has no chapter upgrade. Both games in Denial of Service share the F slot, upgrade and cooldown.
+- **Dylan M trades safety for delegation.** He must stand still and type `shield`, `seek`, `attack` or `flight` while the fight continues. Damage interrupts entry. Each active assistant recovers 2.5 HP per second up to 25 HP. A knockout takes the assistant offline for five seconds before a full reboot. Outside Overdrive, each basic checks availability as it starts. One free assistant preserves each attack’s full reach (4.55 / 4.96 / 6.20 / 6.55 m) but deals 70% damage. With both busy or offline, the HUD shows **WEAK MELEE** and Dylan switches to 1.8–2.1 m laptop swings. Prompt Engineering has no chapter upgrade. Only the `flight` command activates Overdrive. Quick Hacks and Overdrive have separate cooldowns and both require a free Codex.
 - **Count basic moves separately from impacts.** An area attack can hit several rivals. A pet can hit after its owner misses. An ability can land between beats. None creates a fifth basic attack.
 - **Keep ordinary movement and defense available to every playable character.** Walking, sprinting, jumping, mantling, rolling, air dashing, guarding and parrying are shared systems. Dylan J’s Double Jump passive extends the shared jump input without taking a power or equipment slot.
 - **Keep equipment in the inventory.** A cape uses the shared active-item input. A pet, passive, heal, timed effect or summoned helper occupies its existing category. Giving a hero a permanent independent cast through an item key would change the kit even if the HUD still displayed three power cards.
@@ -64,7 +64,7 @@ Use **core rules** as the default for ordinary changes. A request to tune damage
 | Dylan J | Close a gap, turn a grounded hit into an aerial chase and use scenery to leave | Deny the approach with cover, contest the first strike, or save an air dash for the end of the link |
 | Iggy | Control spacing with a wave and decoy, then move one exposed opponent across the arena | Break sight, move under cover or time a dodge with the landing after three heel clicks |
 | Braeden | Make a chosen area expensive to occupy, then threaten two places at once | Step outside the visible clouds, change elevation or put cover between the fighter and the source |
-| Dylan M | Assign jobs, blink to control distance and challenge a rival to a duel for half the loser’s current health | Interrupt the laptop prompt, dodge Codex on arrival or win the duel. A tie favors the defender. Watch both ends of the blink. |
+| Dylan M | Delegate tasks, blink to control distance and take flight for a short attack window | Interrupt typing, knock out Codex before launch, break missile sightlines and watch both ends of the blink. |
 
 Use the [full character sheet](docs/CHARACTERS.md) when changing the roster. It contains all sixteen playable basics, the four rookie basics, the twelve named powers and their levels.
 
@@ -90,11 +90,13 @@ Use [rival.gd](game/rival.gd) for action state, [target_read.gd](game/target_rea
 
 An attacker owns an animation sequence. Each defender owns a separate [hit chain](game/hit_chain.gd). Only a qualifying contact can refresh the defender's response window. The current attacker can spend one manual damaging power extension. A third fighter can damage the defender without taking over that window. Automatic helpers, pets and repeated cloud ticks cannot keep the chain open.
 
-Cut & Paste can hit a rival at both ends of a short blink. Count at most one contact toward the chain for that rival. Denial of Service, Prompt Engineering and Night Shift grant no extensions.
+Cut & Paste can hit a rival at both ends of a short blink. Count at most one contact toward the chain for that rival. Quick Hacks, Overdrive missiles, Prompt Engineering and Night Shift grant no extensions.
 
-**Denial of Service makes a high-health target worth challenging.** Codex flies to the closest eligible visible opponent, excluding summons. A dodge or loss of sight at contact spends the cast. If Codex connects, both fighters become invulnerable inside coding cubes. A [Typing Race or Pulse Rally](docs/CHARACTERS.md#denial-of-service) gives both sides a chance to win. If play reaches four seconds, the higher score wins and ties go to the defender.
+**[Quick Hacks](docs/CHARACTERS.md#quick-hacks)** gives Dylan 4 s to choose an effect while moving. F / RB locks onto the nearest visible rival within 38 m, excluding summons. Siphon steals up to 12 / 15 / 18 HP, capped by damage dealt. Corrupt deals six hits of 6 / 7 / 8 damage at one-second intervals, starting after 1 s. Crash deals 24 / 28 / 32 damage immediately. Choose with 1, 2 or 3 on the keyboard or left, up or right on the D-pad. Esc / B cancels. The 18 s cooldown starts when Dylan chooses a hack.
 
-The loser immediately loses half their **current** HP through shields. For example, a fighter at 80 HP falls to 40, while one at 20 falls to 10. **HACKED** fades over five seconds with no further damage or control penalty. The 45 s cooldown starts after the duel or a committed miss.
+**[Codex Overdrive](docs/CHARACTERS.md#codex-overdrive) gives Dylan a burst of aerial mobility.** With Codex free, the `flight` prompt assembles the suit in 0.75 s. The pilot gets 12 s of flight and 30 temporary HP at every level. Basic attacks deal 135% damage. Space climbs, Ctrl descends and Shift boosts. Releasing the vertical controls holds altitude.
+
+During Overdrive, F fires up to three volleys of three homing missiles. Each hit deals 6 base damage. Target the nearest visible rival within 38 m, excluding summons. A missing target costs no volley. Leave 1.6 s between volleys. After 0.45 s of shutdown the remaining overhealth expires and the 45 s cooldown starts.
 
 The finisher closes the link. Release briefly protects the defender against being locked into another chain. The defender can still take damage during that protection. Airborne follow-ups require real contact and still respect floors, walls and ceilings.
 
@@ -136,11 +138,13 @@ Movement gives the player three ways to handle pressure. Close distance to conte
 
 ### Four-player LAN
 
-All four players use the same build. Guests discover nearby rooms or connect by IP to a host reachable over UDP 28404. No relay sits between them. Each computer has independent controls, aim, camera and feedback. The host plays and resolves combat, including both duel inputs and the result.
+All four players use the same build. Guests discover nearby rooms or connect by IP to a host reachable over UDP 28404. No relay sits between them. Each computer has independent controls, aim, camera and feedback. The host plays and resolves combat, including Quick Hacks, flight, missile locks and overhealth.
 
-Everyone uses Standard timing and starts with level 1 powers. With no chapter cards available, each Denial of Service win raises Dylan M’s F by one level, capped at 3 for the round. A rematch returns it to 1. An effect such as Iggy’s decoy can still fool a player, but it never adds a competitor.
+Everyone uses Standard timing and starts with level 1 powers. With no chapter cards available, Dylan M’s Quick Hacks reach level 2 after 50 s and level 3 after 100 s. A rematch resets them to level 1. An effect such as Iggy’s decoy can still fool a player, but it never adds a competitor.
 
-Once all four players are ready and loaded, the countdown begins. A single ring closes toward the path south of the fountain. The fight continues after the host’s elimination. If the last fighters fall on the same simulation step and nobody survives, the result is a draw. Four rematch votes start a fresh round with the same fighters. See [LAN match rules](docs/MATCH_RULES.md#four-player-lan) and [regression checks](README.md#lan-regression-checks).
+Once all four players are ready and loaded, Dylan J rides up inside the outhouse during the three-second countdown. **GO** starts the fight for Iggy, Braeden and Dylan M. Only Dylan J is protected while he plays The Big Push. Three releases in the green or a 12-second timeout start his 1.28-second exit. LAN players cannot skip the challenge.
+
+A single ring closes toward the path south of the fountain. The fight continues after the host’s elimination. If the last fighters fall on the same simulation step and nobody survives, the result is a draw. Four rematch votes repeat the opening with the same fighters. See [LAN match rules](docs/MATCH_RULES.md#four-player-lan) and [regression checks](README.md#lan-regression-checks).
 
 ### Solo progression
 
@@ -178,14 +182,14 @@ The [match reference](docs/MATCH_RULES.md#loot-upgrades-and-inventory) distingui
 
 | Context | What advances |
 | --- | --- |
-| The Big Push and Dylan J’s exit | From GO, the match clock, storm, bots and loot advance. Dylan counts as alive but cannot be targeted. Control returns directly to live play. |
+| The Big Push and Dylan J’s exit | The match runs from GO. Dylan counts as alive and stays untargetable until the exit ends. In solo, bots can take loot. In LAN, the other three players can fight. |
 | Solo play, expanded map or upgrade choice | The active encounter, including the storm, enemies, pickups, hazards and effect timers |
-| Solo pause or focus loss | Match simulation stops. The UI can remain responsive. |
-| LAN options, focus loss or spectating | The host keeps advancing the fight. A local menu releases that player’s controls and the fighter remains vulnerable. |
+| Solo pause or focus loss | Pause stops match simulation. If focus is lost during The Big Push, pause takes effect after Dylan exits if the app is still in the background. |
+| LAN options, focus loss or spectating | The host keeps advancing the fight. Opening a local menu releases controls and grants no protection. |
 | Hit pause | The affected fighter pauses part of its action. The rest of the encounter continues. Gear timers can still run. |
 | Free walk | The player, rooms and camera update without a normal encounter. |
 | Campus Tour | The player moves between preset views and lighting states. No round runs. |
-| Combo Lab and Swing Practice | Both use live movement and combat without the ordinary round’s hazards or loot deck. Dylan M’s lab starts with full charge and one Protein Powder pickup for Seek. Keyboard duels alternate from Typing Race to Pulse Rally. K cycles F levels and P resets the attempt. |
+| Combo Lab and Swing Practice | Both use live movement and combat without the ordinary round’s hazards or loot deck. Dylan M’s lab starts with full charge and one Protein Powder pickup for Seek. F opens Quick Hacks and the `flight` prompt equips Overdrive. K cycles hack levels and P resets the attempt. |
 | Results | Match simulation ends. A victory presentation can continue. |
 
 ## 6. Communication and visual identity

@@ -3,7 +3,6 @@ extends SceneTree
 ## Run with --headless --path game --fixed-fps 60 --script ../tools/upgrades_test.gd.
 const LOOT=preload("res://loot.gd")
 const POWERS=preload("res://powers.gd")
-const SERVICE=preload("res://service_duel.gd")
 var game
 var hero
 var rival
@@ -81,7 +80,7 @@ func start(kind:int,lv:int):
 	expect(hero.gear.passives.is_empty() and hero.gear.active=="" and hero.buff<=0.,"no unrelated gear bonus")
 	for slot in 3:
 		var rows=POWERS.STATS[kind][slot]
-		expect(rows.size()==2 and not POWERS.NAMES[kind][slot].is_empty(),"upgrade card data")
+		expect(rows.size()==(3 if kind==3 and slot==1 else 2) and not POWERS.NAMES[kind][slot].is_empty(),"upgrade card data")
 		for key in rows:
 			var row=rows[key]
 			expect(row.size()==4 and row[1]!=row[2] and row[2]!=row[3],"distinct values "+key)
@@ -254,30 +253,35 @@ func dylan_m():
 	step(24)
 	hero.take(rival,10.,0.)
 	expect(hero.hp<100.,"transit ends")
-	var reach:=21.+5.*level
-	near(p._range(),reach,"service reach")
-	var typing=SERVICE.new(SERVICE.TYPING,level,0,81)
-	var rally=SERVICE.new(SERVICE.RALLY,level,0,81)
-	near(typing.score[0],hero.power(1,"Auto letters"),"typing head start matches the card")
-	near(rally.sizes[0]*100.,hero.power(1,"Paddle size"),"paddle height matches the card")
-	expect(typing.score[1]==0 and is_equal_approx(rally.sizes[1],.22),"upgrades affect only the caster")
-	position_target(reach+.1)
+	var suit=hero.vibe.suit
+	var hacks=hero.vibe.hacks
+	near(hero.power(1,"Siphon"),9.+3.*level,"Siphon card")
+	near(hero.power(1,"Corrupt"),5.+level,"Corrupt per second card")
+	near(hero.power(1,"Crash"),20.+4.*level,"Crash card")
+	for option in range(1,4):
+		position_target(8.)
+		hero.hp=60.
+		hero.cds[1]=0.
+		hero.cast(1)
+		expect(hacks.selecting and hacks.target==rival and hero.cds[1]==0.,"menu with no cooldown")
+		expect(hacks.select(option) and hero.cds[1]==18.,"commit option %d"%option)
+		step(360 if option==2 else 60)
+		var amount:float=[9.+3.*level,6.*(5.+level),20.+4.*level][option-1]
+		near(100.-rival.hp,amount,"ranked hack damage %d"%option)
+		near(hero.hp-60.,amount if option==1 else 0.,"healing for option %d"%option)
+		expect(rival.hit_chain.hits==0,"hack cannot start a combo")
+	position_target(8.)
+	expect(p.flight() and p.busy(),"flight command during hack cooldown")
+	near(suit.overhealth,30.,"rank-independent bonus health")
+	near(suit.duration-suit.ACTIVATE-suit.RELEASE,12.,"fixed piloting time")
+	step(60)
 	hero.cast(1)
-	expect(not p.busy() and hero.cds[1]==0.,"out of range leaves Codex available")
-	position_target(reach-.1)
-	hero.cast(1)
-	expect(p.flight>0. and p.target==null,"Codex launches at outer edge")
-	step(ceili(p.flight*60.-.00001))
-	expect(p.target==rival and hero.service!=null and hero.cds[1]==0.,"duel begins before cooldown")
-	if hero.service:
-		var d=hero.service.duel
-		expect(d.level==level,"live duel inherits F level")
-		d.forfeit(1)
-	step(ceili(SERVICE.RESULT_TIME*60.))
-	near(rival.hp,50.,"all levels remove half current health on loss")
-	expect(not p.busy() and p.target==null and not hero.service,"duel releases Codex")
-	near(hero.cds[1],45.,"cooldown begins when the result ends")
-	expect(rival.hit_chain.hits==0,"duel result never takes a combo")
+	expect(suit.volleys==2,"F fires in flight")
+	step(roundi(suit.duration*60.)-60)
+	near(rival.hp,82.,"same volley damage at each level")
+	expect(not p.busy() and not suit.active and suit.overhealth==0.,"release removes temporary health")
+	near(suit.cooldown,45.,"flight cooldown starts on release")
+	expect(rival.hit_chain.hits==0,"missiles cannot start a combo")
 	position_target(8.)
 	ultimate(8.)
 	expect(p.sub_hp==[12.,12.,12.,12.],"four projections at full health")

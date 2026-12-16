@@ -103,7 +103,7 @@ func actor_effects():
 	game.stage_survey()
 	expect(not light.visible and not borrowed.visible,"clear live effects across restart")
 	expect(trails.trails.is_empty() and action.waves.is_empty(),"no previous-round silhouettes or waves")
-	expect(lead in game.fighters and lead.vibe.available(1) and lead.vibe.p.target==null,"preserve idle helper")
+	expect(lead in game.fighters and lead.vibe.available(1) and not lead.vibe.suit.active and lead.vibe.suit.missiles.is_empty(),"preserve idle helper")
 	var iggy=game.actor_pool[1]
 	var decoy=game.echo_pool[0]
 	var lights=fx.party_lights(game.campus.transforms[2])

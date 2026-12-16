@@ -5,16 +5,16 @@ signal changed()
 signal started()
 signal lobby_returned()
 signal controls_received(hero:int, data:PackedFloat32Array)
-signal service_received(hero:int,data:PackedInt32Array)
 signal snapshot_received(data:Dictionary)
 
 const PORT:=28404
 const Controls=preload("res://lan_input.gd")
 const CAPACITY:=4
-const PROTOCOL:=3
+const PROTOCOL:=4
 const TIMEOUT_MS:=9000
 const JOIN_ERROR:="Can't reach that room. Check the host address, UDP 28404 and your game version."
 
+var host_port:=PORT
 var state:="offline"
 var message:=""
 var address:=""
@@ -53,7 +53,7 @@ func _local_address()->String:
 func host(preferred:int=0):
 	if state!="offline":return
 	_peer=ENetMultiplayerPeer.new()
-	if _peer.create_server(PORT,CAPACITY-1)!=OK:
+	if _peer.create_server(host_port,CAPACITY-1)!=OK:
 		_close("Could not host. Is another game open?")
 		return
 	multiplayer.multiplayer_peer=_peer
@@ -74,7 +74,7 @@ func join_host(ip:String,preferred:int=0):
 		_close("Enter the host's IP address.")
 		return
 	_peer=ENetMultiplayerPeer.new()
-	if _peer.create_client(ip,PORT)!=OK:
+	if _peer.create_client(ip,host_port)!=OK:
 		_close(JOIN_ERROR)
 		return
 	state="connecting"
@@ -219,17 +219,19 @@ func _pick(id:int,hero:int):
 func toggle_ready():
 	if state not in ["lobby","results"]:return
 	var me:Dictionary=players[local_id]
-	if hosting:_set_ready(local_id,me.hero,not me.ready)
-	else:_request_ready.rpc_id(1,_round_id,me.hero,not me.ready)
+	# Toggle the host's current vote. A second tap can arrive before the
+	# guest sees the roster update from the first one.
+	if hosting:_toggle_vote(local_id,me.hero)
+	else:_request_ready.rpc_id(1,_round_id,me.hero)
 
 @rpc("any_peer","call_remote","reliable")
-func _request_ready(round_id:int,hero:int,value:bool):
-	if hosting and round_id==_round_id:_set_ready(multiplayer.get_remote_sender_id(),hero,value)
+func _request_ready(round_id:int,hero:int):
+	if hosting and round_id==_round_id:_toggle_vote(multiplayer.get_remote_sender_id(),hero)
 
-func _set_ready(id:int,hero:int,value:bool):
+func _toggle_vote(id:int,hero:int):
 	# A swap and a ready click can cross in flight. Never lock an unseen hero.
 	if state not in ["lobby","results"] or not players.has(id) or players[id].hero!=hero:return
-	players[id].ready=value
+	players[id].ready=not players[id].ready
 	_publish()
 	if can_start():start_match()
 
@@ -295,15 +297,6 @@ func _accept_controls(round_id:int,data:PackedFloat32Array):
 	for value in data:
 		if not is_finite(value):return
 	controls_received.emit(players[id].hero,data)
-
-func send_service(data:PackedInt32Array):
-	if not hosting and state=="playing":_service.rpc_id(1,_round_id,data)
-
-@rpc("any_peer","call_remote","reliable")
-func _service(round_id:int,data:PackedInt32Array):
-	if not hosting or state!="playing" or round_id!=_round_id:return
-	var id:=multiplayer.get_remote_sender_id()
-	if players.has(id):service_received.emit(players[id].hero,data)
 
 func broadcast_snapshot(data:Dictionary,reliable:bool=false):
 	if not hosting or state!="playing" or _leaving:return

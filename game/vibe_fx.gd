@@ -99,7 +99,7 @@ func reset():
 	key_age = 1.
 	clock = 0.
 
-func _agent(i: int, at: Vector3, hp: float, dt: float, attached := false):
+func _agent(i: int, at: Vector3, hp: float, dt: float):
 	var n := agents[i]
 	if hp <= 0.:
 		n.hide()
@@ -130,14 +130,8 @@ func _agent(i: int, at: Vector3, hp: float, dt: float, attached := false):
 	# A helper on the near side of the orbit can approach the shoulder
 	# camera. Keep it legible without blocking a rival in front of Dylan.
 	if a.human: size *= lerpf(.45, 1., smoothstep(.75, 2.68, distance))
-	if attached: size = .74
 	if i >= 2: size *= maxf(.01, smoothstep(0., .26, a.ult_age))
 	var turn := sin(t * 2.7) * .09 + clampf(drift.dot(view.x), -.4, .4)
-	if attached:
-		turn += .08 * sin(t * 50.)
-		if distance < 36. and int(clock * 24.) != int((clock - dt) * 24.):
-			var scan := at + view.y * (.4 * sin(t * 9.))
-			fx.streak(scan - view.x * .38, scan + view.x * .28, BLUE, .041, .097)
 	n.transform = Transform3D(view.scaled(Vector3.ONE * size), at)
 	n.set_instance_shader_parameter(&"motion", Vector3(t, turn, 1. if fast else 0.))
 	var scale := clampf(distance * .13, 1., 1.7)
@@ -147,13 +141,14 @@ func _agent(i: int, at: Vector3, hp: float, dt: float, attached := false):
 func update(v, dt: float):
 	clock += dt
 	view = a.arena.cam.global_basis.orthonormalized()
-	a.model.vibe_typing = v.typing or a.service != null
+	a.model.vibe_typing = v.typing
 	a.model.vibe_chair = a.ult > 0. and a.ult_age >= .42
 	_throne(dt)
 	circuits.update(v, view, dt, clock, fx.eye)
 	_light(v)
 	for i in 2:
-		_agent(i, v.pos[i], v.hp[i] / v.LIFE, dt, i == 1 and v.p.target != null)
+		if i == 1 and v.suit.active: agents[i].hide()
+		else: _agent(i, v.pos[i], v.hp[i] / v.LIFE, dt)
 	for i in 4:
 		_agent(i + 2, v.p.sub_pos[i], v.p.sub_hp[i] / v.p.SUB_HEALTH, dt)
 	turret.visible = a.ult > 0. and agents[1].visible

@@ -63,12 +63,13 @@ func key(down: bool, pad := false):
 	game._input(event)
 	game.survey = true
 
-func challenge(pad := false):
-	key(true, pad)
-	key(false, pad)
-	step(roundi(.5 * hz))
-	expect(powers.target == iggy and dylan.service != null and dylan.service == iggy.service, "F locks both fighters")
-	expect(not dylan.vibe.available(1) and dylan.cds[1] == 0., "Codex committed before cooldown")
+func overdrive():
+	expect(powers.flight(), "flight prompt starts suit")
+	var suit = dylan.vibe.suit
+	expect(suit.active and not dylan.vibe.available(1) and dylan.cds[1] == 0., "Codex committed before cooldown")
+	expect(not suit.fire() and suit.volleys == 3, "no volley during assembly")
+	step(hz)
+	expect(suit.flying and dylan.position.y > BASE.y + .8, "automatic lift")
 
 func physical(code: int, down: bool):
 	var event := InputEventKey.new()
@@ -214,12 +215,15 @@ func ranges():
 	for level in range(1, 4):
 		setup()
 		dylan.levels[1] = level
-		var reach: float = [26., 31., 36.][level - 1]
-		iggy.position = dylan.position + line * (reach + .12)
-		dylan.cast(1)
-		expect(not powers.busy() and dylan.stats.casts == 0, "F%d rejects outside %.0f m" % [level, reach])
-		iggy.position = dylan.position + line * (reach - .12)
-		challenge()
+		iggy.position = dylan.position + Vector3.FORWARD * 45.
+		overdrive()
+		var suit = dylan.vibe.suit
+		iggy.position = dylan.position + line * 38.12
+		expect(not suit.fire() and suit.volleys == 3 and suit.reload == 0., "no charge consumed beyond 38 m")
+		iggy.position = dylan.position + line * 37.88
+		expect(suit.target() == iggy and suit.fire(), "F%d locks just inside 38 m" % level)
+		step(roundi(1.5 * hz))
+		expect(iggy.hp == 82., "outer-range volley arrives before reload")
 	setup()
 	dylan.charge = 100.
 	iggy.position = dylan.position + line * 24.12
@@ -333,64 +337,218 @@ func night_seek():
 	box.used = true
 	other.used = true
 
-func service_duel():
-	for loser in 2:
-		setup()
-		dylan.hp = 77.
-		iggy.hp = 57.
-		challenge(loser == 1)
-		if not dylan.service: continue
-		var match_state = dylan.service
-		var duel = match_state.duel
-		expect(duel.human_side == 0 and duel.winner == -1, "player controls Dylan's side")
-		if loser == 1: expect(duel.kind == duel.RALLY, "controller selects Pulse Rally")
-		var age: float = duel.age
-		step(hz)
-		expect(is_equal_approx(duel.age - age, 1.), "two actors advance only one duel clock")
-		dylan.take(iggy, 100., 30.)
-		iggy.take(dylan, 100., 30.)
-		expect(dylan.hp == 77. and iggy.hp == 57., "no ordinary damage during isolation")
-		duel.forfeit(loser)
-		step(ceili(duel.RESULT_TIME * hz)-1)
-		expect(dylan.service == match_state and dylan.cds[1] == 0., "result plays before settlement")
-		step(1)
-		expect(duel.done and not dylan.service and not iggy.service, "duel releases both fighters")
-		var punished = dylan if loser == 0 else iggy
-		var other = iggy if loser == 0 else dylan
-		expect(punished.hp == (38.5 if loser == 0 else 28.5) and punished.hacked > 4.9, "only half current HP is lost")
-		expect(other.hp == (57. if loser == 0 else 77.) and other.hacked == 0., "winner remains intact")
-		expect(punished.hit_chain.hits == 0 and punished.stun <= 0., "duel cannot start a combo")
-		expect(dylan.cds[1] == 45. and not powers.busy(), "settlement starts the 45 s cooldown")
-		step(5 * hz + 1)
-		expect(punished.hacked == 0. and punished.hp == (38.5 if loser == 0 else 28.5), "hacked indicator expires without damage")
-
-func cancellation():
+func quick_hacks():
+	setup()
+	var h = dylan.vibe.hacks
+	iggy.position = dylan.position + Vector3.FORWARD * 38.1
+	dylan.cast(1)
+	expect(not h.selecting and dylan.cds[1] == 0., "no visible target within 38 m costs nothing")
+	iggy.position = dylan.position + Vector3.FORWARD * 37.9
+	key(true)
+	key(false)
+	expect(h.selecting and h.target == iggy and h.left == 4. and dylan.stats.casts == 0, "F locks one rival without spending cooldown")
+	expect(not h.select(0) and not h.select(4) and h.selecting, "unknown choices cannot commit")
+	step(4 * hz - 1)
+	expect(h.selecting, "four second choice window")
+	step(1)
+	expect(not h.busy() and h.target == null and dylan.cds[1] == 0., "timeout releases Codex for free")
+	dylan.cast(1)
+	iggy.position += Vector3.FORWARD
+	expect(not h.select(3) and not h.selecting and dylan.cds[1] == 0., "range rechecked on commit")
 	setup()
 	dylan.cast(1)
-	iggy.evade(Vector3.RIGHT)
-	step(ceili(.2 * hz))
-	expect(not powers.busy() and not iggy.service and dylan.cds[1] == 45., "dodge beats flight and starts cooldown")
+	wall.position = BASE + Vector3(0., 2., -3.5)
+	wall.force_update_transform()
+	step(1)
+	expect(not h.selecting and not h.select(1), "cover before committing drops the lock")
+	setup()
+	dylan.cast(1)
+	dylan.take(iggy, 2., 0.)
+	expect(not h.selecting and dylan.cds[1] == 0., "damage interrupts an uncommitted choice")
+	dylan.cast(1)
+	dylan.silence = .3
+	step(1)
+	expect(not h.selecting and dylan.cds[1] == 0., "silence interrupts the choice")
 	setup()
 	dylan.cast(1)
 	dylan.vibe.damage(1, 25.)
+	expect(not h.select(1) and not h.busy() and dylan.cds[1] == 0., "Codex knockout cancels a pending choice")
+	setup()
+	dylan.hp = 65.
+	iggy.hp = 5.
+	dylan.cast(1)
+	expect(h.select(1) and dylan.hp == 70. and h.healed == 5., "Siphon heals only actual HP removed")
+	setup()
+	dylan.hp = 96.
+	dylan.cast(1)
+	expect(h.select(1) and dylan.hp == 100. and iggy.hp == 88. and h.healed == 4., "Siphon caps at maximum HP")
+	setup()
+	dylan.hp = 70.
+	dylan.cast(1)
+	iggy.evade(Vector3.RIGHT)
+	expect(h.select(1) and dylan.hp == 70. and iggy.hp == 100. and h.healed == 0., "dodge denies Siphon healing")
+	expect(dylan.cds[1] == 18. and dylan.stats.casts == 1 and not h.select(3), "one cooldown per valid choice")
+	setup()
+	dylan.hp = 70.
+	dylan.cast(1)
+	iggy.invul = 1.
+	expect(h.select(1) and h.healed == 0. and iggy.hp == 100. and dylan.hp == 70., "invulnerability denies Siphon healing")
+	setup()
+	dylan.hp = 70.
+	iggy.defend(true)
+	step(roundi(.3 * hz))
+	dylan.cast(1)
+	expect(h.select(1) and is_equal_approx(h.healed, 100. - iggy.hp) and h.healed < 2., "Siphon heals only the damage that gets through guard")
+	setup()
+	dylan.cast(1)
+	expect(h.select(2) and h.busy() and h.ticks == 0 and iggy.hp == 100., "Corrupt has no initial damage")
+	dylan.levels[1] = 3
+	wall.position = BASE + Vector3(0., 2., -3.5)
+	wall.force_update_transform()
+	iggy.position = BASE + Vector3.FORWARD * 55.
+	for i in 6:
+		step(hz - 1)
+		expect(h.ticks == i and iggy.hp == 100. - 6. * i, "Corrupt waits a full second before pulse %d" % (i+1))
+		step(1)
+		expect(iggy.hp == 100. - 6. * (i+1) and iggy.stun <= 0. and iggy.hit_chain.hits == 0,
+				"Corrupt pulse %d follows without stun or extra damage from upgrades" % (i+1))
+	expect(h.ticks == 6 and not h.busy() and dylan.vibe.available(1), "six ticks show the final pulse and release Codex")
 	step(hz)
-	expect(iggy.hp == 100. and not dylan.service and dylan.cds[1] > 43., "Codex knockout interrupts outbound challenge")
+	expect(h.effect == 0 and h.target == null and iggy.hp == 64., "last pulse fades with no seventh hit")
 	setup()
-	challenge()
-	game.set_mode("pause")
-	game.set_mode("game")
-	expect(powers.target == iggy and dylan.service != null, "pause keeps the duel")
-	if dylan.service: dylan.service.cancel()
-	expect(not powers.busy() and not iggy.service and iggy.hp == 100. and dylan.hp == 100., "cancellation resolves no penalty")
-	setup()
-	challenge()
+	dylan.cast(1)
+	h.select(2)
 	iggy.die(null)
 	step(1)
-	expect(not powers.busy() and not dylan.service and dylan.cds[1] > 0., "target death returns Codex")
+	expect(not h.busy() and h.target == null, "target death clears Corrupt")
 	setup()
-	challenge()
+	dylan.cast(1)
+	h.select(2)
 	dylan.die(null)
-	expect(not powers.busy() and not iggy.service and iggy.hp == 100., "caster death clears F")
+	step(hz)
+	expect(not h.busy() and iggy.hp == 100., "caster death cancels future pulses")
+	setup()
+	dylan.cast(1)
+	expect(h.select(3) and h.effect == 3 and h.target == iggy and iggy.hp == 76., "Crash deals instant damage")
+	expect(iggy.stun <= 0. and iggy.hit_chain.hits == 0, "Crash cannot start a hit chain")
+	step(hz)
+	step(17 * hz - 1)
+	dylan.cast(1)
+	expect(not h.selecting and dylan.cds[1] > 0., "cannot reopen before eighteen seconds")
+	step(1)
+	dylan.cast(1)
+	expect(h.selecting and h.select(3), "reopen at eighteen seconds")
+	step(hz)
+	expect(h.target == null and is_equal_approx(dylan.cds[1], 17.) and powers.flight(), "flight is independent of F cooldown")
+	step(hz)
+	dylan.cast(1)
+	expect(dylan.vibe.suit.volleys == 2 and is_equal_approx(dylan.cds[1], 16.), "F fires in flight without changing hack cooldown")
+
+func suit_flight():
+	setup()
+	overdrive()
+	var suit = dylan.vibe.suit
+	dylan.levels[1] = 3
+	expect(is_equal_approx(suit.duration, 13.2) and suit.max_overhealth == 30., "upgrades do not extend the current flight")
+	dylan.mantle.held = true
+	dylan.walk = Vector3.RIGHT
+	step(hz)
+	expect(dylan.position.y > BASE.y + 7. and is_equal_approx(dylan.velocity.x, 10.), "climb and cruise")
+	dylan.mantle.held = false
+	dylan.want_run = true
+	step(roundi(.5 * hz))
+	var height: float = dylan.position.y
+	expect(is_zero_approx(dylan.velocity.y) and is_equal_approx(dylan.velocity.x, 15.), "release hovers while sprinting")
+	dylan.walk = Vector3.ZERO
+	step(roundi(.5 * hz))
+	expect(is_equal_approx(height, dylan.position.y), "hover holds altitude")
+	dylan.suit_down = true
+	step(2 * hz)
+	dylan.suit_down = false
+	expect(dylan.is_on_floor() and not suit.flying and suit.active, "land without consuming the suit")
+	dylan.fined(18.)
+	expect(dylan.hp == 100. and suit.overhealth == 12., "bonus health shields base health")
+	dylan.fined(20.)
+	expect(dylan.hp == 92. and suit.overhealth == 0., "only excess damage affects base health")
+	dylan.strike()
+	expect(is_equal_approx(dylan.attack_damage, dylan.MOVES.STRINGS[3][0][5] * 1.35), "35% stronger basic attack")
+	step(roundi(8.2 * hz) - 1)
+	expect(suit.active and dylan.cds[1] == 0., "cooldown waits for release")
+	step(1)
+	expect(not powers.busy() and dylan.vibe.available(1) and suit.cooldown == 45. and dylan.cds[1] == 0., "45 second cooldown after twelve seconds plus transitions")
+	expect(not powers.flight(), "cooldown blocks flight reactivation")
+	dylan.cast(1)
+	expect(dylan.vibe.hacks.selecting and not suit.active, "Quick Hacks works while flight recharges")
+
+func missiles():
+	setup()
+	overdrive()
+	var suit = dylan.vibe.suit
+	key(true, true)
+	key(false, true)
+	expect(suit.missiles.size() == 3 and suit.volleys == 2, "RB recasts a three-missile volley")
+	iggy.walk = Vector3.RIGHT
+	step(hz)
+	iggy.walk = Vector3.ZERO
+	expect(iggy.hp == 82. and iggy.stun <= 0. and iggy.hit_chain.hits == 0, "homing hits a moving rival without stun or combo")
+	iggy.position = BASE + Vector3.FORWARD * 7. + Vector3.UP * .01
+	iggy.velocity = Vector3.ZERO
+	step(roundi(.6 * hz) - 1)
+	expect(not suit.fire() and suit.volleys == 2, "reload rejects early recast")
+	step(1)
+	expect(suit.fire(), "reload takes 1.6 seconds")
+	wall.position = BASE + Vector3(0., 2., -3.5)
+	wall.force_update_transform()
+	step(roundi(1.6 * hz))
+	expect(iggy.hp == 82. and suit.missiles.is_empty(), "solid wall intercepts a fired volley")
+	expect(not suit.fire() and suit.volleys == 1, "cannot acquire through a wall")
+	wall.position = BASE + Vector3.UP * 40.
+	wall.force_update_transform()
+	expect(suit.fire(), "final volley")
+	step(roundi(.18 * hz))
+	iggy.evade(Vector3.RIGHT)
+	step(2 * hz)
+	expect(iggy.hp == 82. and iggy.stats.dodges > 0, "dodge avoids incoming missiles")
+	expect(not suit.fire() and suit.volleys == 0, "no fourth volley")
+
+	# A late volley can still hit after the suit disassembles.
+	setup()
+	overdrive()
+	iggy.position = BASE + Vector3.FORWARD * 30.
+	suit.age = suit.duration - suit.RELEASE - .1
+	step(1)
+	expect(suit.fire(), "last moment recast")
+	step(hz)
+	expect(not suit.active and iggy.hp == 82., "launched missiles survive a normal shutdown")
+	setup()
+	overdrive()
+	var before:float=iggy.stats.damage
+	dylan.take(iggy, 6., 2., false, null, iggy.CHAIN.MELEE)
+	expect(is_equal_approx(dylan.hp, 100.) and suit.overhealth < 30., "suit takes a melee hit first")
+	expect(iggy.stats.damage > before and dylan.hit_chain.hits == 1, "absorbed hits earn credit and start a normal chain")
+
+func cancellation():
+	setup()
+	dylan.vibe.damage(1, 25.)
+	expect(not powers.flight(), "knocked-out Codex rejects flight")
+	dylan.cast(1)
+	expect(not powers.busy() and dylan.cds[1] == 0., "Codex must be online to assemble")
+	setup()
+	overdrive()
+	var suit = dylan.vibe.suit
+	dylan.vibe.damage(1, 25.)
+	expect(suit.active and dylan.vibe.hp[1] == 25., "integrated agent has no separate hitbox")
+	dylan.cast(1)
+	iggy.die(null)
+	step(1)
+	expect(suit.missiles.is_empty() and suit.active, "target loss clears only the volley")
+	setup()
+	overdrive()
+	dylan.cast(1)
+	dylan.die(null)
+	expect(not powers.busy() and suit.overhealth == 0. and suit.missiles.is_empty() and iggy.hp == 100., "death clears armor and live missiles")
+	setup()
+	expect(not suit.flying and not suit.active and suit.cooldown == 0. and dylan.cds[1] == 0., "clean retry")
 
 func run():
 	seed(433)
@@ -410,6 +568,10 @@ func run():
 		elif actor != dylan: actor.spawn_delay = 200.
 	for rate in [30,60,120]:
 		hz = rate
+		# CharacterBody3D.move_and_slide uses the engine step even when
+		# advance(dt) is called directly by this harness.
+		Engine.physics_ticks_per_second = hz
+		await physics_frame
 		directions()
 		arena_edge()
 		buffered_blink()
@@ -419,7 +581,9 @@ func run():
 		prompt_attack()
 		prompt_seek()
 		night_seek()
-		service_duel()
+		quick_hacks()
+		suit_flight()
+		missiles()
 		cancellation()
 	print("VIBE POWERS CHECKS ", checks, " failed ", failures)
 	game.queue_free()

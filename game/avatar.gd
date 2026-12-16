@@ -81,6 +81,7 @@ var _helpers:Array[MeshInstance3D]=[]
 var _laptop_home:Transform3D
 # The physical agents live in world space. Only props that must follow the
 # animated rig live here. Roster previews keep their own idle choreography.
+var overdrive
 var vibe_live := false
 var vibe_smack := false
 var vibe_typing := false
@@ -119,6 +120,7 @@ func setup(index:int)->void:
 	_pad_amount=0.
 	_lap_amount=0.
 	_present_laptop=0.
+	overdrive=null
 	vibe_live=false
 	vibe_smack=false
 	vibe_chair=false
@@ -1411,6 +1413,7 @@ func pose(dt:float,speed:float,grounded:bool,action:String,progress:float)->void
 			else:
 				mode="gaming"
 				_gaming()
+	if overdrive:mode=overdrive.pose(self,mode,dt)
 	if _ouch>0.:_recoil(dt)
 	var root:=Transform3D(_pivot,_delta+Vector3.UP*_lift*_height)
 	var striding:=stride_pose and mode in ["run","idle"]

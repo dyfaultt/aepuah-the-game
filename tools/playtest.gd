@@ -268,14 +268,26 @@ func begin():
 			host.next_think=90.
 			host.spawn_delay=0.
 		send(KEY_F)
-		expect(p.vibe.p.flight>0. if p.vibe else p.cds[1]>0,"Secondary ability %d"%i)
+		expect(p.vibe.hacks.selecting if p.vibe else p.cds[1]>0,"Secondary ability %d"%i)
+		if p.vibe:
+			send(KEY_F,false)
+			send(KEY_3)
+			expect(p.vibe.hacks.effect==3 and p.cds[1]==18.,"Crash selected")
 		await frames(110)
 		if p.vibe:
-			expect(p.service!=null,"F isolates two fighters")
-			if p.service:
-				p.service.duel.forfeit(1)
-				await frames(50)
-			expect(not p.service and p.cds[1]>44.,"F resolves before Night Shift")
+			var suit=p.vibe.suit
+			send(KEY_X)
+			for letter in "FLIGHT":
+				send(letter.unicode_at(0))
+				send(letter.unicode_at(0),false)
+			send(KEY_ENTER)
+			await frames(60)
+			expect(suit.flying and suit.overhealth>0.,"flight prompt launches while Quick Hacks recharges")
+			send(KEY_F,false)
+			send(KEY_F)
+			expect(suit.volleys==2 and suit.missiles.size()==3,"F recast fires")
+			await frames(ceili(suit.left*60.)+1)
+			expect(not suit.active and suit.cooldown>44.,"flight resolves before Night Shift")
 		if i==1:
 			var target=g.fighters[4]
 			target.position=p.position+p.facing*7.

@@ -167,8 +167,6 @@ func _ready():
 	lan.lobby_returned.connect(open_lan)
 	lan.controls_received.connect(func(hero,packet):
 		if lan_match:lan_match.controls(hero,packet))
-	lan.service_received.connect(func(hero,packet):
-		if lan_match:lan_match.service_input(hero,packet))
 	lan.snapshot_received.connect(func(packet):
 		if lan_match:lan_match.receive(packet))
 	menu()
@@ -218,8 +216,6 @@ func ground(p:Vector2)->Vector3:return Vector3(p.x,.12,p.y)
 func map_pos(p:Vector3)->Vector2:return Vector2(p.x,p.z)
 
 func clear_round():
-	for a in fighters:
-		if a.service:a.service.cancel()
 	if dylan_view.travel>0.:campus.paint["crown"].set_shader_parameter("swing_clearance",Vector4.ZERO)
 	swing_practice=null
 	if combo_practice:
@@ -275,18 +271,18 @@ var shift_pressed:=false
 var last_shift:=-SHIFT_WINDOW_MS-1
 
 func set_mode(m:String):
-	if player and player.service and m!="game":
-		if m=="pause":player.service.duel.release_inputs()
-		else:player.service.cancel()
 	if m!="game":room_tone.stop()
 	if mode!=m:
 		shift_pressed=false
 		last_shift=-SHIFT_WINDOW_MS-1
 		if player:
-			if player.vibe:player.vibe.cancel_input()
+			if player.vibe:
+				player.vibe.cancel_input()
+				player.vibe.hacks.cancel()
 			player.dash_buffer=0.
 			player.air_jump_requested=false
 			player.mantle.held=false
+			player.suit_down=false
 			player.mantle.buffered=0.
 	if m!="game":
 		web_seeking=false
@@ -781,9 +777,11 @@ func start_swing():
 
 func look_pitch(value:float)->float:
 	if first_person:return clampf(value,-1.42,1.42)
-	return clampf(value,-1.31 if player.gear.flight.on else -.92,1.05 if player.kind==0 and not player.gear.flight.on else .5)
+	var flight:bool=player.gear.flight.on or (player.vibe and player.vibe.suit.active)
+	return clampf(value,-1.31 if flight else -.92,1.05 if player.kind==0 and not flight else .5)
 
 func _dash():
+	if player.vibe and player.vibe.suit.active:return
 	var direction:=_movement()
 	if direction.length_squared()<.01:direction=Vector3.FORWARD.rotated(Vector3.UP,yaw)
 	player.request_dash(direction)
@@ -802,12 +800,6 @@ func _input(e):
 	if mode=="lan_lobby":return
 	if lan_match:
 		lan_match.input(e)
-		return
-	if mode=="game" and player and player.service:
-		if e.is_pressed() and not e.is_echo() and ((e is InputEventKey and e.physical_keycode==KEY_ESCAPE) or (e is InputEventJoypadButton and e.button_index==JOY_BUTTON_START)):
-			set_mode("pause")
-		else:player.service.duel.input(e)
-		get_viewport().set_input_as_handled()
 		return
 	if mode=="game" and not exploring and player and player.vibe and player.vibe.input(e):
 		get_viewport().set_input_as_handled()
@@ -961,7 +953,6 @@ func _movement()->Vector3:
 	return Vector3(key(KEY_D)-key(KEY_A)+joy(JOY_AXIS_LEFT_X),0,key(KEY_S)-key(KEY_W)+joy(JOY_AXIS_LEFT_Y)).limit_length().rotated(Vector3.UP,yaw)
 
 func drive(dt):
-	if player.service:return
 	if player.vibe and player.vibe.typing:
 		player.walk=Vector3.ZERO
 		player.want_run=false
@@ -975,6 +966,7 @@ func drive(dt):
 	player.facing=Vector3.FORWARD.rotated(Vector3.UP,yaw)
 	player.walk=_movement()
 	player.mantle.held=key(KEY_SPACE)>0. or (mode=="game" and Input.is_joy_button_pressed(0,JOY_BUTTON_A))
+	player.suit_down=key(KEY_CTRL)>0. or (mode=="game" and Input.is_joy_button_pressed(0,JOY_BUTTON_B))
 	player.want_run=key(KEY_SHIFT)>0. or Input.is_joy_button_pressed(0,JOY_BUTTON_LEFT_STICK)
 	# Match a gentle left-stick tilt without reducing ordinary traversal speed.
 	if key(KEY_ALT)>0. and not player.want_run:player.walk=player.walk.limit_length(.294)
@@ -1015,7 +1007,23 @@ func camera_step(dt):
 	if player.vibe:
 		tilt=lerpf(tilt,-.28,desk)-chair*.081
 		tilt=lerpf(tilt,.04,reveal*.67)
-	var look=Vector3.FORWARD.rotated(Vector3.RIGHT,tilt).rotated(Vector3.UP,yaw)
+	# Sweep around the helmet as the plates lock. Keep gameplay yaw
+	# untouched, including when the player starts steering during assembly.
+	var suit=player.vibe.suit if player.vibe else null
+	var powered:=0.
+	var pan:=0.
+	var thrust:=0.
+	var shot:=0.
+	var bank:=0.
+	if suit and suit.active:
+		powered=smoothstep(0.,.45,suit.age)*smoothstep(0.,suit.RELEASE,suit.left)
+		pan=powered*(1.-smoothstep(.61,1.39,suit.age))
+		thrust=powered*smoothstep(4.,15.,player.flat(player.velocity).length())
+		shot=powered*(1.-smoothstep(.0,.34,suit.salvo_age))
+		bank=-.045*thrust*clampf(player.velocity.dot(right)/15.,-1.,1.)
+		tilt=lerpf(tilt+.12*powered,.037,pan)
+	var orbit:=2.69*pan
+	var look=Vector3.FORWARD.rotated(Vector3.RIGHT,tilt).rotated(Vector3.UP,yaw+orbit)
 	var pivot=player.position+Vector3.UP*(camera_height()-.51*air_view*(1.-flow))
 	if player.twister and player.twister.flight_time==0.:
 		pivot+=player.flat(player.twister.center-player.position)*wind
@@ -1025,7 +1033,9 @@ func camera_step(dt):
 		# Preserve the aim vector and leave the ground visible below the jets.
 		back+=.35+.63*chair-.48*desk-.48*reveal
 		pivot.y+=.176*chair-.08*reveal-.31*desk
-	var end=pivot-look*back+right*(CAMERA_SIDE-.16*retreat-.22*flow-.77*desk)
+		back=lerpf(back,3.16,pan)
+		pivot.y=lerpf(pivot.y,player.position.y+.99,pan)
+	var end=pivot-look*back+right.rotated(Vector3.UP,orbit)*(CAMERA_SIDE-.16*retreat-.22*flow-.77*desk)*(1.-pan)
 	if dj:
 		end+=dylan_view.drift+look*dylan_view.hit
 		end+=dylan_view.close_up*(right*.56-look*.52)
@@ -1041,7 +1051,7 @@ func camera_step(dt):
 		if hit:end=hit.position+hit.normal*.24
 	end.y=maxf(.4,end.y)
 	cam.position=end
-	cam.rotation=Vector3(tilt,yaw,0)
+	cam.rotation=Vector3(tilt,yaw+orbit,bank)
 	if kick>0.:
 		if not hit:cam.position-=look*kick
 		kick=move_toward(kick,0.,dt*.61)
@@ -1054,6 +1064,7 @@ func camera_step(dt):
 			var jolt:=1.-smoothstep(.02,.31,v.cue_age)
 			lens+=jolt*15.
 		lens+=chair*4.2-2.8*desk
+		lens=lerpf(lens,55.+9.*thrust-11.*pan+4.*shot,powered)
 	cam.fov=lerpf(cam.fov,lens,1. if dt<=0 else 1.-exp(-dt*9.))
 	if flash>.1:cam.position+=Vector3(sin(local_clock*88.),cos(local_clock*69.),0)*.06*flash
 	# The short arm used against an interior wall must never show the
@@ -1068,8 +1079,7 @@ func camera_step(dt):
 		var center:Vector3=player.position+Vector3.UP*1.1
 		var cut:=Vector4(center.x,center.y,center.z,smoothstep(.02,.28,flow)) if not eye else Vector4.ZERO
 		campus.paint["crown"].set_shader_parameter("swing_clearance",cut)
-	if player.service:player.service.camera(self)
-	elif player.kind==0 and mode=="game" and not autoplay and not exploring:
+	if player.kind==0 and mode=="game" and not autoplay and not exploring:
 		update_web_aim()
 
 func update_web_aim():
@@ -1100,7 +1110,7 @@ func aimed_rival(fighter,reach:float,tolerance:float):
 	var best = null
 	var score := INF
 	for other in fighters:
-		if other == fighter or other.service or other.summon_type != "" or not other.active():continue
+		if other == fighter or other.summon_type != "" or not other.active():continue
 		var delta:Vector3 = other.position-fighter.position
 		var distance := delta.length()
 		if distance > reach or distance < .01:continue
@@ -1475,7 +1485,6 @@ func _physics_process(dt):
 	if not test:update_hud()
 
 func map_held()->bool:
-	if player and player.service:return false
 	return (Input.is_physical_key_pressed(KEY_TAB) or Input.is_joy_button_pressed(0,JOY_BUTTON_BACK))
 
 func update_hud():

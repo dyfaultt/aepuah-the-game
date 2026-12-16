@@ -68,9 +68,22 @@ func power(pad:bool,slot:int,down:=true):
 		trigger(JOY_AXIS_TRIGGER_LEFT,true)
 		trigger(JOY_AXIS_TRIGGER_LEFT,false)
 
-func wait_cast():
+func wait_cast(pad:=false):
 	for i in 60:
 		if p.casting>0.:return
+		if p.vibe and p.vibe.hacks.selecting:
+			step(4)
+			expect(p.vibe.hacks.selecting and p.hitting<=0. and p.cds[1]==0.,"wait for a hack choice between beats")
+			if pad:
+				var button:=InputEventJoypadButton.new()
+				button.button_index=JOY_BUTTON_DPAD_RIGHT
+				button.pressed=true
+				send(button)
+			else:
+				var key:=InputEventKey.new()
+				key.physical_keycode=KEY_3
+				key.pressed=true
+				send(key)
 		step()
 	expect(false,"missing power %s / beat %s"%[p.kind,p.combo])
 
@@ -87,7 +100,7 @@ func full_string(kind:int,slot:int,pad:bool):
 	power(pad,slot)
 	step(4)
 	expect(p.sequence==0 and p.stats.casts==0 and p.charge==100. and p.cds==[0.,0.],label+" no early spend")
-	wait_cast()
+	wait_cast(pad)
 	expect(p.sequence==1 and p.hitting==0. and p.combo==0,label+" resolve opener before cast")
 	expect(p.cue==null and p.contact_done,label+" retire attack effects")
 	expect(p.model.skill==slot and p.stats.casts==1,label+" activation")
@@ -96,16 +109,8 @@ func full_string(kind:int,slot:int,pad:bool):
 
 	expect(p.model.prior==pose,label+" ability pose")
 	if kind==3 and slot==1:
-		expect(p.vibe.p.flight>0. and p.cds[1]==0.,label+" Codex in flight before duel")
-		step(28)
-		attack(pad,false)
-		expect(p.service!=null and not p.queued and p.hitting<=0.,label+" duel consumes the queued follow-up")
-		if p.service:p.service.duel.forfeit(1)
-		step(68)
-		expect(not p.service and p.cds[1]>44. and p.stats.casts==1 and p.hitting<=0.,label+" no attack leaks through result")
-		return
-	else:
-		expect(p.charge==0. and p.stats.ultimates==1 if slot==2 else p.cds[slot]>0.,label+" charge or cooldown")
+		expect(p.vibe.hacks.effect==3 and p.cds[1]>17.,label+" Crash commits at the choice")
+	expect(p.charge==0. and p.stats.ultimates==1 if slot==2 else p.cds[slot]>0.,label+" charge or cooldown")
 	if kind==3 and slot==2:
 		step(75)
 		attack(pad,false)
@@ -266,14 +271,11 @@ func successive():
 			if p.hitting>0.:break
 			step()
 		expect(p.combo==slot+1 and p.hitting>0.,"resume successive beats "+str(slot))
-	step(32)
-	expect(p.service!=null and p.hitting<=0. and not p.queued,"Denial of Service interrupts the second beat")
+	step(20)
+	expect(p.vibe.hacks.effect==3 and p.sequence==2 and p.hitting>0. and p.combo==2,"Crash resumes the queued third beat")
+	step(90)
 	p.cast(2)
-	expect(p.ult==0. and p.stats.casts==2,"Night Shift cannot interrupt a duel")
-	if p.service:p.service.duel.forfeit(1)
-	step(68)
-	p.cast(2)
-	expect(p.stats.casts==3 and p.ult>0. and p.hitting<=0.,"Night Shift can start after the result")
+	expect(p.stats.casts==3 and p.ult>0. and p.hitting<=0.,"Night Shift can start after the combo")
 	start(0)
 	p.begin_beat(3)
 	p.cast(2)

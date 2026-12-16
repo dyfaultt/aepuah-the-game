@@ -27,6 +27,7 @@ func run():
 		root.add_child(device)
 		set_multiplayer(SceneMultiplayer.new(),device.get_path())
 		var peer:=SESSION.new()
+		peer.host_port+=int(OS.get_environment("AEPUAH_TEST_PORT_OFFSET"))
 		peer.name="Session"
 		device.add_child(peer)
 		peers.append(peer)

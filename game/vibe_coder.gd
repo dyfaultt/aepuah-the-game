@@ -19,6 +19,7 @@ const RETURN_SPEED:=14.
 const RETURN_MIN:=1.15
 const CARRY_HEIGHT:=.90
 const SOLO_SCALE:=.7
+const OVERDRIVE_SCALE:=1.35
 const MELEE=[
 	["TAP",.36,1.8,"arc",56.,6.,"hand_l"],
 	["CLACK",.40,1.9,"arc",54.,7.,"hand_r"],
@@ -26,7 +27,17 @@ const MELEE=[
 	["CLOSE LID",.63,2.1,"arc",65.,12.,"hand_r"]]
 var a
 var p
+var hacks
+var hack_fx
+var _hack_select:=false
+var _effect:=0
+var _tick:=0
+var suit
+var armor
 var visuals
+var _drive_sound:=false
+var _last_shot:=0.
+var _lock_sound:=false
 var audio
 var pos:=[Vector3.ZERO,Vector3.ZERO]
 var hp:=[LIFE,LIFE]
@@ -66,7 +77,11 @@ var cue_age:=1.
 func _init(actor):
 	a=actor
 	p=POWERS.new(a)
+	hacks=preload("res://quick_hacks.gd").new(a)
+	suit=preload("res://codex_suit.gd").new(a)
+	armor=preload("res://codex_armor.gd").new(a)
 	visuals=VISUALS.new(a)
+	hack_fx=preload("res://hack_fx.gd").new(a)
 	audio=preload("res://vibe_audio.gd").new(a.fx)
 
 func reset():
@@ -86,6 +101,16 @@ func reset():
 	notice_time=0.
 	a.model.vibe_smack=false
 	p.reset()
+	hacks.reset()
+	hack_fx.reset()
+	_hack_select=false
+	_effect=0
+	_tick=0
+	suit.reset()
+	armor.reset()
+	_drive_sound=false
+	_lock_sound=false
+	_last_shot=0.
 	visuals.reset()
 	audio.reset()
 	_home()
@@ -144,10 +169,15 @@ func cancel_input():
 	error=""
 
 func interrupted():
+	hacks.cancel()
 	if typing:say("Prompt interrupted")
 	cancel_input()
 
 func _open():
+	if hacks.selecting:return
+	if suit.active:
+		say("Suit active",.85)
+		return
 	if not a.ready_to_act() or a.silence>0. or a.ult>0. or a.gear.flight.on:
 		say("Terminal unavailable",.72)
 		return
@@ -167,6 +197,25 @@ func _open():
 	typing=true
 	audio.play(self,"open")
 
+# Local and LAN players use the same bindings. Only the committed
+# option is sent over the network, never a client-selected victim.
+func hack_input(e:InputEvent)->int:
+	if not e.is_pressed() or e.is_echo():return 0
+	if e is InputEventKey:
+		var key:int=e.physical_keycode if e.physical_keycode else e.keycode
+		match key:
+			KEY_ESCAPE:return -1
+			KEY_1,KEY_KP_1:return 1
+			KEY_2,KEY_KP_2:return 2
+			KEY_3,KEY_KP_3:return 3
+	elif e is InputEventJoypadButton:
+		match e.button_index:
+			JOY_BUTTON_B:return -1
+			JOY_BUTTON_DPAD_LEFT:return 1
+			JOY_BUTTON_DPAD_UP:return 2
+			JOY_BUTTON_DPAD_RIGHT:return 3
+	return 0
+
 # Text entry consumes all bindings including S, E, H, A, C and T. A held
 # letter remains masked from movement until the corresponding release.
 func input(e:InputEvent)->bool:
@@ -175,6 +224,15 @@ func input(e:InputEvent)->bool:
 	if e is InputEventKey:
 		key=e.physical_keycode if e.physical_keycode else e.keycode
 		if not e.pressed:_keys.erase(key)
+	if hacks.selecting:
+		var choice:=hack_input(e)
+		if choice!=0:
+			a.arena.pad=e is InputEventJoypadButton
+			if choice<0:hacks.cancel()
+			else:hacks.select(choice)
+			return true
+		if key in [KEY_E,KEY_X,KEY_F,KEY_R,KEY_G,KEY_H,KEY_Z]:return true
+		if e is InputEventJoypadButton and e.button_index in [JOY_BUTTON_X,JOY_BUTTON_RIGHT_SHOULDER]:return true
 	if typing:
 		if e is InputEventKey and e.pressed:
 			if e.is_echo() and key!=KEY_BACKSPACE:return true
@@ -198,7 +256,7 @@ func input(e:InputEvent)->bool:
 		_open()
 		return true
 	if key==KEY_R and e.pressed and a.charge>=99.99 and not can_start_ultimate():
-		say("Land first" if a.gear.flight.on else "Waiting for agents",.9)
+		say("Suit active" if suit.active else "Land first" if a.gear.flight.on else "Waiting for agents",.9)
 		return true
 
 	return false
@@ -216,8 +274,9 @@ func command_blocked(command:String)->String:
 		"seek":
 			if _courier>=0:return "Delivery in progress"
 			if free_agents()==0:return "Both agents busy"
-		"attack":
+		"attack","flight":
 			if not available(1):return "Codex unavailable"
+			if command=="flight" and suit.cooldown>0.:return "Suit cooling down"
 	return ""
 
 func submit():
@@ -237,7 +296,9 @@ func submit():
 			"attack":
 				if attack():say("Codex dispatched")
 				else:error="No enemy within %d m"%ATTACK_RANGE
-			_:error="Try shield, seek or attack"
+			"flight":
+				if not p.flight():error="Suit unavailable"
+			_:error="Try shield, seek, attack or flight"
 	if error!="":
 		a.fx.audio("vc_glitch",-12.,1.65)
 		return
@@ -419,8 +480,9 @@ func _delivery(dt:float):
 func _home():
 	for i in 2:
 		var side:=1. if i else -1.
-		var lateral:Vector3=a.basis.x.lerp(a.facing.cross(Vector3.UP),framing)
-		pos[i]=a.position+lateral*side*(.68+.025*framing)+Vector3.UP*(1.57+.08*sin(a.arena.elapsed*3.+PI*i)+framing*.025)+a.basis.z*.06
+		var flight:=smoothstep(.72,1.4,suit.age)*smoothstep(.0,.54,suit.left)
+		var lateral:Vector3=a.basis.x.lerp(a.facing.cross(Vector3.UP),maxf(framing,flight))
+		pos[i]=a.position+lateral*side*(.68+.025*framing+.35*flight)+Vector3.UP*(1.57+.08*sin(a.arena.elapsed*3.+PI*i)+framing*.025)+a.basis.z*.06
 
 func _volley():
 	if a.hitting<=0. or a.model.vibe_smack:return
@@ -434,10 +496,10 @@ func _volley():
 		pos[i]=pos[i].lerp(aim+a.attack_dir.cross(Vector3.UP)*(.23 if i else -.23),out)
 
 func step_for(beat:int)->Array:
-	if free_agents()==0:return MELEE[beat]
+	if not suit.active and free_agents()==0:return MELEE[beat]
 	return a.MOVES.STRINGS[3][beat]
 
-# The two primary agents heal even on assignment and in a coding cube.
+# The two primary agents heal even on assignment and during Overdrive.
 # An offline agent stays at zero until its full reboot completes.
 func recover_agents(dt:float):
 	for i in 2:
@@ -460,6 +522,12 @@ func update(dt:float):
 	_home()
 	recover_agents(dt)
 	p.update(dt)
+	hacks.update(dt)
+	suit.update(dt)
+	if (hacks.selecting or (hacks.effect and hacks.age<.72 and _enemy==null and _courier!=1 and not suit.active)) and is_instance_valid(hacks.target):
+		var hold:float=smoothstep(0.,.27,hacks.TIMEOUT-hacks.left) if hacks.selecting else 1.-smoothstep(.25,.72,hacks.age)
+		var forward:Vector3=a.flat(hacks.target.position-a.position).normalized()
+		pos[1]=pos[1].lerp(a.position+Vector3.UP*2.01+forward*.68+forward.cross(Vector3.UP)*1.37,hold)
 	if _enemy!=null:_chase(dt)
 	if _courier>=0:_delivery(dt)
 	_volley()
@@ -467,7 +535,7 @@ func update(dt:float):
 	audio.update(a)
 
 func damage(slot:int,amount:float):
-	if a.service:return
+	if slot==1 and suit.active:return
 	var life=hp if slot<2 else p.sub_hp
 	var index:=slot if slot<2 else slot-2
 	if life[index]<=0.:return
@@ -487,6 +555,7 @@ func damage(slot:int,amount:float):
 func hit_helpers(src,center=null,radius:=0.,amount:=0.):
 	if not src.can_hit(a):return
 	for i in (6 if a.ult>0. else 2):
+		if i==1 and suit.active:continue
 		if (hp[i] if i<2 else p.sub_hp[i-2])<=0.:continue
 		var at:Vector3=pos[i] if i<2 else p.sub_pos[i-2]
 		var start:Vector3=src.position+Vector3.UP
@@ -497,3 +566,40 @@ func hit_helpers(src,center=null,radius:=0.,amount:=0.):
 			if start.distance_squared_to(at)>(radius+.27)*(radius+.27):continue
 		if a.arena.ray(start,at).is_empty():
 			damage(i,src.attack_damage if center==null else amount)
+
+# Called after the current animation has positioned the rig on every peer.
+func presentation(dt:float):
+	armor.update(suit,dt)
+	suit.display(dt)
+	hack_fx.update(hacks,dt)
+	if a!=a.arena.player:return
+	if hacks.selecting and not _hack_select:a.fx.audio("vc_scan",-6.,1.24)
+	_hack_select=hacks.selecting
+	if hacks.effect!=_effect:
+		_effect=hacks.effect
+		if _effect==1:a.fx.audio("vc_shield",-5.,1.27)
+		if _effect==2:a.fx.audio("vc_glitch",-5.,.78)
+		if _effect==3:
+			a.fx.audio("vc_quit",-4.,1.07)
+			a.fx.audio("vc_zap",-4.,.73)
+			a.arena.kick=.115
+	if _effect==2 and hacks.ticks>_tick:a.fx.audio("vc_zap",-8.,.91+.05*hacks.ticks)
+	_tick=hacks.ticks
+	if suit.active:
+		if not _drive_sound:
+			_drive_sound=true
+			a.fx.audio("vc_scan",-6.,1.24)
+			a.fx.audio("vc_link",-4.,.72)
+		if suit.age>=.61 and not _lock_sound:
+			_lock_sound=true
+			a.fx.audio("vc_deploy",-5.,.93)
+			a.fx.audio("drive_up",-4.,.85)
+		if suit.salvo_age<_last_shot and suit.salvo_age<.22:
+			a.fx.audio("vc_zap",-4.,.78)
+			a.fx.audio("launch_pop",-6.,1.29)
+		_last_shot=suit.salvo_age
+	elif _drive_sound:
+		_drive_sound=false
+		_lock_sound=false
+		_last_shot=0.
+		a.fx.audio("vc_complete",-6.,1.16)

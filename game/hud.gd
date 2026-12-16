@@ -8,7 +8,6 @@ const HEAL_ICONS=preload("res://art/healing.svg")
 const GEAR_ICONS=preload("res://art/loot.svg")
 var filter:=ColorRect.new()
 var guide:=false
-var service_hud:=preload("res://service_hud.gd").new()
 var vibe_hud:=preload("res://vibe_hud.gd").new()
 var vibe_titles:=preload("res://vibe_titles.gd").new()
 var cut_in:=preload("res://ultimate_cut_in.gd").new()
@@ -23,16 +22,6 @@ var data: Dictionary = {}:
 		if cut_in.visible:radar.hide()
 		if value.mode!="pause":guide=false
 		filter.visible=value.mode in ["game","upgrade"] and not value.big_map and (value.gear.trip>0. or value.gear.nightmare>0.)
-		self_modulate=Color.WHITE
-		if value.mode=="game" and value.gear.fighter.service:
-			var link=value.gear.fighter.service
-			var opacity:=smoothstep(0.,.12,link.view.age)*(1.-smoothstep(.54,link.duel.RESULT_TIME,link.view.result_age))
-			self_modulate=Color(1.,1.,1.,opacity)
-			radar.hide()
-			cut_in.hide()
-			vibe_titles.hide()
-			vibe_titles.screen.hide()
-			filter.hide()
 		if filter.visible:
 			var bad:bool=value.gear.nightmare>0.
 			var left:float=value.gear.nightmare if bad else value.gear.trip
@@ -58,7 +47,7 @@ const HINTS := [
 	["Hold to swing. Tap on a rival to grapple.","Uppercut on foot. Stomp in the air.","Chain leaps and recover stamina"],
 	["Knock them back with a note","Send out a singing decoy","Launch one rival across the map"],
 	["Surround yourself in toxic fog","Stun nearby rivals with a can","Spread a second cloud of flies"],
-	["Blink and burst at both ends","Duel for half HP. 45s cooldown.","Hover and command six agents"]]
+	["Blink and burst at both ends","Steal HP, corrupt or hit instantly","Hover and command six agents"]]
 const FACES := [Rect2(159,108,206,206),Rect2(471,102,184,184),Rect2(789,119,213,213),Rect2(316,22,408,408)]
 const SKILLS := ["Q","F","R"]
 const PAD_SKILLS := ["LB","RB","LT"]
@@ -290,14 +279,6 @@ func _time(seconds: float) -> String:
 	return "%02d:%02d" % [floori(sec/60.0),sec%60]
 
 func _play():
-	var a=data.gear.fighter
-	if a.service:
-		service_hud.draw(self,a.service.duel,a.service.defender.stats.name,a.service.view)
-		return
-	_combat_hud()
-	if a.hacked>0.:service_hud.hacked(self,a.hacked)
-
-func _combat_hud():
 	if data.big_map and data.mode=="game":
 		_atlas()
 		return
@@ -316,7 +297,7 @@ func _combat_hud():
 		_upgrade()
 	else:
 		_abilities()
-		if data.box and not (kind==3 and data.gear.fighter.vibe.typing):_offer(data.box)
+		if data.box and not (kind==3 and (data.gear.fighter.vibe.typing or data.gear.fighter.vibe.hacks.selecting)):_offer(data.box)
 	# Keep the small camera dot for combat when the web snaps off-center.
 	if not data.has("web_point") or CENTER.distance_squared_to(data.web_point)>625.:
 		draw_circle(CENTER,4.,INK)
@@ -348,7 +329,7 @@ func _combat_hud():
 	if data.fine:note="$50 FINE   /   "+data.fine.to_upper()
 	if note:
 		var w:=clampf(note.length()*11.5+46,160,434)
-		var y:=124. if kind==3 and data.ult>0. and data.ult_age<3.47 else 57.
+		var y:=124. if kind==3 and (data.gear.fighter.vibe.suit.active or (data.ult>0. and data.ult_age<3.47)) else 57.
 		_bar(720.-w*.5,y-18,w,36,Color(INK,.94),11)
 		_type(note,720,y,20,PINK if data.fine else LEMON,w-30,true)
 
@@ -633,6 +614,7 @@ func _abilities():
 		var override:=""
 		if kind==3:
 			override=vibe_hud.slot_label(self,g.fighter,i,x)
+			if i==1 and g.fighter.vibe.suit.active:locked=false
 			if override:locked=true
 		var tint:Color=GHOST if locked else vibe_hud.TINT[i] if kind==3 else LEMON if i==2 else LIGHT
 		_bar(x,698,76,66,INK,12)
@@ -711,7 +693,7 @@ func _pause():
 		_keycap(("HOLD " if web else "")+(PAD_SKILLS if pad else SKILLS)[i],x,502,87 if web else 51,vibe_hud.TINT[i] if kind==3 else COLORS[kind])
 		_type(MOVES[kind][i],x,539,19,LIGHT,178,true)
 	if kind==3 and not data.get("exploring",false):
-		_copy("Keyboard X   Open laptop     /     Type shield, seek or attack     /     Enter  Run",707,707,16,LIGHT,true,568)
+		_copy("Keyboard X   Open laptop     /     Type shield, seek, attack or flight     /     Enter  Run",707,707,16,LIGHT,true,568)
 	_button("guide","LOOT GUIDE   /   ITEM CONTROLS",477,563,486,43,"X" if pad else "I",46,true)
 	_button("resume","RESUME",407,625,278,60,"A" if pad else "ESC",58)
 	_button("menu","ROSTER",707,625,244,60,"Y" if pad else "M",46,true)
@@ -803,7 +785,8 @@ func _upgrade():
 		_type(MOVES[kind][i],x+62,y+20,19,col,193)
 		_keycap((PAD_SKILLS if pad else SKILLS)[i],x+83,y+46,39,col)
 		_copy("MAX LEVEL" if full else "LEVEL %d   →   %d"%[lv,lv+1],x+115,y+45,15,col)
-		var row_y:=y+85
+		var dense:bool=POWERS.STATS[kind][i].size()==3
+		var row_y:=y+(77 if dense else 85)
 		for label in POWERS.STATS[kind][i]:
 			var row:Array=POWERS.STATS[kind][i][label]
 			_copy(label,x+14,row_y,16,GHOST,false,124)
@@ -811,7 +794,7 @@ func _upgrade():
 			if not full:
 				_copy("→",x+197,row_y,17,GHOST,true)
 				_copy(POWERS.format_stat(row,lv+1),x+233,row_y,17,MINT,true,51)
-			row_y+=32
+			row_y+=23 if dense else 32
 	_button("leave","LEAVE",639,757,162,35,"X" if pad else "ESC",51,true)
 
 func _cheese():

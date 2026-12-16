@@ -104,7 +104,7 @@ func sample(actor, dt: float) -> void:
 	trail.last_dodge = actor.dodge
 	trail.delay -= dt
 	if trail.delay > .00001: return
-	var air: bool = actor.air_dash or flip
+	var air:bool=actor.air_dash or flip
 	trail.delay += (AIR_INTERVAL if air else ROLL_INTERVAL) * (1. if actor==game.player else 1.45)
 	trail.last_stamp = clock
 	trail.ink.set_shader_parameter("clock", clock)

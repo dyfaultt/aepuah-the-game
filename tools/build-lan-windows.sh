@@ -4,7 +4,12 @@ set -eu
 cd "${0:A:h:h}"
 engine="${GODOT_BIN:-$HOME/Applications/Godot.app/Contents/MacOS/Godot}"
 if [[ ! -x "$engine" ]]; then engine="/Applications/Godot.app/Contents/MacOS/Godot"; fi
-name="AEPUAH-Vibe-Coder"
+name="AEPUAH-Four-Player-LAN"
+preset="Windows LAN"
+if [[ "${VIBE_CODER:-0}" == 1 ]]; then
+  name="AEPUAH-Vibe-Coder"
+  preset="Windows Vibe Coder"
+fi
 dest="${1:-$PWD}"
 zipfile="$name-Windows-x64.zip"
 work="$(mktemp -d "${TMPDIR:-/tmp}/aepuah-win.XXXXXX")"
@@ -12,7 +17,7 @@ print "Build logs in $work"
 mkdir "$work/game"
 "$engine" --headless --path game --import >"$work/import.log" 2>&1
 if grep -E 'SCRIPT ERROR|^ERROR:' "$work/import.log"; then exit 1; fi
-if ! "$engine" --headless --path game --export-release "Windows Vibe Coder" "$work/game/$name.exe" >"$work/export.log" 2>&1; then
+if ! "$engine" --headless --path game --export-release "$preset" "$work/game/$name.exe" >"$work/export.log" 2>&1; then
   tail -20 "$work/export.log"
   exit 1
 fi

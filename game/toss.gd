@@ -100,10 +100,10 @@ func advance(a,dt:float)->bool:
 		var dy=target.position.y+MOVES.TOSS_CENTER-here.y
 		if dy>MOVES.UP or dy<-drop_limit(origin.y):continue
 		if not a.arena.ray(origin+Vector3.UP,target.position+Vector3.UP).is_empty():continue
-		var hp=target.hp
+		var hp=target.combat_hp()
 		target.take(a,damage,13.,false,origin,a.CHAIN.FINISH)
 		if a.parry_time>0.:return true
-		if hp>target.hp and not connected:
+		if hp>target.combat_hp() and not connected:
 			connected=true
 			a.confirm_hit()
 	return not hit.is_empty() or ratio>=1.

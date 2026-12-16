@@ -32,6 +32,15 @@ func press(code:int):
 	key(code)
 	key(code,false)
 
+func button(index:int):
+	for down in [true,false]:
+		var event:=InputEventJoypadButton.new()
+		event.button_index=index
+		event.pressed=down
+		game.survey=false
+		game._input(event)
+		game.survey=true
+
 func held_blink(direction:int):
 	key(direction,true,true)
 	press(KEY_Q)
@@ -210,46 +219,61 @@ func run():
 	check(b.hp<100.,"auto-aim contact")
 	fresh()
 	b.position=a.position+Vector3.FORWARD*4.
-	press(KEY_F)
-	advance(32)
-	check(v.p.target==b and a.service and b.service==a.service,"F captures one rival")
-	var d=a.service.duel
-	check(d.kind==0 and d.human_side==0 and d.score==[1,0],"first lab duel starts with a one-letter advantage")
+	command("flight",false)
+	check(v.typing and v.typed=="flight" and not v.suit.active,"typing F stays in the editor")
+	press(KEY_ENTER)
+	check(not v.typing and v.suit.active and v.cue=="flight" and a.stats.casts==1,"flight submits one suit cast")
+	advance(45)
+	check(v.suit.flying and is_equal_approx(v.suit.left-v.suit.RELEASE,12.),"twelve usable seconds after assembly")
+	check(not v.visuals.agents[1].visible and v.visuals.agents[0].visible,"only Codex integrates with armor")
 	press(KEY_ESCAPE)
-	var stopped:float=d.age
+	var stopped:float=v.suit.age
 	await physics_frame
-	check(game.mode=="pause" and d.age==stopped,"solo pause holds the duel")
+	check(game.mode=="pause" and v.suit.age==stopped,"pause holds the suit")
 	press(KEY_ESCAPE)
 	press(KEY_R)
-	press(KEY_P)
-	check(a.ult==0. and a.service and a.service.duel==d,"duel blocks abilities and lab commands")
-	advance(80)
-	for letter in d.words[0].substr(d.score[0]):press(letter.unicode_at(0))
-	check(d.winner==0,"type through live game input")
-	advance(48)
-	check(b.hp==50. and a.hp==100. and b.hacked>4.8 and not a.service and a.cds[1]>44.,"victory, cube release and cooldown")
-	advance(301)
-	check(b.hacked==0. and b.hp==50.,"penalty fades without a second tick")
+	press(KEY_X)
+	check(a.ult==0. and not v.typing and v.suit.active,"suit blocks Night Shift and terminal")
+	press(KEY_F)
+	check(v.suit.volleys==2 and v.suit.missiles.size()==3,"F sends a volley after a flight prompt")
+	advance(60)
+	check(is_equal_approx(b.hp,82.) and v.suit.missiles.is_empty(),"volley reaches the lab dummy")
+	advance(11*60+27)
+	check(not v.suit.active and v.suit.cooldown>44.9 and a.cds[1]==0.,"flight has a separate cooldown")
+	command("flight")
+	check(v.typing and v.error=="Suit cooling down" and not v.suit.active,"flight cannot bypass cooldown")
+	press(KEY_ESCAPE)
+	press(KEY_F)
+	check(v.hacks.selecting and v.hacks.target==b and not v.suit.active,"F opens Quick Hacks while flight recharges")
+	press(KEY_ESCAPE)
+	check(not v.hacks.busy() and game.mode=="game" and a.cds[1]==0.,"Escape closes the selector for free")
 	press(KEY_K)
 	advance(4)
 	press(KEY_F)
-	advance(40)
-	d=a.service.duel
-	check(d.kind==1 and d.level==2 and is_equal_approx(d.sizes[0],.30),"lab alternates to upgraded paddle")
-	key(KEY_S)
-	advance(64)
-	key(KEY_S,false)
-	check(d.paddles[0]>.5,"live paddle controls")
-	d.forfeit(0)
-	advance(48)
-	check(a.hp==50. and a.hacked>4.9 and b.hp==100.,"Dylan can be hacked too")
-	press(KEY_X)
-	check(v.typing,"hacked display leaves control intact")
-	press(KEY_ESCAPE)
+	press(KEY_3)
+	check(v.hacks.effect==3 and a.cds[1]==18. and b.hp==72.,"key 3 commits level two Crash")
+	advance(22)
+	command("flight")
+	check(v.suit.active and v.suit.overhealth==30. and is_equal_approx(v.suit.duration,13.2),"flight stays fixed at every hack rank")
+	for input in [JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_RIGHT]:
+		fresh()
+		button(JOY_BUTTON_RIGHT_SHOULDER)
+		check(v.hacks.selecting and not v.suit.active,"RB opens the selector")
+		button(JOY_BUTTON_B)
+		check(not v.hacks.busy() and a.dodge==0. and a.cds[1]==0.,"B cancels without a dodge")
+		button(JOY_BUTTON_RIGHT_SHOULDER)
+		button(input)
+		var option:int=[JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_RIGHT].find(input)+1
+		check(v.hacks.effect==option and a.cds[1]==18. and a.stats.casts==1,"D-pad selects hack %d"%option)
+	for code in [KEY_1,KEY_2]:
+		fresh()
+		press(KEY_F)
+		press(code)
+		check(v.hacks.effect==code-KEY_1+1 and a.cds[1]==18.,"number keys select a hack")
 	fresh()
 	b.position=a.position+Vector3.FORWARD*5.
 	press(KEY_R)
-	check(a.ult>7.9 and v.p.target==null and v.p.sub_hp==[12.,12.,12.,12.],"R spawns four jobs")
+	check(a.ult>7.9 and not v.suit.active and v.p.sub_hp==[12.,12.,12.,12.],"R spawns four jobs")
 	at=a.position
 	a.walk=Vector3.RIGHT
 	advance(46)
@@ -286,7 +310,7 @@ func run():
 	v.damage(1,30.)
 	fresh()
 	check(v.cue.is_empty() and not v.visuals.circuits.disc.visible,"no residual title or dial")
-	check(v.hp.min()==25. and not v.typing and v.typed=="" and v.p.target==null,"reset clears all temporary state")
+	check(v.hp.min()==25. and not v.typing and v.typed=="" and not v.suit.active and v.suit.missiles.is_empty(),"reset clears all temporary state")
 	print("VIBE INPUT CHECKS ",checks," failed ",failed)
 	game.queue_free()
 	await process_frame

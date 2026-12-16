@@ -16,8 +16,8 @@ Every playable fighter has **four basic attacks in an ordered sequence, two abil
 | --- | --- | --- | --- |
 | Basic attacks 1–4 | Left click | RT | Tap for the first two beats. Press again during the sequence or hold to continue. Beat four finishes the sequence. |
 | First ability | Q | LB | Slot 0. Dylan J distinguishes a tap on a rival from a hold on scenery. |
-| Second ability | F | RB | Slot 1. Dylan J checks whether he is grounded. Dylan M sends Codex to start a duel. Controller players get Pulse Rally. |
-| Dylan M’s passive | X, then a command and Enter | Keyboard required | Prompt Engineering assigns one task at a time to a free assistant. There is no command cooldown. |
+| Second ability | F | RB | Slot 1. Dylan J checks whether he is grounded. Dylan M opens Quick Hacks. During Overdrive this input fires a homing volley. |
+| Dylan M’s passive | X, then a command and Enter | Keyboard required | Prompt Engineering assigns one task at a time to a free assistant. The `flight` command equips the suit and has its own cooldown. |
 | Ultimate | R | LT | Slot 2. Requires a full meter and no active ultimate. |
 | Guard and parry | Hold right click | Hold Y | Shared defense. Face the incoming attack. |
 | Dodge | Ctrl or double-tap Shift within 0.30 s | B | Roll on the ground or dash once before landing. |
@@ -72,7 +72,7 @@ Use [`powers.gd`](../game/powers.gd) for names and card values. [`rival.gd`](../
 
 ### Dylan J · kind 0
 
-**Opening · The Big Push.** In a normal match, Dylan is still in the outhouse at **GO**. He stays untargetable while his inputs control the [pressure gauge](MATCH_RULES.md#round-flow-and-clocks). Rivals can already take loot. Movement and combat controls return when he steps out.
+**Opening · The Big Push.** In a normal match, Dylan is still in the outhouse at **GO**. He stays untargetable while his inputs control the [pressure gauge](MATCH_RULES.md#round-flow-and-clocks). In solo, rivals can already take loot. In [four-player LAN](MATCH_RULES.md#four-player-lan), the other players can fight and Dylan cannot skip the challenge. Movement and combat controls return when he steps out.
 
 **Passive · Double Jump.** After a jump, a step off a ledge or a web release, tap Jump in open air. Dylan flips backward, setting his upward speed to 11.4 m/s while preserving horizontal velocity. The second jump adds about 2.7 m of height in open air. It costs no stamina and leaves the air dash unchanged. Only landing restores Double Jump. A valid mantle takes priority. Dylan must be free to act and cannot flip during a swing or cape flight.
 
@@ -114,7 +114,7 @@ Cloud ticks require clear sight and a height difference of at most 1.24 m. They 
 
 **The Vibe Coder** delegates to two targetable symbols. Claude (orange) and Codex (blue) each have **25 HP**, regenerate **2.5 HP per second** even on assignment and reboot after **5 s**. A knocked-out assistant cannot respond to commands or use its power. An assistant already chasing or fetching also cannot take another assignment.
 
-**Basic attacks.** Dylan automatically aims at a visible opponent in range, favoring a recent target for 2.4 s. Each beat checks how many assistants are free when it starts.
+**Basic attacks.** Dylan automatically aims at a visible opponent in range, favoring a recent target for 2.4 s. Each beat checks how many assistants are free when it starts. During Overdrive, Dylan always uses the full sequence at 135% damage.
 
 | Free assistants | Attack | Maximum reach by beat | Base damage by beat |
 | --- | --- | --- | --- |
@@ -122,46 +122,54 @@ Cloud ticks require clear sight and a height difference of at most 1.24 m. They 
 | One | The same four attacks at 70% damage | 4.55 / 4.96 / 6.20 / 6.55 m | 7 / 7.7 / 10.5 / 15.4 |
 | Neither | Tap → Clack → Crack → Close Lid | 1.8 / 1.9 / 2 / 2.1 m | 6 / 7 / 8 / 12 |
 
-Outside Night Shift, the HUD shows **100% DMG** with two free assistants and **70% DMG** with one. If both are busy or offline, **WEAK MELEE** shows the laptop opener’s reach. The weaker swings keep the same timing and stamina costs. A Q or F cooldown alone leaves the assistant available for basics.
+Outside Overdrive and Night Shift, the HUD shows **100% DMG** with two free assistants and **70% DMG** with one. If both are busy or offline, **WEAK MELEE** shows the laptop opener’s reach. The weaker swings keep the same timing and stamina costs. A Q or F cooldown alone leaves the assistant available for basics.
 
 #### Prompt Engineering
 
-Press **X** during combat to open the laptop. Take as long as you like to type. Dylan stands still, combat continues and damage interrupts typing. Use **Backspace** to correct a typo, **Enter** to submit or **Esc** to cancel. Press **X** again immediately after submitting. Each command still needs an available assistant, and active effects keep their own timers. The game recognizes these three local commands without an internet connection.
+Press **X** during combat to open the laptop. Take as long as you like to type. Dylan stands still, combat continues and damage interrupts typing. Use **Backspace** to correct a typo, **Enter** to submit or **Esc** to cancel. A successful command closes the laptop. You can reopen it immediately unless Overdrive is active. All four commands work offline.
 
 | Command | Assistant | Result |
 | --- | --- | --- |
 | `shield` | Claude | The shield lasts up to 12 s and breaks on the first hit, blocking damage, knockback and stun. It can stop Triple Twister at pickup. It cannot stack or prevent fines. |
 | `seek` | Either free assistant, Claude first | Fetch the nearest eligible, visible pickup within 90 m. The assistant flies out at up to 36 m/s and carries the loot back at up to 14 m/s. Press **E** to claim it on delivery. See [claim rules](MATCH_RULES.md#how-a-claim-works). |
 | `attack` | Codex | Codex travels at 45 m/s toward a visible opponent within 65 m. On arrival, he strikes up to six times, 0.6 s apart, for 7 damage each (42 total). The 6 s limit includes travel. Losing sight or losing the target ends the pursuit. |
+| `flight` | Codex | Equip [Codex Overdrive](#codex-overdrive). The suit has its own 45 s cooldown after shutdown. |
 
 #### Combat powers
 
 | Slot | Base values | Behavior |
 | --- | --- | --- |
 | Q · Cut & Paste | 14 / 17 / 20 m, 10 / 9 / 8 s cooldown, 0.18 s immunity | Dylan blinks in the direction held when you press Q or LB, including diagonals. A queued blink keeps that direction even if you release movement. With no movement input he blinks backward. Both work in midair. Each endpoint deals 8 / 10 / 12 damage in a 4 / 4.5 / 5 m radius. Solid scenery shortens the blink. Under 0.5 m of clear travel cancels it for free. |
-| F · Denial of Service | 26 / 31 / 36 m range, 45 s cooldown at every level | Codex challenges the nearest visible eligible fighter to a duel. The loser takes damage equal to half their current HP. See [duel rules](#denial-of-service). |
+| F · Quick Hacks | 38 m, 4 s to choose, 18 s cooldown | Choose [Siphon, Corrupt or Crash](#quick-hacks). During Overdrive, F fires a [homing volley](#codex-overdrive). |
 | R · Night Shift | 8 s, 24 m turret range, 4 / 5 / 6 damage per shot every 1 / 0.9 / 0.8 s | Six agents work while Dylan steers his hovering throne. Q remains available. Activation ends the basic sequence. |
 
-#### Denial of Service
+#### Quick Hacks
 
-**F / RB** sends a free Codex to the nearest eligible fighter in view. Summons cannot be challenged. With no target the cast costs nothing. Break sight during the 0.20–0.45 s flight, dodge on contact or knock out Codex in flight to avoid the duel. The **45 s cooldown** starts on a committed miss or after the duel, regardless of the winner.
+With Codex free, press **F / RB** to lock onto the nearest visible rival within 38 m. Summons are excluded. You can keep moving while you choose. The menu closes after 4 s, or you can cancel with **Esc / B**. If the rival leaves range or breaks line of sight, you lose the lock. Committing a choice starts the 18 s cooldown. After you choose Corrupt, Codex stays busy for the effect and the damage follows the original target even behind cover. See [Quick Hacks](../game/quick_hacks.gd).
 
-On contact, both fighters stop, clear their combos and enter invulnerable coding cubes. A **1.1 s** entrance leads into at most **4 seconds** of play, followed by a **0.75 s** result. Solo matches choose a game at random. Online, the first game is random and later duels alternate. Keyboard Combo Lab alternates starting with Typing Race. If either player uses a controller, the game selects Pulse Rally.
+| Key | D-pad | Hack | Effect at levels 1 / 2 / 3 |
+| --- | --- | --- | --- |
+| 1 | Left | Siphon | Steal 12 / 15 / 18 HP. You heal at most the damage you actually deal. |
+| 2 | Up | Corrupt | Hit once per second for 6 / 7 / 8 damage, starting after 1 s. Six hits total 36 / 42 / 48 damage. |
+| 3 | Right | Crash | Deal 24 / 28 / 32 damage immediately. |
 
-| Duel | How to play | Dylan’s advantage at F levels 1 / 2 / 3 |
-| --- | --- | --- |
-| Typing Race | Both players get the same 6–8 letter word. Type in order from the highlighted letter. A wrong key flashes without clearing progress. Finish first or have more letters complete when the clock expires. | The first **1 / 2 / 3 letters** are already complete for Dylan. |
-| Pulse Rally | Move vertically with **W/S**, **↑/↓**, the left stick or D-pad. Watch the serve arrow. Return the core near a paddle tip for a sharper angle. Crossing the central ring speeds it up. The first miss loses. If time runs out, the most returns win. | Dylan’s paddle spans **26 / 30 / 34%** of the field height. The defender’s spans **22%**. The HUD compares their heights. |
+Upgrade Quick Hacks with chapter cards in solo. In [four-player matches](MATCH_RULES.md#four-player-lan), Quick Hacks level up after 50 and 100 seconds. In Combo Lab, press **K** to cycle levels and **P** to reset. These upgrades affect only the three hacks.
 
-**Ties favor the defender.** The loser, even Dylan, immediately loses half their current HP. A fighter at 60 HP drops to 30. Guard, shields and damage modifiers cannot prevent this loss. The duel itself cannot knock anyone out or extend a combo. The **HACKED** overlay fades over 5 s. Combat controls return immediately, with no continuing damage or debuff.
+#### Codex Overdrive
 
-Upgrade F with chapter cards in solo play. In [four-player matches](MATCH_RULES.md#four-player-lan), Dylan earns one F level for each duel he wins, up to level 3. A rematch resets it to 1. In Combo Lab use **K** to cycle levels and **P** to reset the trial. See [duel simulation](../game/service_duel.gd) and [outcome and cleanup](../game/service_match.gd).
+With Codex free, press **X**, type `flight` and press **Enter**. This is the only way to equip the suit. It grants 30 temporary HP and takes 0.75 s to assemble. You get 12 s of flight followed by a 0.45 s shutdown at every level. Unspent overhealth disappears and the suit’s separate 45 s cooldown begins. Cast `shield` beforehand to absorb one hit before spending overhealth.
+
+- **Fly.** Steer with WASD or the left stick at 10 m/s. Hold Shift or left-stick click to boost to 15 m/s. Space / A climbs, Ctrl / B descends and releasing both holds altitude. Vertical speed reaches 8 m/s. Solid scenery still blocks movement.
+- **Fight.** Basics hit for 135% of their normal damage. Press **F / RB** for a volley of three homing ChatGPT missiles. Each deals 6 base damage. You have three volleys, with 1.6 s between launches. The suit locks onto the nearest visible rival within 38 m, excluding summons. You keep the volley if the suit cannot lock on. Cover and dodges can stop individual hits.
+- **Coordinate.** Codex is protected inside the suit. Both assistants continue to regenerate. You can still blink with Claude, guard and attack. The laptop and Night Shift become available again after shutdown.
+
+Siphon and Crash free Codex as soon as you hit. Try Crash followed by `flight` while Quick Hacks recharges. During Overdrive, missile volleys leave the hack cooldown running. See [flight and missile rules](../game/codex_suit.gd) and [armor animation](../game/codex_armor.gd).
 
 #### Night Shift
 
-Dylan rises on a powered throne. The lift is visual. He remains grounded and vulnerable, and jumping and cape flight are unavailable during the shift. Night Shift requires both main assistants online and a full meter. Finish any courier job, `attack` or F challenge first, and land if using a cape. Claude grants a single-hit shield lasting up to 3 s, with at least 4 s between grants. Codex fires at visible rivals within 24 m. Four helpers with 12 HP each intercept rivals within 5 m, fetch loot within 34 m, infect an opponent and pursue a target. A defeated helper stays down for the rest of that ultimate.
+Dylan rises on a powered throne. The lift is visual. He remains grounded and vulnerable, and jumping and cape flight are unavailable during the shift. Night Shift requires both main assistants online and a full meter. Finish any courier job, `attack`, Corrupt or Overdrive first, and land if using a cape. Claude grants a single-hit shield lasting up to 3 s, with at least 4 s between grants. Codex fires at visible rivals within 24 m. Four helpers with 12 HP each intercept rivals within 5 m, fetch loot within 34 m, infect an opponent and pursue a target. A defeated helper stays down for the rest of that ultimate.
 
-Only Cut & Paste can spend the normal manual power extension. If both bursts catch the same opponent they can both deal damage, but only one counts toward the chain. Prompt attacks, Denial of Service and Night Shift jobs, including the separate infection ticks, never extend it. See [assistant state](../game/vibe_coder.gd) and [power resolution](../game/vibe_powers.gd).
+Only Cut & Paste can spend the normal manual power extension. If both bursts catch the same opponent they can both deal damage, but only one counts toward the chain. Quick Hacks, prompt attacks, Overdrive missiles and Night Shift jobs, including the separate infection ticks, never extend it. See [assistant state](../game/vibe_coder.gd) and [power resolution](../game/vibe_powers.gd).
 
 ## Defense, charge and damage
 

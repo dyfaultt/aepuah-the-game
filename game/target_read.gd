@@ -131,6 +131,7 @@ func _combo_spot(p,t)->Vector2:
 	return spot.round()
 
 func _scan(fx,p):
+	if p.vibe and p.vibe.hacks.selecting:return
 	var committed:bool=p.hitting>0. and not p.contact_done
 	var ready:bool=(not p.vibe or (not p.vibe.typing and p.ult<=0.)) and p.ready_to_act() and p.hit_cool<=0. and p.stamina>=17. and not p.landing
 	var beat:int=p.combo

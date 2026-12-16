@@ -36,6 +36,13 @@ func run():
 	g.elapsed=0.
 	m._ring()
 	expect(g.fx.last_dusk==0.,"daylight on reset")
+	# These snapshots exercise combat after docking. At startup Dylan's
+	# underground camera intentionally hides the three surface actors.
+	m.countdown=0.
+	g.intro.present_lan(0.,m.COUNTDOWN,1./60.)
+	expect(not g.player.active() and g.fighters[2].visible,"dock before handoff")
+	m._leave_stall()
+	expect(g.player.active() and not g.intro.visible,"return to the combat view")
 	var remote=g.fighters[2]
 	var d=m.drivers[2]
 	for a in g.fighters:a.position=Vector3(a.kind*.6,80,0)
@@ -95,8 +102,12 @@ func run():
 		g.fx.afterimages.sample(a,1./60.)
 	expect(g.fx.afterimages.trails.size()==4,"independent trails for simultaneous dodges")
 	guest_effects(g,m.replica)
+	guest_air_moves(g,m.replica)
+	separate_controls(g)
 	shared_doors(g)
 	vibe_controls(g,m)
+	hack_controls(g,m)
+	overdrive_controls(g,m)
 	print("LAN INPUT CHECKS ",checks," failed ",failures)
 	quit(0 if failures.is_empty() else 1)
 
@@ -186,7 +197,7 @@ func terminal_packet(g,m,command:String)->PackedFloat32Array:
 	for c in command.to_upper():press(m,c.unicode_at(0))
 	press(m,KEY_ENTER)
 	var packet:PackedFloat32Array=m.local.sample(g,1./60.,true)
-	expect(packet.size()==Controls.ACTION_SIZE and int(packet[11])&255==0,"prompt letters never leak into ordinary attacks")
+	expect(packet.size()==Controls.ACTION_SIZE and int(packet[11])&Controls.ACTION_MASK==0,"prompt letters never leak into ordinary attacks")
 	g.player.vibe.cancel_input()
 	g.lan.hosting=true
 	return packet
@@ -287,6 +298,196 @@ func vibe_controls(g,m):
 	v.reset()
 	m.replica.receive(a,state)
 	m.replica.render(a,Replica.INTERVAL)
-	expect(a.cds[0]==9. and a.cds[1]==34. and a.levels[1]==2,"replica receives cooldowns and duel upgrade")
+	expect(a.cds[0]==9. and a.cds[1]==34. and a.levels[1]==2,"replica receives cooldowns and Quick Hacks rank")
 	expect(a.model.vibe_chair and v.visuals.turret.visible,"guest Night Shift has throne and turret")
 	expect(v.p.sub_hp[2]==8. and v.p.sub_pos[3].is_equal_approx(a.position+Vector3.RIGHT*4.) and not v.visuals.agents[3].visible,"guest subagent HP, position and KO")
+
+func gamepad(m,button:int):
+	var e:=InputEventJoypadButton.new()
+	e.button_index=button
+	e.pressed=true
+	m.input(e)
+	e.pressed=false
+	m.input(e)
+
+func send_controls(g,m):
+	var packet:PackedFloat32Array=m.local.sample(g,1./60.,not m.menu_open)
+	m.controls(3,packet)
+	m._drive(g.player,m.drivers[3],1./60.)
+	return packet
+
+func hack_controls(g,m):
+	var a=g.player
+	var b=g.fighters[1]
+	var h=a.vibe.hacks
+	a.vibe.reset()
+	a.ult=0.
+	a.hp=65.
+	a.levels[1]=1
+	a.cds[1]=0.
+	a.casting=0.
+	a.position=Vector3(-4,80,-8)
+	b.position=Vector3(7,80,-8)
+	b.dodge=0.
+	for i in [0,2]:g.fighters[i].position=Vector3(65,80,i)
+	press(m,KEY_F)
+	send_controls(g,m)
+	expect(h.selecting and h.target==b and h.left==4. and a.cds[1]==0.,"host locks the nearest fighter without spending F")
+	press(m,KEY_X)
+	press(m,KEY_F)
+	press(m,KEY_R)
+	send_controls(g,m)
+	expect(not a.vibe.typing and h.selecting and a.ult==0.,"selector blocks incompatible casts and the laptop")
+	gamepad(m,JOY_BUTTON_B)
+	send_controls(g,m)
+	expect(not h.selecting and a.dodge==0. and a.dash_buffer==0. and not m.menu_open,"B cancels without dodging")
+	press(m,KEY_F)
+	send_controls(g,m)
+	m.release_controls()
+	send_controls(g,m)
+	expect(m.menu_open and not h.selecting and a.cds[1]==0.,"focus loss releases the selector")
+	m.command("lan_resume")
+	press(m,KEY_F)
+	send_controls(g,m)
+	gamepad(m,JOY_BUTTON_DPAD_LEFT)
+	var request:PackedFloat32Array=send_controls(g,m)
+	expect(a.hp==77. and b.hp==88. and a.cds[1]==18. and h.healed==12.,"controller selects Siphon once")
+	var reply:PackedFloat32Array=m.replica.capture(a)
+	h.reset()
+	m.replica.receive(a,reply)
+	m.replica.render(a,Replica.INTERVAL)
+	expect(h.target==b and h.effect==1 and h.healed==12. and b.hp==88.,"replication shows the siphon without another hit")
+	h.reset()
+	a.cds[1]=0.
+	a.casting=0.
+	press(m,KEY_F)
+	send_controls(g,m)
+	m.controls(3,request)
+	m._drive(a,m.drivers[3],1./60.)
+	expect(h.selecting and b.hp==88.,"an old selection cannot consume a new lock")
+	press(m,KEY_3)
+	send_controls(g,m)
+	expect(h.effect==3 and b.hp==64. and a.hp==77.,"keyboard selects Crash")
+	a.casting=0.
+
+func overdrive_controls(g,m):
+	var a=g.fighters[3]
+	var d=m.drivers[3]
+	a.vibe.reset()
+	a.ult=0.
+	a.levels[1]=1
+	a.cds[1]=0.
+	a.vibe.suit.cooldown=.7
+	var denied:=terminal_packet(g,m,"flight")
+	m.controls(3,denied)
+	m._drive(a,d,1./60.)
+	var reply:PackedFloat32Array=m.replica.capture(a)
+	a.vibe.error=""
+	m.replica.receive(a,reply)
+	expect(a.vibe.typing and a.vibe.error=="Suit cooling down" and not a.vibe.suit.active,"flight reports its own cooldown while F is ready")
+	a.vibe.cancel_input()
+	a.vibe.suit.cooldown=0.
+	a.cds[1]=3.
+	var request:=terminal_packet(g,m,"flight")
+	m.controls(3,request)
+	m._drive(a,d,1./60.)
+	var suit=a.vibe.suit
+	expect(suit.active and suit.overhealth==30. and suit.volleys==3 and a.cds[1]==3.,"flight works independently of Quick Hacks cooldown")
+	g.lan.hosting=false
+	press(m,KEY_X)
+	expect(not a.vibe.typing,"guest never opens the laptop during flight")
+	var motion:PackedFloat32Array=m.local.sample(g,1./60.,true)
+	g.lan.hosting=true
+	motion[4]=Controls.PAD|Controls.DESCEND|Controls.RUN
+	motion[11]=int(motion[11])|Controls.DASH
+	m.controls(3,motion)
+	m._drive(a,d,1./60.)
+	expect(a.vibe.notice=="Suit active" and not a.vibe.typing,"host declines the prompt while suited")
+	expect(a.suit_down and d.pad and a.want_run and a.dodge==0. and a.dash_buffer==0.,"gamepad descent keeps sprint and suppresses dash")
+	m.age=d.last_seen+.5
+	m._drive(a,d,1./60.)
+	expect(not a.suit_down and not a.want_run,"lost stream releases descent and sprint")
+	var packet:PackedFloat32Array=m.replica.capture(a)
+	a.vibe.reset()
+	var truncated:=packet.slice(0,packet.size()-1)
+	m.replica.receive(a,truncated)
+	expect(not suit.active,"truncated suit snapshot rejected")
+	m.replica.receive(a,packet)
+	m.replica.render(a,Replica.INTERVAL)
+	expect(suit.active and suit.overhealth==30. and a.vibe.notice=="Suit active","guest restores suit and host notice")
+	m.controls(3,request)
+	m._drive(a,d,1./60.)
+	expect(suit.volleys==3 and d.pressed==0,"replayed flight never launches a second action")
+	for seconds in [49.,50.,99.,100.,151.]:
+		g.elapsed=seconds
+		m._rank_hacks()
+		var rank:=1 if seconds<50. else 2 if seconds<100. else 3
+		expect(a.levels[1]==rank and suit.max_overhealth==30.,"rank %d at %d seconds leaves active suit unchanged"%[rank,seconds])
+
+func guest_air_moves(g,replica):
+	var a=g.fighters[0]
+	var motion=a.model._dylan
+	var fx=g.fx
+	var silent:bool=fx.silenced
+	# Exercise the actual voice channel on the headless dummy audio driver.
+	fx.silenced=false
+	fx.afterimages.reset()
+	a.dodge=0.
+	a.pose_action="gainer"
+	a.pose_fraction=.12
+	var packet:PackedFloat32Array=replica.capture(a)
+	packet[Replica.FLAGS]=Replica.ALIVE | Replica.CONTACT
+	a.pose_action="idle"
+	replica.receive(a,packet)
+	replica.render(a,Replica.INTERVAL)
+	expect(a.model._motion.key=="gainer" and is_equal_approx(a.gainer_time,.88*a.GAINER_DURATION),"guest plays the host gainer")
+	expect(fx.afterimages.slots[0].count==1,"local gainer leaves an air trail")
+	packet[Replica.FRACTION]=.46
+	replica.receive(a,packet)
+	replica.render(a,Replica.INTERVAL)
+	expect(motion.peace>.9 and motion.wink>.9,"guest sees the V and wink at the apex")
+	expect(fx.voice.stream==fx.sounds.booyah,"guest crossing the cue hears the gainer")
+	fx.voice.stream=null
+	replica.receive(a,packet)
+	expect(fx.voice.stream==null,"repeated gainer packet stays quiet")
+
+	# Start in the middle of each release without an earlier swing frame.
+	# Local clearance and the local trick cycle cannot choose these poses.
+	for i in [3,1,0,2]:
+		a.pose_action="run"
+		a.web_coast=true
+		motion.trick=i
+		motion.trick_progress=.5
+		packet=replica.capture(a)
+		packet[Replica.FLAGS]=int(packet[Replica.FLAGS]) & ~Replica.FLOOR
+		motion.trick=-1
+		motion.trick_progress=0.
+		replica.receive(a,packet)
+		replica.render(a,Replica.INTERVAL)
+		expect(motion.trick==i and motion.trick_progress==.5 and a.gainer_time==0.,"host trick and phase %d"%i)
+		expect(a.model._cube.visible==(i==3),"guest puzzle prop %d"%i)
+		expect(fx.voice.stream==fx.sounds[fx.RELEASE_LINES[i]],"guest quip %d"%i)
+		fx.voice.stream=null
+		replica.receive(a,packet)
+		expect(fx.voice.stream==null,"repeated trick packet stays quiet %d"%i)
+	packet[Replica.FLAGS]=Replica.ALIVE | Replica.FLOOR | Replica.CONTACT
+	replica.receive(a,packet)
+	replica.render(a,Replica.INTERVAL)
+	expect(motion.trick<0 and not a.model._cube.visible,"landing clears guest tricks")
+	fx.silenced=silent
+
+func separate_controls(g):
+	# Pressure buttons must not decode as commands, or vice versa.
+	var input:=Controls.new()
+	var driver:=Controls.Driver.new()
+	input.pressed=Controls.PUSH_DOWN|Controls.PUSH_UP|Controls.PUSH_CANCEL
+	var push:=input.pressed
+	driver.accept(input.sample(g,1./60.,false),0.)
+	expect(driver.pressed==push and driver.terminal.is_empty(),"stall edges never queue a laptop task")
+	driver.stop()
+	var op=Controls.Operation
+	input._ops.assign([op.OPEN,op.FLIGHT,op.INVALID,op.CRASH])
+	driver.accept(input.sample(g,1./60.,false),0.)
+	expect(driver.pressed==0 and driver.terminal==[op.OPEN,op.FLIGHT,op.INVALID],"three commands keep their order and never push the gauge")
+	driver.accept(input.sample(g,1./60.,false),0.)
+	expect(driver.pressed==0 and driver.terminal.back()==op.CRASH and driver.terminal.size()==4,"hack choice held for next reliable sample")

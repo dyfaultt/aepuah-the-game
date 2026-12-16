@@ -24,6 +24,7 @@ func _process(_delta):
 func device():
 	var node:=DISCOVERY.new()
 	node.loopback_only=true
+	node.host_port+=int(OS.get_environment("AEPUAH_TEST_PORT_OFFSET"))
 	root.add_child(node)
 	return node
 
@@ -40,7 +41,7 @@ func run():
 	while not clients.all(func(c):return c.rooms.size()==1):await process_frame
 	for client in clients:
 		expect(client.rooms==[{"name":"ORANGE 427","ip":"127.0.0.1","count":1}],"address and occupancy")
-		expect(client._socket.get_local_port()!=DISCOVERY.PORT,"ephemeral port")
+		expect(client._socket.get_local_port()!=host.host_port,"ephemeral port")
 	var notifications:=changes
 	guest.browse()
 	host.advertise("ORANGE 427",4)

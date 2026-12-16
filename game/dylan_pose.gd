@@ -28,6 +28,7 @@ var wink:=0.
 var _camera_yaw:=0.
 var trick:=-1
 var trick_progress:=0.
+var replicated:=false
 var _next_trick:=0
 var _trick_duration:=0.
 
@@ -49,6 +50,11 @@ func sample(r,dt:float,speed:float,ground:bool,mode:String,p:float):
 				_release_rise=clampf(r.vertical_speed/11.,-1.,1.)
 				_release_hip=_hip
 			if _coasting:_coast(r,dt,speed)
+			# A guest can first see the release halfway through a trick.
+			# Its host already chose the variant and measured landing room.
+			if replicated and trick>=0:
+				trick_progress=p
+				TRICKS.pose(r,trick,p)
 			return
 		"landing":
 			if _coasting:_touchdown(r,speed)
@@ -303,7 +309,7 @@ func _coast(r,dt:float,speed:float):
 	r._arm(h,-.54-.73*dive+.34*rise,.32+.38*tuck,.57+1.52*follow+.59*hang+.17*dive+drift,.19*tuck)
 	r._arm(1-h,-.51+.88*tuck-.66*dive,.40+.56*tuck,.52+.75*hang+.31*dive-drift,.18-.34*hang)
 	_release_legs(r,h,tuck,follow,rise,dive,plant,1.)
-	if not a or not "web" in a or not a.web_coast:return
+	if replicated or not a or not "web" in a or not a.web_coast:return
 	# Estimate time to the ground from the same clearance as Web Swing.
 	# A quick re-catch or skim keeps the ordinary shoulder follow-through.
 	if _release_age>=.10 and previous_age<.10:

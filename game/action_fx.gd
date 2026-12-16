@@ -527,6 +527,8 @@ func power(a,slot:int):
 	var c:Color=a.color
 	var second=COLORS[a.kind]
 	var total=33 if slot==2 else 0 if a.kind==0 and slot==0 else 19
+	# Quick Hacks already draw an effect between Codex and the locked rival.
+	if a.vibe and slot==1 and not a.vibe.suit.active:total=3
 	var glyph=[SHARD,NOTE,FLY,PIXEL][a.kind]
 	for i in total:
 		var dir=_direction(i*TAU/total)
@@ -600,8 +602,9 @@ func thrusters(a,dt:float):
 		for i in 2:
 			var foot=a.model.limb_global("foot_l" if i==0 else "foot_r")
 			_tail(2*id+i,foot,Color(1.,.77,.43,.53),.034*rush,.082)
-	elif a.vibe and a.vibe.p.flight>0.:
-		_tail(2*id,a.vibe.pos[1],CYAN,.19)
+	elif a.vibe and a.vibe.suit.active and a.velocity.length_squared()>55.:
+		for i in 2:
+			_tail(2*id+i,a.model.limb_global("foot_l" if i==0 else "foot_r"),Color(.25,.93,1.,.55),.061,.135)
 	else:
 		trail_heads.erase(2*id)
 		trail_heads.erase(2*id+1)
@@ -634,8 +637,8 @@ func thrusters(a,dt:float):
 				if a.ult>0:
 					_p(a.last_can+v*a.cloud_radius()*.63+Vector3.UP*.9,_jitter()+Vector3.UP*1.33,ACID,.9,.29,FLY)
 		3:
-			if a.vibe.p.flight>0.:
-				_p(a.vibe.pos[1]+_jitter()*.16,_jitter(),CYAN,.32,.165,PIXEL)
+			if a.vibe.suit.active and a.vibe.suit.age<.73:
+				_p(p+dir*.74+Vector3.UP*1.1,_jitter()+Vector3.UP*1.5,CYAN,.23,.094,PIXEL)
 			if a.vibe.shield>0. or a.ult>0:
 				_p(p+dir*.87+Vector3.UP*.58,Vector3.UP*2.,AMBER,.61,.16,PIXEL)
 

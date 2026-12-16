@@ -10,9 +10,11 @@ const CYAN := Color("65d7ff")
 const GOLD := Color("ffe434")
 const ALERT := Color("ff7288")
 const TINT := [ORANGE,CYAN,GOLD]
-const COMMANDS := ["shield","seek","attack"]
+const COMMANDS := ["shield","seek","attack","flight"]
 const BRIEF := ["Intercept","Fetch","Infect","Pursue"]
 const CLAUDE := preload("res://companions/claude.svg")
+var quick:=preload("res://hacks_hud.gd").new()
+var drive:=preload("res://codex_hud.gd").new()
 var mono := SystemFont.new()
 var _opened := -1.
 var _free_agents := -1
@@ -56,8 +58,8 @@ func roster(h):
 	h._bar(49,460,463,34,INK,7)
 	h._keycap("KEY X" if h.pad else "X",83,477,54 if h.pad else 39,CYAN)
 	_text(h,">",120,477,20,WHITE)
-	for i in 3:
-		_text(h,COMMANDS[i],147+i*113,477,18,[ORANGE,GOLD,CYAN][i])
+	for i in COMMANDS.size():
+		_text(h,COMMANDS[i],147+i*86,477,17,CMD_TINT[i])
 
 # One five-part meter per power instead of another health panel. The
 # ability cooldown keeps running behind the KO countdown.
@@ -79,7 +81,14 @@ func slot_label(h,a,i:int,x:float)->String:
 			h.draw_line(center-Vector2(3,0),center+Vector2(3,0),glow,2.)
 			h.draw_line(center-Vector2(0,3),center+Vector2(0,3),glow,2.)
 		if respawn>0.:return "%.1fs"%respawn
+		if i==1 and v.suit.active:
+			if a.silence>0.:return "LOCK"
+			if v.suit.age<v.suit.ACTIVATE:return "SYNC"
+			if v.suit.volleys==0:return "OUT"
+			return "%.1fs"%v.suit.reload if v.suit.reload>0. else ""
 		if i==1 and a.ult>0.:return "AUTO"
+		if i==1 and v.hacks.selecting:return "PICK"
+		if i==1 and a.cds[1]>0.:return ""
 		if not v.available(i):return "BUSY"
 	if a.silence>0.:return "LOCK"
 	if i==2 and h.data.charge>=99.99 and a.ult<=0. and (not v.can_start_ultimate() or a.gear.flight.on):return "WAIT"
@@ -88,7 +97,13 @@ func slot_label(h,a,i:int,x:float)->String:
 func draw(h,a):
 	var v=a.vibe
 	if v==null:return
+	if v.suit.active:
+		_opened=-1.
+		drive.draw(h,a)
+		if v._carrying and v._courier<2:_incoming(h,a)
+		return
 	var t:float=h.data.elapsed
+	if not v.typing:quick.draw(h,a)
 	if v.typing:
 		if _opened<0. or _opened>t:_opened=t
 		_terminal(h,v,t-_opened)
@@ -135,7 +150,7 @@ func _basic_readout(h,a):
 func _status(h,a):
 	var v=a.vibe
 	var ready:bool=a.silence<=0.
-	if a.ult<=0.:
+	if a.ult<=0. and not v.hacks.selecting:
 		var tint:=CYAN if ready else DIM
 		h._bar(26,586,254 if ready else 209,40,Color(INK,.95),10)
 		h._keycap("KEY X" if h.pad else "X",65,606,55 if h.pad else 39,tint)
@@ -171,6 +186,9 @@ func _icon(h,i:int,p:Vector2,col:Color):
 		2:
 			for dx in [-7.,1.]:
 				h.draw_polyline(PackedVector2Array([Vector2(dx,-7),Vector2(dx+6,0),Vector2(dx,7)]),col,2.6,true)
+		3:
+			h.draw_polyline(PackedVector2Array([Vector2(-10,6),Vector2(0,-10),Vector2(10,6),Vector2(0,2),Vector2(-10,6)]),col,2.,true)
+			h.draw_line(Vector2(0,6),Vector2(0,10),col,2.)
 	h.draw_set_transform(Vector2.ZERO)
 
 # Register pressed keys against the match clock, independent of render rate.
@@ -180,7 +198,7 @@ var _previous := ""
 var _pulse_at := -2.
 var _error_at := -2.
 var _error := ""
-const CMD_TINT := [ORANGE,GOLD,CYAN]
+const CMD_TINT := [ORANGE,GOLD,CYAN,Color("5fffc9")]
 const AQUA := Color("49fff2")
 const VIOLET := Color("ac79ff")
 
@@ -201,18 +219,18 @@ func _terminal(h,v,age:float):
 	var shake:=1.-smoothstep(0.,.25,age-_error_at)
 	var active:=-1
 	if s:
-		for i in 3:
+		for i in COMMANDS.size():
 			if COMMANDS[i].begins_with(s):
 				active=i
 				break
 	var complete:bool=active>=0 and s==COMMANDS[active] and _error.is_empty()
 	var tint:Color=ALERT if _error or (active<0 and s) else AQUA if active<0 else CMD_TINT[active]
 	var x:=roundf(28.+shake*sin(age*92.)*9.+beat*2.)
-	var y:=roundf(300.+10.*(1.-smoothstep(0.,.16,age)))
+	var y:=roundf(294.+10.*(1.-smoothstep(0.,.16,age)))
 	# A CRT line opens into a clipped shell. Keystrokes skip the unfolding
 	# so fast players can always see the prompt they are editing.
 	var boot:=1. if s else smoothstep(0.,.17,age)
-	var extent:=52.+258.*boot
+	var extent:=52.+282.*boot
 	var w:=414.
 	h._poly([x+6,y+8,x+w+6,y+8,x+w+6,y+extent-16,x+w-18,y+extent+8,x+6,y+extent+8],Color(INK,.68))
 	h._poly([x,y,x+w,y,x+w,y+extent-24,x+w-24,y+extent,x,y+extent],Color(INK,.965))
@@ -259,8 +277,8 @@ func _terminal(h,v,age:float):
 			var u:=sin(age*8.+i*2.1)
 			var height:=3.+absf(u)*(5.+beat*27.)
 			h.draw_rect(Rect2(x+317.+i*5.,y+87-height*.5,3,height),Color(tint,.42+.34*beat))
-	for i in 3:
-		var at:=y+144.+i*40.
+	for i in COMMANDS.size():
+		var at:=y+144.+i*34.
 		if at+18.>y+extent:break
 		var c:Color=CMD_TINT[i]
 		var selected:=active==i
@@ -268,29 +286,32 @@ func _terminal(h,v,age:float):
 		var dx:=roundf(x-(1.-loading)*19.+(4.+beat*4. if selected else 0.))
 		var blocked:String=v.command_blocked(COMMANDS[i])
 		if selected:
-			h._bar(dx+8,at-18,386,36,c,9.)
-			h._bar(dx+398,at-18,13,36,c,7.)
-			h.draw_texture_rect(h.dot_tile,Rect2(dx+300,at-18,80,35),true,Color(INK,.16))
+			h._bar(dx+8,at-16,386,32,c,9.)
+			h._bar(dx+398,at-16,13,32,c,7.)
+			h.draw_texture_rect(h.dot_tile,Rect2(dx+300,at-16,80,31),true,Color(INK,.16))
 			# A single light strip sweeps along each confirmed keypress.
 			if beat>0.:
-				h._bar(dx+19.+(1.-beat)*335.,at-18,30,36,Color(WHITE,.35*beat),9.)
+				h._bar(dx+19.+(1.-beat)*335.,at-16,30,32,Color(WHITE,.35*beat),9.)
 		_icon(h,i,Vector2(dx+36,at),INK if selected else c)
 		_text(h,COMMANDS[i],dx+59,at,19,INK if selected else c)
 		var help:="Block 1 hit · up to %d s"%v.ARMOR_TIME
 		if i==1:help="Fetch nearest loot · %d m"%v.SEEK_RANGE
 		if i==2:help="Nearest · %d × %d dmg · %d m"%[v.ATTACK_TICKS,v.ATTACK_DAMAGE,v.ATTACK_RANGE]
+		if i==3:
+			help="Codex suit · 12 s · F to fire"
+			if v.suit.cooldown>0.:blocked="Recharging · %d s"%ceili(v.suit.cooldown)
 		h._copy(blocked if blocked else help,dx+159,at,16,INK if selected else DIM if blocked else WHITE,false,222)
 	if boot<1.:return
-	h.draw_line(Vector2(x+13,y+251),Vector2(x+397,y+251),Color("364962"),1.)
+	h.draw_line(Vector2(x+13,y+270),Vector2(x+397,y+270),Color("364962"),1.)
 	if _error:
-		h._copy(_error,x+24,y+278,17,ALERT,false,344)
+		h._copy(_error,x+24,y+299,17,ALERT,false,344)
 	else:
-		h._keycap("ESC",x+45,y+278,51,DIM)
-		h._copy("Close",x+81,y+278,16,DIM)
-		h._keycap("ENTER",x+276,y+278,77,tint if complete else WHITE)
-		h._copy("Run",x+321,y+278,16,tint if complete else WHITE)
+		h._keycap("ESC",x+45,y+299,51,DIM)
+		h._copy("Close",x+81,y+299,16,DIM)
+		h._keycap("ENTER",x+276,y+299,77,tint if complete else WHITE)
+		h._copy("Run",x+321,y+299,16,tint if complete else WHITE)
 	if age<.46:
-		var scan:=y+43.+smoothstep(.13,.46,age)*263.
+		var scan:=y+43.+smoothstep(.13,.46,age)*287.
 		h.draw_rect(Rect2(x+4,scan-18,401,18),Color(tint,.055))
 		h.draw_rect(Rect2(x+4,scan,401,1),Color(tint,.29))
 
