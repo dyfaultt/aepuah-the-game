@@ -109,7 +109,7 @@ The [heel animation](../game/style_iggy.gd) and [Twister simulation](../game/igg
 
 Cloud ticks require clear sight and a height difference of at most 1.24 m. They cannot refresh a combo. Upgrading Q also updates an active cloud. A swap is movement, not an invulnerability or invisibility effect.
 
-**F destination cue.** Using F/RB briefly shows a small ground ring at the placement, swap or blink destination, fading after 0.55 s. Mint marks a ready or accepted action; amber marks an unavailable attempt. The cue stays hidden during ordinary movement and cooldowns. It has no distance text, guide lines or extra HUD panel.
+**F destination cue.** Placing a normal F cloud reveals a small destination marker while that cloud remains available to swap to. It follows the cloud's readiness and disappears when the cloud expires or after the swap's short arrival pulse. Swarm F shows its committed destination through the cast and briefly after landing. Mint marks a ready or accepted action; amber marks an unavailable attempt. The marker remains readable at long range but has no distance text, guide lines or extra HUD panel. Ordinary play without an active F cloud or cast has no marker.
 
 **Swarm form.** Lord of the Flies changes Braeden's visible body and uses **Fly Claw → Wing Sweep → Brood Rush → Devour**. Stamina costs and defender escape rules remain the same. The transformation clears the normal cloud and swap anchor and makes the swarm Q/F available. Each form retains its own cooldowns; normal cooldowns keep counting down during the transformation. Ending the form clears leftover swarm effects and pending swarm actions before returning to the normal kit.
 

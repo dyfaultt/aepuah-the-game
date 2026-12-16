@@ -485,21 +485,42 @@ func teleport_display():
 	p.braeden=original
 	p.cast(1)
 	readout.advance(game.fx.action_fx,0.)
-	expect(readout.teleport.active and readout.visible,"pressing F shows the brief placement cue")
-	expect(readout.teleport.preview.valid and readout.teleport.preview.ready,"accepted normal F cue uses the success color")
+	expect(readout.teleport.active and readout.visible,"pressing F shows the placed cloud marker")
+	var origin:Vector3=p.position
 	var committed:Vector3=p.last_can
 	near(readout.teleport.preview.point.distance_to(committed),0.,"normal F cue marks the actual placed cloud",.001)
 	p.position+=Vector3.RIGHT
 	p.facing=Vector3.RIGHT
 	readout.advance(game.fx.action_fx,.1)
-	near(readout.teleport.preview.point.distance_to(committed),0.,"brief cue stays at its event destination while the player moves",.001)
-	readout.advance(game.fx.action_fx,.6)
-	expect(not readout.teleport.active and not readout.visible,"brief cue disappears after its lifetime")
-	step(26)
+	near(readout.teleport.preview.point.distance_to(committed),0.,"armed marker stays on the placed cloud while the player moves",.001)
+	step(90)
+	expect(readout.teleport.active and readout.visible,"armed cloud marker persists beyond the short activation pulse")
+	expect(readout.teleport.preview.valid and readout.teleport.preview.ready,"armed cloud marker becomes ready after its recast lock")
+	p.position=committed+Vector3.RIGHT*(p.power(1,"Target range")+2.)
+	readout.advance(game.fx.action_fx,.12)
+	expect(readout.teleport.active and not readout.teleport.preview.valid,"walking out of range changes the armed marker to unavailable")
+	near(readout.teleport.preview.point.distance_to(committed),0.,"unavailable armed marker remains fixed on the actual cloud",.001)
+	var rejected_casts:float=p.stats.casts
+	p.cast(1)
+	readout.advance(game.fx.action_fx,0.)
+	expect(readout.teleport.active and not readout.teleport.preview.valid and p.stats.casts==rejected_casts,"failed swap keeps the amber marker on its armed cloud without spending")
+	p.position=origin
+	readout.advance(game.fx.action_fx,.12)
+	expect(readout.teleport.preview.valid and readout.teleport.preview.ready,"returning in range restores the armed marker's ready state")
 	p.cast(1)
 	readout.advance(game.fx.action_fx,0.)
 	expect(readout.teleport.active and readout.teleport.preview.valid and readout.teleport.preview.ready,"accepted swap cue stays green despite the original placement cooldown")
 	near(readout.teleport.preview.point.distance_to(p.position),0.,"swap event cue matches its landing point",.001)
+	step(80)
+	expect(not readout.teleport.active and p.braeden.cloud_left>0.,"used swap hides after its final pulse even while its cloud remains")
+	start()
+	readout.reset()
+	p.cast(1)
+	step(80)
+	expect(readout.teleport.active,"an unused cloud keeps its marker")
+	p.braeden.cloud_left=.02
+	step(3)
+	expect(not readout.teleport.active,"unused cloud expiry removes the armed marker")
 
 	start()
 	readout.reset()
@@ -507,9 +528,9 @@ func teleport_display():
 	var casts:float=p.stats.casts
 	p.cast(1)
 	readout.advance(game.fx.action_fx,0.)
-	expect(readout.teleport.active and not readout.teleport.preview.ready,"F attempted during cooldown shows a brief amber cue")
+	expect(not readout.teleport.active,"failed normal placement cannot show a marker without a cloud")
 	expect(p.stats.casts==casts,"rejected attempt cue spends no cast")
-	readout.advance(game.fx.action_fx,.7)
+	readout.advance(game.fx.action_fx,1.2)
 	expect(not readout.teleport.active,"rejected attempt cue also expires")
 	start()
 	readout.reset()
@@ -517,7 +538,7 @@ func teleport_display():
 	wall.force_update_transform()
 	p.cast(1)
 	readout.advance(game.fx.action_fx,0.)
-	expect(readout.teleport.active and not readout.teleport.preview.valid,"blocked F shows a brief amber destination marker")
+	expect(not readout.teleport.active,"blocked normal placement leaves no phantom cloud marker")
 
 	start()
 	transform()
@@ -536,8 +557,16 @@ func teleport_display():
 	step(16)
 	expect(readout.teleport.active,"blink cue survives its short windup and arrival")
 	near(readout.teleport.preview.point.distance_to(committed),0.,"arrival does not shift the cue to the next possible blink",.001)
-	readout.advance(game.fx.action_fx,.7)
+	step(25)
+	expect(readout.teleport.active,"blink destination stays visible well after arrival")
+	readout.advance(game.fx.action_fx,1.2)
 	expect(not readout.teleport.active,"swarm blink cue expires after the event")
+	p.cds[1]=3.
+	p.cast(1)
+	readout.advance(game.fx.action_fx,0.)
+	expect(readout.teleport.active and not readout.teleport.preview.ready,"failed swarm blink still shows a brief unavailable destination cue")
+	readout.advance(game.fx.action_fx,1.2)
+	expect(not readout.teleport.active,"failed swarm blink cue also expires")
 
 	start()
 	readout.reset()
@@ -548,7 +577,7 @@ func teleport_display():
 	expect(not readout.teleport.active and not readout.visible,"pause hides the live destination cue")
 	game.set_mode("game")
 	readout.advance(game.fx.action_fx,0.)
-	expect(not readout.teleport.active,"resume does not recreate an old teleport cue")
+	expect(readout.teleport.active,"resume restores the still-armed cloud marker")
 	start()
 	p.cast(1)
 	readout.advance(game.fx.action_fx,0.)
@@ -644,6 +673,13 @@ func run():
 	wall.add_child(collision)
 	game.add_child(wall)
 	await physics_frame
+	if "--cue-only" in OS.get_cmdline_user_args():
+		teleport_display()
+		print("BRAEDEN CUE CHECKS ",checks," failed ",errors)
+		game.queue_free()
+		await process_frame
+		quit(0 if errors.is_empty() else 1)
+		return
 	if "--audio-only" in OS.get_cmdline_user_args():
 		await audio_lifecycle()
 		print("BRAEDEN AUDIO CHECKS ",checks," failed ",errors)
