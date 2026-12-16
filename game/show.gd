@@ -16,10 +16,13 @@ var last_dusk=-1.0
 var sounds={}
 var music:AudioStreamPlayer
 var slipstream:=AudioStreamPlayer.new()
+var voice:=AudioStreamPlayer.new()
+const RELEASE_LINES:=["quip_here","quip_mj","quip_tough","quip_gwen"]
 var airflow:=0.
 var taut:=false
 var creak_delay:=0.
-const DYLAN_SOUNDS:=["silk_cast","silk_set","silk_exit","silk_pull","slipstream","drive_up","launch_pop","drop_air","drop_hit","street_land"]
+const DYLAN_SOUNDS:=["silk_cast","silk_set","silk_exit","silk_pull","slipstream","drive_up","launch_pop","drop_air","drop_hit","street_land","booyah"]
+const STALL_SOUNDS:=["outhouse_door","outhouse_toot","outhouse_squeak","outhouse_flush"]
 var props:Node3D
 var action_fx
 var afterimages
@@ -123,7 +126,8 @@ func _ready():
 		var s=AudioStreamPlayer.new()
 		add_child(s)
 		pool.append(s)
-	for name_ in ["jump","step","hit","guard","power","miss","loot","go","fine","cut","win","defeat","event","select","roar","track","heel_click","twister","twister_pop"]+DYLAN_SOUNDS:
+	add_child(voice)
+	for name_ in ["jump","step","hit","guard","power","miss","loot","go","fine","cut","win","defeat","event","select","roar","track","heel_click","twister","twister_pop"]+DYLAN_SOUNDS+STALL_SOUNDS+RELEASE_LINES:
 		var path="res://sound/"+name_+".wav"
 		if ResourceLoader.exists(path):
 			sounds[name_]=load(path)
@@ -172,7 +176,14 @@ func audio(id:String,db=0.,pitch=1.):
 	s.volume_db=db
 	s.play()
 
+func quip(id:String):
+	if silenced or not sounds.has(id):return
+	voice.stream=sounds[id]
+	voice.volume_db=-5. if id=="booyah" else -8.
+	voice.play()
+
 func reset():
+	voice.stop()
 	quiet_web()
 	# Keep the effect tree and its rendering resources. A round returns all
 	# borrowed slots, including those on a still-playing final attack.

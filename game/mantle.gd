@@ -113,7 +113,7 @@ func step(a,dt:float):
 		a.velocity=Vector3.DOWN
 		a.move_and_slide()
 		if a.is_on_floor():
-			a.spent_dash=false
+			a.reset_air_actions()
 			a.velocity=a.walk*(4.7 if a.want_run else 3.2)
 			a.fx.dust(a.position,a.velocity,"land")
 			a.fx.audio("step",-7.,1.07)

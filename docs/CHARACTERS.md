@@ -19,8 +19,8 @@ Every playable fighter has **four basic attacks in an ordered sequence, two abil
 | Second ability | F | RB | Slot 1. Dylan J checks whether he is grounded. |
 | Ultimate | R | LT | Slot 2. Requires a full meter and no active ultimate. |
 | Guard and parry | Hold right click | Hold Y | Shared defense. Face the incoming attack. |
-| Dodge | Ctrl or double-tap Shift within 0.30 s | B | Roll on the ground or dash once per jump. |
-| Jump or climb | Space | A | Hold or press again near a ledge to mantle. |
+| Dodge | Ctrl or double-tap Shift within 0.30 s | B | Roll on the ground or dash once before landing. |
+| Jump or climb | Space | A | Hold or press again near a ledge to mantle. In open air, press again for Dylan J’s Double Jump. |
 
 An equipped item, a pet strike, a second effect from an ability and a contextual follow-up do not add slots. A combo can register more than four hits because an ability can land between basic attacks. Rookies use a shared four-beat sequence and cannot cast or upgrade named powers. Named bots share kit data with the player. Their decision logic selects a subset of the available actions. For example, bot Dylan J uses Leg Day and Beast Mode and does not request Web Swing or grapple.
 
@@ -71,11 +71,17 @@ Use [`powers.gd`](../game/powers.gd) for names and card values. [`rival.gd`](../
 
 ### Dylan J · kind 0
 
+**Opening · The Big Push.** In a normal match, Dylan is still in the outhouse at **GO**. He stays untargetable while his inputs control the [pressure gauge](MATCH_RULES.md#round-flow-and-clocks). Rivals can already take loot. Movement and combat controls return when he steps out.
+
+**Passive · Double Jump.** After a jump, a step off a ledge or a web release, tap Jump in open air. Dylan flips backward, setting his upward speed to 11.4 m/s while preserving horizontal velocity. The second jump adds about 2.7 m of height in open air. It costs no stamina and leaves the air dash unchanged. Only landing restores Double Jump. A valid mantle takes priority. Dylan must be free to act and cannot flip during a swing or cape flight.
+
 | Slot | Base values | Behavior |
 | --- | --- | --- |
 | Q · Web Swing | 1 / 2 / 3 starts, 7 / 6 / 5 s per recharge | Hold toward valid scenery and release to coast. Reach increases from 26 to 43 m with height or speed. A clean airborne release allows another link without spending a new start. Recharge restores one start at a time. |
 | F · Leg Day | 12 s cooldown, 30 / 36 / 44 damage, 6.3 / 7.4 / 8.6 m slam radius | On foot, uppercut one visible target within a 1.65 m arc. In air, stomp and send out a wave on touchdown. The slam radius applies to the wave. |
 | R · Beast Mode | 8 / 10 / 12 s, +35 / 45 / 55% movement speed | Refill stamina and web starts and clear Leg Day’s cooldown on activation. Landings refill stamina and starts. A successful dodge also refills starts. |
+
+**Web release tricks.** With enough clearance below him, Dylan can do a backflip, frontflip or aerial spin, or turn the layers of a puzzle cube. Short quips rotate through a comic speech bubble. These [poses](../game/dylan_pose.gd) leave his momentum and Double Jump intact. A new action interrupts the trick.
 
 **Grapple.** When Q begins over a valid rival, release within the 0.16 s tap window to close to about 1.32 m. The same rival must still qualify. The lock range starts at 1.72 m and extends to 26 m before gear. Grapple has its own 2 s cooldown, spends no swing start and deals no damage. An attack followed by F can be queued during approach.
 

@@ -10,6 +10,8 @@ __pycache__/
 .env
 .env.*
 export_credentials.cfg
+/build/
+/dist/
 
 # Local archives and personal reference material
 /versions/

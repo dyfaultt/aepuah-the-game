@@ -21,22 +21,32 @@ if [[ $# -gt 0 ]]; then
   runner=("$bundle/Contents/MacOS/$executable")
   launch_flags=(--expect-lobby)
 fi
-pids=()
-for hero in 3 0 1 2; do
-  client=("${runner[@]}")
-  if [[ $# -gt 1 && "$hero" == 1 ]]; then
-    client=("$engine" --main-pack "${2:A}")
-  fi
-  "${client[@]}" --headless --max-fps 60 --quit-after 3200 --log-file "$logs/$hero.godot" --script "$PWD/tools/lan_match_test.gd" -- "$hero" "${launch_flags[@]}" >"$logs/$hero.log" 2>&1 &
-  pids+=($!)
-done
+# Run the networked gauge with Dylan as both a guest and the host. Reuse
+# the room ports only after every process in the previous group exits.
 failed=0
-for pid in "${pids[@]}"; do
-  wait "$pid" || failed=1
-done
-for hero in 3 0 1 2; do
-  grep -E '^(ROUND |LAN MATCH CHECKS|TIMEOUT)' "$logs/$hero.log" || failed=1
-  grep -q 'LAN MATCH CHECKS .*failed \[\]' "$logs/$hero.log" || failed=1
+for host in 3 0; do
+  flags=("${launch_flags[@]}")
+  if [[ "$host" == 0 ]]; then flags+=(--host-dylan); fi
+  heroes=("$host" "$((3-host))" 1 2)
+  pids=()
+  for hero in "${heroes[@]}"; do
+    client=("${runner[@]}")
+    if [[ $# -gt 1 && "$hero" == 1 ]]; then
+      client=("$engine" --main-pack "${2:A}")
+    fi
+    log="$logs/host-$host-hero-$hero"
+    "${client[@]}" --headless --max-fps 60 --quit-after 4200 --log-file "$log.godot" \
+      --script "$PWD/tools/lan_match_test.gd" -- "$hero" "${flags[@]}" >"$log.log" 2>&1 &
+    pids+=($!)
+  done
+  for pid in "${pids[@]}"; do
+    wait "$pid" || failed=1
+  done
+  for hero in "${heroes[@]}"; do
+    log="$logs/host-$host-hero-$hero"
+    grep -E '^(STALL |ROUND |LAN MATCH CHECKS|TIMEOUT)' "$log.log" || failed=1
+    grep -q 'LAN MATCH CHECKS .*failed \[\]' "$log.log" || failed=1
+  done
 done
 if grep -m 3 -E 'SCRIPT ERROR|^ERROR:' "$logs"/*.log; then failed=1; fi
 exit "$failed"

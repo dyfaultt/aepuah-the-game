@@ -12,6 +12,7 @@ func draw(h):
 	if m.menu_open:
 		_menu(h,m)
 		return
+	if game.kind==0 and m.occupied():return
 	if game.player.alive:h._play()
 	else:
 		objective(h)
@@ -44,7 +45,9 @@ func objective(h):
 		h._bar(26,y,221,30,Color(h.INK,.88 if a.alive else .63),7)
 		h._bar(26,y,10,30,tint,4)
 		h._type(game.NAMES[i],45,y+15,15,tint,82)
-		if a.alive:
+		if i==0 and game.lan_match.occupied():
+			h._type("OCCUPIED",175,y+15,14,h.LEMON,76,true)
+		elif a.alive:
 			h._bar(136,y+12,77,7,h.NAVY,2)
 			h._bar(136,y+12,maxf(.5,.77*a.hp),7,tint,2)
 		else:h._type("OUT",177,y+14,14,h.GHOST,62,true)

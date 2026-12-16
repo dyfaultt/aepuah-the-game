@@ -73,11 +73,6 @@ var time=0.
 var phase=0
 var zone=Vector2.ZERO
 var radius=100.
-var late=0.
-var cut_timer=0.
-var cuts=0
-var misses=0
-var cursor=0.
 var kills=0
 var alive=ROSTER
 var banner=""
@@ -110,6 +105,7 @@ var test=false
 var survey=false
 var room_tone:=preload("res://world/air.gd").new()
 var exploring:=false
+var in_background:=false
 var swing_practice
 var combo_practice
 var combo_preset:int=1
@@ -279,6 +275,7 @@ func set_mode(m:String):
 		last_shift=-SHIFT_WINDOW_MS-1
 		if player:
 			player.dash_buffer=0.
+			player.air_jump_requested=false
 			player.mantle.held=false
 			player.mantle.buffered=0.
 	if m!="game":
@@ -297,8 +294,8 @@ func set_mode(m:String):
 	if m=="result" and player:player.gear.flight.reset()
 	if fx.music:fx.music.stream_paused=not musicon or m=="pause"
 	# Retain the full geometry in close-up tour and roster shots.
-	get_viewport().mesh_lod_threshold=1.6 if m in ["game","late","pause","upgrade","result"] else 1.
-	hud.visible=m!="intro" and not (exploring and m=="game")
+	get_viewport().mesh_lod_threshold=1.6 if m in ["game","pause","upgrade","result"] else 1.
+	hud.visible=m not in ["intro","stall"] and not (exploring and m=="game")
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if m=="game" and not (test or survey) else Input.MOUSE_MODE_VISIBLE
 	mouse_ready=false
 	mouse_attack=false
@@ -388,10 +385,6 @@ func start(roam:=false,practice:=false,lab:=false):
 	arrived=false
 	won=false
 	place=ROSTER
-	late=12.
-	cuts=0
-	cut_timer=0.
-	misses=0
 	party=false
 	fine_time=0.
 	banner_time=0.
@@ -476,11 +469,6 @@ func start(roam:=false,practice:=false,lab:=false):
 	for i in layout.pads.size():medical_pad(layout.pads[i],medicine[i])
 	if test:
 		begin_match()
-	elif kind==0 and not survey and not autoplay:
-		set_mode("late")
-		player.hide()
-		camera_step(0.)
-		update_hud()
 	else:begin_intro()
 
 func begin_intro():
@@ -490,12 +478,21 @@ func begin_intro():
 	intro.begin(self)
 
 func finish_intro():
-	if mode!="intro":return
+	if mode not in ["intro","stall"]:return
 	intro.finish()
-	begin_match()
+	if mode=="stall":
+		# The round has been live since the deck locked. Only hand back
+		# Dylan and the camera, preserving the actual time and world state.
+		set_mode("pause" if in_background else "game")
+		camera_step(0.)
+		update_hud()
+	else:begin_match()
 
-func begin_match():
+func begin_match(in_stall:=false):
 	fx.storm(zone,radius)
+	if in_stall:
+		set_mode("stall")
+		return
 	set_mode("game")
 	camera_step(0.)
 	update_hud()
@@ -712,18 +709,18 @@ func command(key:String):
 		"left":select_hero(kind-1)
 		"right":select_hero(kind+1)
 		"resume":set_mode("game")
-		"skip":
-			if mode=="late":late=minf(late,1.5)
-		"snip":cut()
 		_:
 			if key.begins_with("pick"):select_hero(int(key.right(1)))
 
 func _notification(what):
+	if what==NOTIFICATION_APPLICATION_FOCUS_IN:in_background=false
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and not (survey or test):
+		in_background=true
 		if lan_match:
 			lan_match.release_controls()
 			return
 		end_web_hold()
+		if mode=="stall":intro.stall.held=0
 		if mode in ["game","upgrade"]:set_mode("pause")
 
 func end_web_hold():
@@ -800,6 +797,9 @@ func _input(e):
 	if web_buttons and not e.is_pressed() and web_button(e):
 		web_buttons&=~web_button(e)
 		if not web_buttons:finish_web_press()
+		return
+	if mode=="stall":
+		if intro.stall.handle_input(e,fx):get_viewport().set_input_as_handled()
 		return
 	if mode=="intro":
 		if not e.is_pressed() or e.is_echo():return
@@ -887,9 +887,6 @@ func _input(e):
 			if k==KEY_SPACE or accept:command("angle")
 			if k==KEY_L or b==JOY_BUTTON_X:command("lighting")
 			if back or k==KEY_T or b==JOY_BUTTON_B:command("menu")
-		"late":
-			if k==KEY_SPACE or accept:cut()
-			elif k==KEY_TAB or back or b==JOY_BUTTON_B:command("skip")
 		"upgrade":
 			if k in [KEY_ESCAPE,KEY_Z] or b==JOY_BUTTON_X:leave_loot()
 			elif b==JOY_BUTTON_START:set_mode("pause")
@@ -1120,21 +1117,6 @@ func fined():
 	fine=TICKETS.pick_random()
 	fine_time=.91
 	flash=1.
-func cut():
-	if mode!="late" or cut_timer<0:return
-	if absf(cursor-.5)<=.10:
-		cuts+=1
-		fx.audio("cut",-2,1.+cuts*.12)
-	else:misses+=1;fx.audio("step",0,.6)
-	cut_timer=-.24
-	cursor=0.
-func late_game(dt):
-	late-=dt
-	cut_timer+=dt
-	cursor=maxf(0.,cut_timer)*(.42+.09*cuts)
-	if cursor>=1.:misses+=1;cut_timer=-.1
-	if late<=0 or cuts>=3:begin_intro()
-
 # Each fighter explores a small patch, then shifts along a separate bearing
 # as the ring closes. Only nearby skirmishes interrupt the patrol.
 func patrol(a)->Vector2:
@@ -1371,7 +1353,7 @@ func tick(dt):
 	office_hours(dt)
 	alive=0
 	for a in fighters:
-		if not a.alive:continue
+		if not a.alive or (mode=="stall" and a==player):continue
 		var before=a.xz()
 		a.advance(dt)
 		a.stats.distance+=a.xz().distance_to(before)
@@ -1381,6 +1363,7 @@ func tick(dt):
 	if mode=="upgrade" and player.alive and not can_choose():leave_loot()
 	if mode in ["game","upgrade"]:camera_step(dt)
 	if (not player.alive and not test) or alive<=1:
+		if mode=="stall":intro.finish()
 		place=alive+1 if not player.alive else 1
 		won=player.alive and alive<=1
 		set_mode("result")
@@ -1424,20 +1407,22 @@ func _physics_process(dt):
 	if lan_match:
 		lan_match.tick(dt)
 		return
-	if mode=="intro":
+	if mode in ["intro","stall"]:
+		if mode=="stall":
+			tick(dt)
+			if mode!="stall":return
 		if intro.advance(dt):finish_intro()
 		return
 	if mode=="menu":
 		angle+=dt
 		preview.rotation.y=PI-.28+sin(angle*.7)*.135
 		preview.pose(dt,0.,true,"show",0.)
-	elif mode=="late":late_game(dt)
 	elif mode=="result" and podium.visible:
 		podium.advance(dt)
 		return
 	elif mode in ["game","upgrade"]:tick(dt)
 	if exploring and mode=="game":
-		hud.visible=map_held()
+		hud.visible=map_held() or (player.gainer_time>0. and player.model.visible)
 		if not hud.visible:return
 	if not test:update_hud()
 
@@ -1474,6 +1459,20 @@ func update_hud():
 		if left_box and left_box!=box:left_box=null
 		var gear=player.gear
 		if mode=="game" and player.kind==0 and not autoplay:
+			var motion=player.model._dylan
+			if (player.gainer_time>0. or motion.trick>=0) and player.model.is_visible_in_tree():
+				var progress:float=1.-player.gainer_time/player.GAINER_DURATION
+				var head:Node3D=player.model.joints.Head
+				var mouth:=head.to_global(Vector3(0.,.05,-.084))
+				if not cam.is_position_behind(mouth):
+					if motion.trick>=0:
+						d["quip"]={"progress":motion.trick_progress,"mouth":cam.unproject_position(mouth),
+							"anchor":cam.unproject_position(player.position+Vector3.UP*1.25),
+							"text":motion.QUIPS[motion.trick]}
+					elif progress>.26 and progress<.79:
+						d["quip"]={"progress":progress,"mouth":cam.unproject_position(mouth),
+							"eye":cam.unproject_position(head.to_global(Vector3(-.045,.115,-.083))),
+							"hand":cam.unproject_position(player.model.hand_global())}
 			d["web_seeking"]=web_seeking
 			d["web_held"]=player.web_committed()
 			d["web_chain"]=player.web_chain
@@ -1505,7 +1504,7 @@ func update_hud():
 			"roads":campus.neighborhood.network,"walks":campus.walks,"piazza":campus.neighborhood.offset+Vector2(-37,-11),
 			"party_pos":DEST[2],"exploring":exploring,"big_map":mode!="upgrade" and map_held(),
 			"chests":loot_marks,"banner":banner if banner_time>0 else "","fine":fine if fine_time>0 else "",
-			"flash":flash,"won":won,"place":place,"late":late,"misses":misses,"buff":player.buff,"cursor":cursor,"cuts":cuts,"party":party,
+			"flash":flash,"won":won,"place":place,"buff":player.buff,"party":party,
 			"obstacles":campus.obstacles,"links":active_hits,"parried":player.parry_time})
 	if lan_match:lan_match.hud(d)
 	hud.data=d
@@ -1552,7 +1551,7 @@ func photo_tour():
 		while intro.elapsed<times[i]:intro.advance(1./60.)
 		await snap("intro"+str(i))
 	finish_intro()
-	await snap("late")
+	await snap("arrival")
 	stage_survey()
 	await snap("quad")
 	pitch=-.30

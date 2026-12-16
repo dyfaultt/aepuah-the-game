@@ -36,6 +36,13 @@ func run():
 	g.elapsed=0.
 	m._ring()
 	expect(g.fx.last_dusk==0.,"daylight on reset")
+	# These snapshots exercise combat after docking. At startup Dylan's
+	# underground camera intentionally hides the three surface actors.
+	m.countdown=0.
+	g.intro.present_lan(0.,m.COUNTDOWN,1./60.)
+	expect(not g.player.active() and g.fighters[2].visible,"dock before handoff")
+	m._leave_stall()
+	expect(g.player.active() and not g.intro.visible,"return to the combat view")
 	var remote=g.fighters[2]
 	var d=m.drivers[2]
 	for a in g.fighters:a.position=Vector3(a.kind*.6,80,0)
@@ -95,6 +102,7 @@ func run():
 		g.fx.afterimages.sample(a,1./60.)
 	expect(g.fx.afterimages.trails.size()==4,"independent trails for simultaneous dodges")
 	guest_effects(g,m.replica)
+	guest_air_moves(g,m.replica)
 	shared_doors(g)
 	print("LAN INPUT CHECKS ",checks," failed ",failures)
 	quit(0 if failures.is_empty() else 1)
@@ -167,3 +175,55 @@ func guest_effects(g,replica):
 	replica.receive(a,packet)
 	replica.render(a,1./60.)
 	expect(a.model.step_vec.length()>4.9,"fresh snapshot resumes the gait")
+
+func guest_air_moves(g,replica):
+	var a=g.fighters[0]
+	var motion=a.model._dylan
+	var fx=g.fx
+	var silent:bool=fx.silenced
+	# Exercise the actual voice channel on the headless dummy audio driver.
+	fx.silenced=false
+	fx.afterimages.reset()
+	a.dodge=0.
+	a.pose_action="gainer"
+	a.pose_fraction=.12
+	var packet:PackedFloat32Array=replica.capture(a)
+	packet[Replica.FLAGS]=Replica.ALIVE | Replica.CONTACT
+	a.pose_action="idle"
+	replica.receive(a,packet)
+	replica.render(a,Replica.INTERVAL)
+	expect(a.model._motion.key=="gainer" and is_equal_approx(a.gainer_time,.88*a.GAINER_DURATION),"guest plays the host gainer")
+	expect(fx.afterimages.slots[0].count==1,"local gainer leaves an air trail")
+	packet[Replica.FRACTION]=.46
+	replica.receive(a,packet)
+	replica.render(a,Replica.INTERVAL)
+	expect(motion.peace>.9 and motion.wink>.9,"guest sees the V and wink at the apex")
+	expect(fx.voice.stream==fx.sounds.booyah,"guest crossing the cue hears the gainer")
+	fx.voice.stream=null
+	replica.receive(a,packet)
+	expect(fx.voice.stream==null,"repeated gainer packet stays quiet")
+
+	# Start in the middle of each release without an earlier swing frame.
+	# Local clearance and the local trick cycle cannot choose these poses.
+	for i in [3,1,0,2]:
+		a.pose_action="run"
+		a.web_coast=true
+		motion.trick=i
+		motion.trick_progress=.5
+		packet=replica.capture(a)
+		packet[Replica.FLAGS]=int(packet[Replica.FLAGS]) & ~Replica.FLOOR
+		motion.trick=-1
+		motion.trick_progress=0.
+		replica.receive(a,packet)
+		replica.render(a,Replica.INTERVAL)
+		expect(motion.trick==i and motion.trick_progress==.5 and a.gainer_time==0.,"host trick and phase %d"%i)
+		expect(a.model._cube.visible==(i==3),"guest puzzle prop %d"%i)
+		expect(fx.voice.stream==fx.sounds[fx.RELEASE_LINES[i]],"guest quip %d"%i)
+		fx.voice.stream=null
+		replica.receive(a,packet)
+		expect(fx.voice.stream==null,"repeated trick packet stays quiet %d"%i)
+	packet[Replica.FLAGS]=Replica.ALIVE | Replica.FLOOR | Replica.CONTACT
+	replica.receive(a,packet)
+	replica.render(a,Replica.INTERVAL)
+	expect(motion.trick<0 and not a.model._cube.visible,"landing clears guest tricks")
+	fx.silenced=silent

@@ -14,6 +14,10 @@ const SECOND:=16
 const ULTIMATE:=32
 const RELEASE:=64
 const GUARD_DOWN:=128
+const PUSH_DOWN:=256
+const PUSH_UP:=512
+const PUSH_CANCEL:=1024
+const ACTION_MASK:=(PUSH_CANCEL<<1)-1
 const MOTION_SIZE:=11
 const ACTION_SIZE:=MOTION_SIZE+1
 
@@ -44,7 +48,7 @@ class Driver:
 			view_offset=Vector3(packet[6],packet[7],packet[8]).limit_length(10.)
 			view_yaw=wrapf(packet[9],-PI,PI)
 			fov=clampf(packet[10],48.,73.)
-		if packet.size()==ACTION_SIZE and serial>last_action and packet[11]>=0. and packet[11]<=255.:
+		if packet.size()==ACTION_SIZE and serial>last_action and packet[11]>=0. and packet[11]<=ACTION_MASK:
 			last_action=serial
 			pressed|=int(packet[11])
 

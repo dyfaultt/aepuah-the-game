@@ -45,14 +45,18 @@ func run():
 		if opponent!=p and opponent!=rival:opponent.spawn_delay=100.
 	await physics_frame
 	var grand:Transform3D=g.campus.neighborhood.chosen[4]
+	# Follow the facade on the current block. Start the partner far enough
+	# along the avenue to keep him in front through the four-frame Q tap.
+	var street:float=g.campus.neighborhood.SETBACK
+	var yaw:=atan2(-grand.basis.z.x,-grand.basis.z.z)
 	p.position=grand*Vector3(0.,13.12,3.65)
-	p.rotation.y=PI
+	p.rotation.y=yaw
 	p.facing=grand.basis.z
-	rival.position=grand*Vector3(-43.,.09,17.)
-	rival.facing=Vector3.RIGHT
-	rival.rotation.y=-PI*.5
+	rival.position=grand*Vector3(-53.,.09,street)
+	rival.facing=grand.basis.x
+	rival.rotation.y=yaw+PI*.5
 	rival.invul=0.
-	g.yaw=PI
+	g.yaw=yaw
 	g.pitch=-.19
 	g.survey_step(15)
 	var start:Vector3=p.position
@@ -80,9 +84,9 @@ func run():
 			g.pitch=lerpf(-.19,-.08,smoothstep(-54.,-12.,tick))
 		elif exited<0:
 			if tick==0:tap(KEY_SPACE)
-			var center:float=(grand.origin.z+18.-p.position.z)*.58-p.velocity.z*.65
-			p.walk=Vector3(-1.,0.,clampf(center*.66,-2.5,2.5)).normalized()
-			g.yaw=lerpf(PI,2.23,smoothstep(0.,38.,tick))-.73*smoothstep(45.,113.,tick)
+			var center:float=(street-grand.basis.z.dot(p.position-grand.origin))*.58-grand.basis.z.dot(p.velocity)*.65
+			p.walk=grand.basis*Vector3(-1.,0.,clampf(center*.66,-2.5,2.5)).normalized()
+			g.yaw=yaw+lerpf(0.,2.23-PI,smoothstep(0.,38.,tick))-.73*smoothstep(45.,113.,tick)
 			g.pitch=.04-.24*smoothstep(40.,81.,tick)+.17*smoothstep(85.,117.,tick)
 			if tick==38:
 				key(KEY_Q)

@@ -4,7 +4,7 @@ extends RefCounted
 const MOVES=preload("res://melee.gd")
 const TWISTER=preload("res://iggy_ultimate.gd")
 const POSES=["idle","run","block","cast","swing","grapple","uppercut","stomp",
-	"hit","airdash","dodge","stun","launched","parried","heels","mantle","cheer"]
+	"hit","airdash","dodge","stun","launched","parried","heels","mantle","cheer","gainer"]
 const INTERVAL:=1./30.
 
 # Keep the four fighters together in a small datagram. The common header is
@@ -16,7 +16,9 @@ enum { X,Y,Z,YAW,VX,VY,VZ,FACE_X,FACE_Z,POSE,FRACTION,FLAGS,
 enum { ALIVE=1, FLOOR=2, RUN=4, GUARD=8, CONTACT=16, LANDING=32,
 	COAST=64, CHAIN=128, CAUGHT=256, FOLLOW_UP=512, LINK=1024, SPIN=2048,
 	LEG_QUEUED=4096, WEB_QUEUED=8192 }
-const TARGET_SHIFT:=14 # 0 means no Twister lock, 1..4 are fighter numbers + 1
+# The upper flag bits are hero-specific. Zero is inactive. 1..4 encode
+# Dylan's release trick or Iggy's Twister target, both zero-based + 1.
+const MOVE_SHIFT:=14
 enum Web { STOCK=EXTRA, SWING, ANCHOR, ANCHOR_Y, ANCHOR_Z, FLIGHT, TENSION, SLACK,
 	COOLDOWN, PURSUIT, UPPERCUT, RIVAL, AGE, TRAVEL, TOSS, BAR, BAR_Y, BAR_Z, END }
 enum Voice { ACTIVE=EXTRA, POINT, POINT_Y, POINT_Z, ANGLE, END }
@@ -27,6 +29,7 @@ class Track:
 	var goal:Vector3
 	var yaw:float
 	var fraction:float
+	var trick:=-1
 	var floor:bool
 	var remaining:=0.
 	var age:=0.
@@ -52,6 +55,10 @@ func clear():
 		if is_instance_valid(a):
 			a.clear_move()
 			a.clear_twister()
+			if a.kind==0:
+				a.model._dylan.replicated=false
+				a.model._dylan.trick=-1
+				a.gainer_time=0.
 	tracks.clear()
 
 func grounded(a)->bool:
@@ -66,7 +73,7 @@ func capture(a)->PackedFloat32Array:
 	if link.left>0. and is_instance_valid(link.source):bits|=LINK
 	if a.duel.queued_leg>0.:bits|=LEG_QUEUED
 	if a._pending_power==0:bits|=WEB_QUEUED
-	if a.heel_cast:bits|=(a.heel_cast.target.number+1)<<TARGET_SHIFT
+	if a.heel_cast:bits|=(a.heel_cast.target.number+1)<<MOVE_SHIFT
 	var pose:String=a.pose_action
 	var phase:float=a.pose_fraction
 	# These two moves pose the model outside the normal fighter animation path.
@@ -78,6 +85,10 @@ func capture(a)->PackedFloat32Array:
 	elif a.mantle.active:
 		pose="mantle"
 		phase=a.mantle.age/maxf(.001,a.mantle.duration)
+	elif a.kind==0 and a.web_coast and a.model._dylan.trick>=0:
+		# Airborne run/idle poses have a free progress channel.
+		bits|=(a.model._dylan.trick+1)<<MOVE_SHIFT
+		phase=a.model._dylan.trick_progress
 	var p:Vector3=a.position
 	var v:Vector3=a.velocity
 	var data:=PackedFloat32Array([p.x,p.y,p.z,a.rotation.y,v.x,v.y,v.z,a.facing.x,a.facing.z,
@@ -119,12 +130,24 @@ func receive(a,d:PackedFloat32Array):
 	if d.size()<EXTRA or d[POSE]<0 or d[POSE]>=POSES.size() or d[COMBO]<0 or d[COMBO]>3:return
 	var pose:String=POSES[int(d[POSE])]
 	var bits:=int(d[FLAGS])
+	var trick:=(bits>>MOVE_SHIFT)-1 if a.kind==0 else -1
+	if trick< -1 or (trick>=0 and (trick>=a.model._dylan.QUIPS.size() or not (bits & COAST))):return
 	var direction:=pose in ["mantle","dodge","airdash"]
 	var offset:int=HERO_END[a.kind]
 	if d.size()!=offset+int(direction)*3+int(bool(bits & LINK))*6+int(bool(bits & SPIN))*5:return
 	var first:=not tracks.has(a)
 	if first:tracks[a]=Track.new()
 	var t:Track=tracks[a]
+	if a.kind==0:
+		# Sound runs once per host transition, even if several snapshots
+		# land between render frames or the first frame of a move was lost.
+		var gainer:bool=pose=="gainer" and bool(bits & ALIVE)
+		var takeoff:bool=gainer and (first or a.pose_action!="gainer" or d[FRACTION]<t.fraction)
+		if takeoff:a.fx.burst(a.position+Vector3.UP*.17,a.color,9)
+		if a==a.arena.player and bits & ALIVE:
+			if takeoff:a.fx.audio("drive_up",-6,1.21)
+			if gainer and d[FRACTION]>=.21 and (takeoff or t.fraction<.21):a.fx.quip("booyah")
+			if trick>=0 and trick!=t.trick:a.fx.quip(a.fx.RELEASE_LINES[trick])
 	t.goal=_vec(d,X)
 	t.yaw=d[YAW]
 	t.fraction=d[FRACTION]
@@ -133,7 +156,8 @@ func receive(a,d:PackedFloat32Array):
 	if first or a.position.distance_squared_to(t.goal)>144.:
 		a.position=t.goal
 		a.rotation.y=t.yaw
-	if first or pose!=a.pose_action or a.combo!=int(d[COMBO]):a.pose_fraction=t.fraction
+	if first or pose!=a.pose_action or trick!=t.trick or a.combo!=int(d[COMBO]):a.pose_fraction=t.fraction
+	t.trick=trick
 	if not first and not t.floor and bits & FLOOR and a.velocity.y< -4.:
 		a.fx.dust(a.position,a.velocity,"land")
 	t.floor=bool(bits & FLOOR)
@@ -278,7 +302,7 @@ func _abilities(a,d:PackedFloat32Array,bits:int,cast:bool):
 				bar.basis=Basis(Vector3.UP,atan2(-a.attack_dir.x,-a.attack_dir.z))*Basis(Vector3.RIGHT,d[Web.TOSS]*15.)
 		1:
 			var game=a.arena
-			var target:=(bits>>TARGET_SHIFT)-1
+			var target:=(bits>>MOVE_SHIFT)-1
 			if target>=0 and target<game.fighters.size():
 				a.heel_cast={"target":game.fighters[target]}
 			else:a.heel_cast=null
@@ -349,6 +373,10 @@ func render(a,dt:float):
 		a.model.web_direction=a.basis.inverse()*(point-a.position-a.web.CHEST)
 	a.model.set_distance(0. if local else distance)
 	var pace:=speed.length()
+	if a.kind==0:
+		a.gainer_time=(1.-a.pose_fraction)*a.GAINER_DURATION if a.pose_action=="gainer" else 0.
+		a.model._dylan.replicated=true
+		a.model._dylan.trick=t.trick
 	a.model.pose(dt,pace,t.floor,a.pose_action,a.pose_fraction)
 	if not stale and distance<900.:a.pose_effects(pace,t.floor,distance)
 	if a.heel_cast and a.pose_action=="heels":
@@ -386,7 +414,8 @@ func render(a,dt:float):
 		if a.flying>0.:
 			a.helper2.position=a.from_point.lerp(a.endpoint,1.-a.flying/a.helper_duration)
 			a.helper2.look_at(eye,Vector3.UP,true)
-	if not stale and a.dodge>0.:a.fx.afterimages.sample(a,dt)
+	var flip:bool=a.gainer_time>0. and (a.pose_fraction<.25 or a.pose_fraction>.68)
+	if not stale and (a.dodge>0. or flip):a.fx.afterimages.sample(a,dt)
 	if not stale and distance<1600.:a.fx.thrusters(a,dt)
 	a.backing.visible=not local and distance<484. and a.arena.ray(eye,a.position+Vector3.UP).is_empty()
 	if a.backing.visible:a.backing.display(a.hp,a.gear.max_hp(),a.health,eye)

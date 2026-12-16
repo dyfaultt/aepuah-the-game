@@ -3,6 +3,7 @@ extends RefCounted
 ## and independent of the order in which peers joined the room.
 const Controls=preload("res://lan_input.gd")
 const ROUND_SECONDS:=150.
+const COUNTDOWN:=3.
 const OPEN_RADIUS:=46.
 const SPAWNS:=[Vector2(0,17),Vector2(17,0),Vector2(0,-17),Vector2(-17,0)]
 const FINISH:=Vector2(0,7)
@@ -15,7 +16,9 @@ var drivers:=[]
 var cameras:=[]
 var age:=0.
 var waiting:=true
-var countdown:=3.
+var countdown:=COUNTDOWN
+var stall
+var _push_key:=0
 var finished:=false
 var menu_open:=false
 var watching:=0
@@ -66,9 +69,26 @@ func begin(game):
 	g.set_mode("game")
 	g.camera_step(0.)
 	g.fx.storm(g.zone,g.radius)
+	g.intro.begin(g,true)
+	stall=g.intro.stall
+	g.intro.present_lan(countdown,COUNTDOWN,0.)
 	g.update_hud()
 
+func occupied()->bool:
+	return stall!=null
+
+func _leave_stall():
+	if not occupied():return
+	g.intro.finish()
+	stall=null
+	_push_key=0
+	drivers[0].stop()
+	if g.kind==0:
+		local.reset()
+		g.mouse_ready=false
+
 func close():
+	_leave_stall()
 	replica.clear()
 	for camera in cameras:
 		if camera!=g.cam:camera.queue_free()
@@ -87,6 +107,10 @@ func command(key:String):
 func _menu(value:bool):
 	menu_open=value
 	local.reset()
+	if occupied() and g.kind==0:
+		_push_key=0
+		local.pressed=Controls.PUSH_CANCEL
+		g.intro.visible=not value
 	g.mouse_ready=false
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if value else Input.MOUSE_MODE_CAPTURED
 
@@ -118,14 +142,38 @@ func input(e):
 		if not menu_open and not g.player.alive and (k in [KEY_SPACE,KEY_TAB] or b==JOY_BUTTON_A):
 			_next_view()
 	if menu_open or finished:return
+	if g.kind==0 and occupied():
+		# During the ride and exit, movement and combat never get queued.
+		# A guest sends button edges, never a score or a release time.
+		if countdown>0.:return
+		var button:int=stall.pressure_button(e)
+		if button==0:return
+		if e.is_pressed() and _push_key==0:
+			_push_key=button
+			local.pressed|=Controls.PUSH_DOWN
+		elif not e.is_pressed() and button==_push_key:
+			_push_key=0
+			local.pressed|=Controls.PUSH_UP
+		return
 	if e is InputEventMouseMotion:
 		local.event(g,e)
 	elif g.player.alive and countdown<=0.:local.event(g,e)
 
 func controls(hero:int,packet:PackedFloat32Array):
 	if not net.hosting or finished or hero<0 or hero>=4:return
-	drivers[hero].accept(packet,age)
-	if countdown>0.:drivers[hero].stop()
+	var driver=drivers[hero]
+	driver.accept(packet,age)
+	if countdown>0.:
+		driver.stop()
+	elif hero==0 and occupied():
+		var actions:int=driver.pressed
+		driver.stop()
+		if actions&Controls.PUSH_CANCEL:
+			stall.held=0
+			return
+		var sound=g.fx if g.kind==0 else null
+		if actions&Controls.PUSH_DOWN:stall.push(1,true,sound)
+		if actions&Controls.PUSH_UP:stall.push(1,false,sound)
 
 func tick(dt:float):
 	if finished:
@@ -133,7 +181,8 @@ func tick(dt:float):
 		return
 	age+=dt
 	g.frame_index+=1
-	var mine:=local.sample(g,dt,not menu_open and countdown<=0. and g.player.alive)
+	var playable:bool=not menu_open and countdown<=0. and g.player.active()
+	var mine:=local.sample(g,dt,playable)
 	if net.hosting:
 		controls(g.kind,mine)
 		_host_step(dt)
@@ -142,12 +191,14 @@ func tick(dt:float):
 		# A reliable first packet signals that this laptop finished loading.
 		var reliable:=mine.size()==Controls.ACTION_SIZE or local.serial==1
 		if reliable or g.frame_index%2==0:net.send_controls(mine,reliable)
-		for a in g.fighters:replica.render(a,dt)
+		for a in g.fighters:
+			if a.kind!=0 or not occupied():replica.render(a,dt)
 	if not finished:_view(dt)
 	g.update_hud()
 
 func _host_step(dt:float):
 	var counting:bool=countdown>0.
+	var was_occupied:=occupied()
 	if waiting:
 		waiting=drivers.any(func(d):return d.sequence<0)
 		if waiting and age>18.:
@@ -163,10 +214,11 @@ func _host_step(dt:float):
 	else:
 		g.elapsed+=dt
 		_ring()
+		if occupied() and stall.advance(dt,g.fx if g.kind==0 else null):_leave_stall()
 		for a in g.fighters:
-			if a.alive:_drive(a,drivers[a.kind],dt)
+			if a.active():_drive(a,drivers[a.kind],dt)
 		for a in g.fighters:
-			if a.alive:a.advance(dt)
+			if a.active():a.advance(dt)
 		_echoes(dt)
 		# The last survivor can be any peer, including a client who outlives
 		# the host's character. Simultaneous storm eliminations allow a draw.
@@ -175,11 +227,14 @@ func _host_step(dt:float):
 		g.alive=4-order.size()
 		if g.alive<=1:_finish()
 	var important:bool=finished or g.alive!=_last_alive or g.frame_index==1 or (counting and countdown<=0.)
+	important=important or (was_occupied and not occupied())
 	if important or g.frame_index%2==0:
 		var fighters:=[]
 		for a in g.fighters:fighters.append(replica.capture(a))
-		net.broadcast_snapshot({"fighters":fighters,"elapsed":g.elapsed,"waiting":waiting,
-			"countdown":countdown,"order":order},important)
+		var packet:={"fighters":fighters,"elapsed":g.elapsed,"waiting":waiting,
+			"countdown":countdown,"order":order}
+		if occupied():packet.stall=stall.snapshot()
+		net.broadcast_snapshot(packet,important)
 		if finished:net.finish_round()
 	_last_alive=g.alive
 
@@ -191,6 +246,9 @@ func receive(snapshot:Dictionary):
 	_ring()
 	order=snapshot.order
 	g.alive=4-order.size()
+	if occupied():
+		if snapshot.has("stall"):stall.sync(snapshot.stall,g.fx if g.kind==0 else null)
+		else:_leave_stall()
 	for a in g.fighters:replica.receive(a,snapshot.fighters[a.kind])
 	if g.alive<=1:
 		_finish()
@@ -282,7 +340,9 @@ func _view(dt:float):
 	var viewed=g.fighters[watching]
 	g.campus.rooms.update_group(g.fighters,viewed,dt)
 	g.flash=maxf(0.,g.flash-dt*2.4)
-	if g.player.alive:g.camera_step(dt)
+	if occupied():g.intro.present_lan(countdown,COUNTDOWN,dt)
+	if g.player.alive:
+		if g.kind!=0 or not occupied():g.camera_step(dt)
 	else:
 		var pivot:Vector3=viewed.position+Vector3.UP*1.5
 		g.cam.rotation=Vector3(g.pitch,g.yaw,0.)
@@ -294,6 +354,7 @@ func _view(dt:float):
 	g.fx.storm(g.zone,g.radius,g.outside)
 
 func _finish():
+	_leave_stall()
 	finished=true
 	menu_open=false
 	g.won=g.player.alive
@@ -311,4 +372,5 @@ func hud(data:Dictionary):
 	data.banner="TWISTER!   DODGE ON LANDING" if cast and cast.target==g.player else ""
 	data.fine=""
 	data.kills=g.player.stats.kills
-	if not g.player.alive or menu_open or finished:data.mode="lan_overlay"
+	if not g.player.alive or menu_open or finished or (g.kind==0 and occupied()):
+		data.mode="lan_overlay"

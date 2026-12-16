@@ -30,7 +30,11 @@ var sun_on:=true
 var campus_on:=true
 var hidden_nodes:Array[Node3D]=[]
 var prop_root:LIFT
+var stall
+var occupied:=false
+var local_ride:=true
 var speaker:=AudioStreamPlayer.new()
+var counter:=AudioStreamPlayer.new()
 var dots:ImageTexture
 var skip_pad:=false
 var lift_y:=0.
@@ -44,6 +48,7 @@ func _ready():
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	texture_repeat=CanvasItem.TEXTURE_REPEAT_ENABLED
 	add_child(speaker)
+	add_child(counter)
 	var tile:=Image.create(12,12,false,Image.FORMAT_RGBA8)
 	for x in 12:
 		for y in 12:
@@ -65,15 +70,17 @@ func _stash(node:Node3D):
 		hidden_nodes.append(node)
 		node.hide()
 
-func begin(arena):
+func begin(arena,lan_ride:=false):
 	if host!=null:finish()
 	go_time=-1.
 	modulate.a=1.
 	set_process(false)
 	host=arena
 	camera=host.cam
-	mesh=host.player.model
-	lead=host.player.kind
+	var rider=host.fighters[0] if lan_ride else host.player
+	local_ride=rider==host.player
+	mesh=rider.model
+	lead=rider.kind
 	skip_pad=host.pad
 	saved_pose=mesh.transform
 	saved_camera=camera.transform
@@ -82,7 +89,7 @@ func begin(arena):
 	saved_env=camera.environment
 	sun_on=host.fx.sun.visible
 	campus_on=host.campus.visible
-	if host.fx.music:
+	if local_ride and host.fx.music:
 		saved_volume=host.fx.music.volume_db
 		host.fx.music.volume_db=-36.
 	elapsed=0.
@@ -91,7 +98,21 @@ func begin(arena):
 	if not is_instance_valid(prop_root):
 		prop_root=LIFT.new()
 		host.add_child(prop_root)
-	prop_root.global_transform=Transform3D(Basis(Vector3.UP,host.yaw),host.player.global_position)
+	# In the four-player arena the door faces the center of the ring.
+	prop_root.global_transform=Transform3D(Basis(Vector3.UP,PI if lan_ride else host.yaw),rider.global_position)
+	occupied=lan_ride or (lead==0 and not host.survey and not host.autoplay)
+	if occupied:
+		if not stall:
+			stall=preload("res://outhouse_intro.gd").new()
+			prop_root.platform.add_child(stall)
+		stall.start(skip_pad)
+	prop_root.show()
+	# Other players see the closed booth surface at Dylan's spawn. They
+	# retain their own camera, environment, controls and ordinary HUD.
+	if not local_ride:
+		arrived=true
+		hide()
+		return
 	for actor in host.fighters:
 		if actor!=host.player:_stash(actor)
 	_stash(host.fx.props)
@@ -101,10 +122,28 @@ func begin(arena):
 	host.campus.hide()
 	camera.environment=prop_root.dark
 	camera.h_offset=0.
-	prop_root.show()
 	show()
-	advance(0.)
-	_play(RISE,-2.3)
+	if not lan_ride:
+		advance(0.)
+		_play(RISE,-2.3)
+
+func present_lan(remaining:float,duration:float,dt:float):
+	# Everyone samples the same lift from the host countdown. The solo
+	# advance() path would start a different match and run a second clock.
+	var first_live:=elapsed<COUNT_START and remaining<=0.
+	elapsed=COUNT_START*(1.-remaining/duration)
+	if not arrived and elapsed>=BREAKTHROUGH:_surface()
+	if first_live and local_ride:
+		host.fx.audio("go",-3.)
+		if host.fx.music:host.fx.music.volume_db=saved_volume
+	_present_booth(dt)
+
+func _present_booth(dt:float):
+	lift_y=-LIFT.HEIGHT*(1.-smoothstep(2.12,7.78,elapsed))
+	prop_root.animate(elapsed,lift_y,arrived)
+	mesh.allow_idle=false
+	stall.present(self,dt)
+	if local_ride:queue_redraw()
 
 func _surface():
 	arrived=true
@@ -119,13 +158,18 @@ func finish():
 	if host==null:return
 	if not arrived:_surface()
 	prop_root.hide()
+	counter.stop()
+	occupied=false
+	if stall:stall.hide()
+	mesh.step_vec=Vector3.ZERO
 	mesh.transform=saved_pose
 	mesh.allow_idle=true
 	mesh.pose(0.,0.,true,"idle",0.)
-	camera.transform=saved_camera
-	camera.fov=saved_fov
-	camera.h_offset=saved_offset
-	if host.fx.music:host.fx.music.volume_db=saved_volume
+	if local_ride:
+		camera.transform=saved_camera
+		camera.fov=saved_fov
+		camera.h_offset=saved_offset
+		if host.fx.music:host.fx.music.volume_db=saved_volume
 	host=null
 	if elapsed>=DURATION:
 		go_time=0.
@@ -144,16 +188,36 @@ func _process(dt:float):
 		hide()
 	else:queue_redraw()
 
+func in_stall()->bool:
+	return occupied and elapsed>=COUNT_START
+
 func skip_to_countdown():
 	if host==null or countdown:return
+	if occupied:counter.stop()
 	elapsed=COUNT_START
 	advance(0.)
 
 func advance(dt:float)->bool:
 	if host==null:return true
 	elapsed=minf(DURATION,elapsed+dt)
+	if occupied:elapsed=minf(COUNT_START,elapsed)
 	if elapsed>DURATION-.000001:elapsed=DURATION
 	if elapsed>=BREAKTHROUGH and not arrived:_surface()
+	if occupied:
+		# Count down over the last five seconds of the ride. The booth
+		# delays the player only. Other fighters move as soon as it docks.
+		if elapsed>=COUNT_START-5. and not counter.playing and elapsed<COUNT_START and not host.fx.silenced:
+			counter.stream=COUNT
+			counter.volume_db=-3.
+			counter.play(elapsed-(COUNT_START-5.))
+		if in_stall():
+			if host.mode=="intro":
+				host.begin_match(true)
+				speaker.stop()
+				if not counter.playing:host.fx.audio("go",-3.)
+			elif stall.advance(dt,host.fx):return true
+		_present_booth(dt)
+		return false
 	if elapsed>=COUNT_START-.000001 and not countdown:
 		countdown=true
 		elapsed=maxf(COUNT_START,elapsed)
@@ -299,6 +363,7 @@ func _bars():
 	if f<.999:
 		_word("%02d M" % ceili(-lift_y),Vector2(373,y),19,59,CYAN)
 	else:_word("LOCKED",Vector2(380,y),19,78,GOLD)
+	if host.lan_match:return
 	_strip(Vector2(1221,y),85.,28.,PAPER)
 	_word("A" if skip_pad else "SPACE",Vector2(1221,y),16,61,INK)
 	_word("SKIP LIFT",Vector2(1330,y),18,108,PAPER)
@@ -410,8 +475,21 @@ func _draw():
 		_emblem("GO!",go_time,true)
 		return
 	if host==null:return
+	if in_stall():
+		stall.draw_game(self)
+		return
 	_bars()
 	_title()
+	if host.lan_match:
+		var m=host.lan_match
+		var message:String="LOADING PLAYERS" if m.waiting else "MATCH IN  %d"%ceili(m.countdown)
+		_strip(Vector2(191,94),325,62,INK,-.04)
+		_word(message,Vector2(191,94),39,264,GOLD,-.04)
+		return
+	if occupied and elapsed>=COUNT_START-5.:
+		var seconds:=maxi(1,ceili(COUNT_START-elapsed))
+		_strip(Vector2(176,94),287,62,INK,-.04)
+		_word("MATCH IN  %d"%seconds,Vector2(176,94),39,232,GOLD,-.04)
 	if elapsed<.41:
 		draw_rect(FRAME,Color("030616",1.-smoothstep(.02,.41,elapsed)))
 	var flash:=1.-smoothstep(0.,.252,absf(elapsed-BREAKTHROUGH))

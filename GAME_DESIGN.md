@@ -51,7 +51,7 @@ Use **core rules** as the default for ordinary changes. A request to tune damage
 
 - **Count the available actions.** A contextual branch belongs to the original slot when it shares that slot's input, identity and upgrade choice. Dylan J's tap grapple has its own short timer, while holding the same button spends web starts. Both are part of Web Swing.
 - **Count basic moves separately from impacts.** An area attack can hit several rivals. A pet can hit after its owner misses. An ability can land between beats. None creates a fifth basic attack.
-- **Keep ordinary movement and defense available to every playable character.** Walking, sprinting, jumping, mantling, rolling, air dashing, guarding and parrying are shared systems. A character may interact with them in a distinctive way.
+- **Keep ordinary movement and defense available to every playable character.** Walking, sprinting, jumping, mantling, rolling, air dashing, guarding and parrying are shared systems. Dylan J’s Double Jump passive extends the shared jump input without taking a power or equipment slot.
 - **Keep equipment in the inventory.** A cape uses the shared active-item input. A pet, passive, heal, timed effect or summoned helper occupies its existing category. Giving a hero a permanent independent cast through an item key would change the kit even if the HUD still displayed three power cards.
 - **Separate competitors from effects.** AI rivals have the same named kits, but use a subset of the player's options. For example, bot Dylan J can use Leg Day and Beast Mode. His decision routine never requests a swing or grapple. Rookies share a four-beat basic sequence and cannot buy or cast named powers. Pets, decoys, assistants, officers and doubles never become extra contestants.
 
@@ -112,8 +112,10 @@ Quick and Long are comparison settings in Combo Lab. Returning to an ordinary ma
 Movement gives the player three ways to handle pressure. Close distance to contest a move, change height to alter the angle, or leave and recover. Ground movement, aerial actions and defense draw on the same stamina economy. A dash cannot become an unlimited source of airtime.
 
 - A normal roll costs 22 stamina. An air dash costs 18 and has one use before a grounded reset. A normal jump costs 9. The first avoided hit during a dodge pays a reward once.
+- **Double Jump** gives Dylan J one free midair jump between landings, independent of his air dash. A fresh press of Jump triggers the flip unless Dylan can mantle. The flip deals no damage and grants no invulnerability.
 - Only manually controlled players initiate mantles. A mantle needs a reachable lip, headroom and a clear path for the fighter's actual capsule. Test the top and both sides of an obstruction. A pose that clears the edge while the body clips the roof is a failed route.
 - Web Swing attaches to a valid point on scenery. A grapple tracks a qualified rival. Keep target selection, camera marks, line of sight and release behavior consistent. Releasing the button during pause or an upgrade must not leave a pending cast.
+- Dylan J can perform a trick on a high web release. The pose and speech bubble leave his trajectory, resources and controls unchanged. His next action interrupts the trick.
 - A hit or interruption can occur during a traversal action. Exercise cancellation, landing and an immediate second input. Check a low ceiling, a sloped surface and an open street.
 - Camera and effects can change to improve visibility. Keep the player, threat, intended target and escape direction legible. Compare first-person, chase camera, close interiors and the ordinary fighting distance.
 
@@ -127,13 +129,15 @@ Movement gives the player three ways to handle pressure. Close distance to conte
 
 Each laptop has independent controls, aim, camera and feedback. The host plays and resolves combat for all four players. The same Standard timing, defensive options and level 1 powers apply to everyone. An effect such as Iggy’s decoy can still fool a player, but it never adds a competitor.
 
-Once all four players are ready and loaded, the countdown begins. A single ring closes toward the path south of the fountain. The fight continues after the host’s elimination. If the last fighters fall on the same simulation step and nobody survives, the result is a draw. Four rematch votes start a fresh round with the same fighters. See [LAN match rules](docs/MATCH_RULES.md#four-player-lan) and [regression checks](README.md#lan-regression-checks).
+Once all four players are ready and loaded, Dylan J rides up inside the outhouse during the three-second countdown. **GO** starts the fight for Iggy, Braeden and Dylan M. Only Dylan J is protected while he plays The Big Push. Three releases in the green or a 12-second timeout start his 1.28-second exit. LAN players cannot skip the challenge.
+
+A single ring closes toward the path south of the fountain. The fight continues after the host’s elimination. If the last fighters fall on the same simulation step and nobody survives, the result is a draw. Four rematch votes repeat the opening with the same fighters. See [LAN match rules](docs/MATCH_RULES.md#four-player-lan) and [regression checks](README.md#lan-regression-checks).
 
 ### Solo progression
 
 | Part of the round | Decision for the player | Design consequence |
 | --- | --- | --- |
-| Roster and opening | Pick a kit and learn the starting location | The normal match waits for GO. The lift and Dylan J's timing sequence cannot give opponents a head start. |
+| Roster and opening | Pick a kit and learn the starting location | Dylan J’s match starts at street level while he’s still in the outhouse. Rivals can take loot while he plays The Big Push. Finishing or skipping early gets him into the fight sooner. |
 | First chest | Spend time upgrading now or move immediately | The chest the camera initially faces contains a chapter item. It gets a brief reservation on inspection. |
 | Early routes | Look for equipment, check in or contest the Cambridge party | The event creates a reason to cross the map. Ordinary movement must still reach objectives. |
 | Contraction | Fight, detour for healing or rotate inside the circle | Gold objectives reward a check-in. The circle and the Registrar apply different kinds of pressure. |
@@ -165,9 +169,10 @@ The [match reference](docs/MATCH_RULES.md#loot-upgrades-and-inventory) distingui
 
 | Context | What advances |
 | --- | --- |
+| The Big Push and Dylan J’s exit | The match runs from GO. Dylan counts as alive and stays untargetable until the exit ends. In solo, bots can take loot. In LAN, the other three players can fight. |
 | Solo play, expanded map or upgrade choice | The active encounter, including the storm, enemies, pickups, hazards and effect timers |
-| Solo pause or focus loss | Match simulation stops. The UI can remain responsive. |
-| LAN options, focus loss or spectating | The host keeps advancing the fight. A local menu releases that player’s controls and the fighter remains vulnerable. |
+| Solo pause or focus loss | Pause stops match simulation. If focus is lost during The Big Push, pause takes effect after Dylan exits if the app is still in the background. |
+| LAN options, focus loss or spectating | The host keeps advancing the fight. Opening a local menu releases controls and grants no protection. |
 | Hit pause | The affected fighter pauses part of its action. The rest of the encounter continues. Gear timers can still run. |
 | Free walk | The player, rooms and camera update without a normal encounter. |
 | Campus Tour | The player moves between preset views and lighting states. No round runs. |

@@ -10,7 +10,7 @@ signal snapshot_received(data:Dictionary)
 const PORT:=28404
 const Controls=preload("res://lan_input.gd")
 const CAPACITY:=4
-const PROTOCOL:=2
+const PROTOCOL:=3
 const TIMEOUT_MS:=9000
 const JOIN_ERROR:="Can't reach that room. Check that you're on the same Wi-Fi and using the same game build."
 
@@ -218,17 +218,19 @@ func _pick(id:int,hero:int):
 func toggle_ready():
 	if state not in ["lobby","results"]:return
 	var me:Dictionary=players[local_id]
-	if hosting:_set_ready(local_id,me.hero,not me.ready)
-	else:_request_ready.rpc_id(1,_round_id,me.hero,not me.ready)
+	# Toggle the host's current vote. A second tap can arrive before the
+	# guest sees the roster update from the first one.
+	if hosting:_toggle_vote(local_id,me.hero)
+	else:_request_ready.rpc_id(1,_round_id,me.hero)
 
 @rpc("any_peer","call_remote","reliable")
-func _request_ready(round_id:int,hero:int,value:bool):
-	if hosting and round_id==_round_id:_set_ready(multiplayer.get_remote_sender_id(),hero,value)
+func _request_ready(round_id:int,hero:int):
+	if hosting and round_id==_round_id:_toggle_vote(multiplayer.get_remote_sender_id(),hero)
 
-func _set_ready(id:int,hero:int,value:bool):
+func _toggle_vote(id:int,hero:int):
 	# A swap and a ready click can cross in flight. Never lock an unseen hero.
 	if state not in ["lobby","results"] or not players.has(id) or players[id].hero!=hero:return
-	players[id].ready=value
+	players[id].ready=not players[id].ready
 	_publish()
 	if can_start():start_match()
 
