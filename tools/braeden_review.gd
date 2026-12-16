@@ -46,7 +46,6 @@ func photo(label:String,center:Vector3,offset:=Vector3(4.3,2.7,-5.4)):
 	else:
 		game.camera_step(0.)
 	game.update_hud()
-	game.fx.action_fx.readout.teleport.reset()
 	game.fx.action_fx.readout.advance(game.fx.action_fx,0.)
 	for i in 3:await process_frame
 	await RenderingServer.frame_post_draw
@@ -66,35 +65,23 @@ func swarm():
 
 func reticle_photos():
 	reset()
-	var preview:Dictionary=p.braeden.teleport_preview()
-	await photo("09-reticle-place",p.position.lerp(preview.point,.5),Vector3(-8.,5.,6.))
+	game.yaw=0.
+	await photo("01-normal-idle",p.position,Vector3.INF)
 	p.cast(1)
-	step(26)
-	await photo("10-reticle-swap",p.position.lerp(p.last_can,.5),Vector3(-8.,5.,6.))
-	p.position+=Vector3.BACK*3.
-	p.velocity=Vector3.ZERO
-	await photo("11-reticle-out-of-range",p.position.lerp(p.last_can,.5),Vector3(-9.,6.,7.))
+	await photo("02-place-pressed",p.position,Vector3.INF)
 	reset()
 	swarm()
-	preview=p.braeden.teleport_preview()
-	await photo("12-reticle-blink",p.position.lerp(preview.point,.5),Vector3(8.,7.,7.))
-	p.cds[1]=3.4
-	await photo("13-reticle-cooldown",p.position.lerp(preview.point,.5),Vector3(8.,7.,7.))
-	p.cds[1]=0.
+	await photo("03-swarm-idle",p.position,Vector3.INF)
+	p.cast(1)
+	step(3)
+	await photo("04-blink-pressed",p.position,Vector3.INF)
+	reset()
 	wall.position=p.position+Vector3(0.,1.2,-.48)
 	wall.force_update_transform()
-	await photo("14-reticle-blocked",p.position,Vector3(5.,4.,5.))
-	reset()
-	await photo("15-reticle-game-camera",p.position,Vector3.INF)
 	p.cast(1)
-	step(26)
-	game.yaw=PI
-	p.facing=Vector3.BACK
-	await photo("17-reticle-anchor-behind",p.position,Vector3.INF)
-	game.yaw=0.
-	p.facing=Vector3.FORWARD
-	swarm()
-	await photo("16-reticle-swarm-game-camera",p.position,Vector3.INF)
+	await photo("05-blocked-pressed",p.position,Vector3.INF)
+	step(40)
+	await photo("06-after-fade",p.position,Vector3.INF)
 
 func run():
 	if DisplayServer.get_name()=="headless":
@@ -102,7 +89,7 @@ func run():
 		quit(1)
 		return
 	seed(80217)
-	output=ProjectSettings.globalize_path("res://../build/braeden-review")
+	output=ProjectSettings.globalize_path("res://../build/braeden-review-v3" if "--reticle-only" in OS.get_cmdline_user_args() else "res://../build/braeden-review")
 	DirAccess.make_dir_recursive_absolute(output)
 	game=load("res://main.tscn").instantiate()
 	root.add_child(game)

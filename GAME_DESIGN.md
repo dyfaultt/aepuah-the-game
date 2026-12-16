@@ -172,7 +172,7 @@ The chosen **Heroic** cast makes each silhouette readable at chase-camera distan
 ![Heroic portraits in character order](previews/portraits/Heroic-heads.jpg)
 
 - Show the important decision before the effect resolves. Triple Twister marks a single rival and gives three audible and visible cues. The Registrar marks the ground before the fine. A pet previews its own contact area.
-- Braeden's F projects its checked destination, maximum range and readiness into the world, including the swarm form's arrival area. The indicator reads the combat destination checks; it does not decide collision or add an ability panel to the basic HUD.
+- Braeden's F briefly marks its checked destination when used. Keep this cue small and hidden during ordinary play: no persistent range guides, distance labels or extra ability panel. The indicator reads combat destination checks and does not decide collision.
 - Pair color with shape, label or motion. A player should be able to distinguish **OFF AIM**, **OUT OF RANGE**, **GUARD**, **DODGE**, **IMMUNE** and **PET ONLY** without memorizing the palette.
 - Keep roster portraits, power descriptions, button glyphs and upgrade cards aligned with the current hero. Check keyboard, controller, a change of input device, a crowded fight and a large display.
 - Time pose transitions to the action. The feet, prop, cue and contact should agree at normal speed. A presentation change should leave the simulation's release and recovery times intact unless timing itself is the design change.

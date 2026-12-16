@@ -17,7 +17,7 @@ const STATS=[
 		{"Target range":[" m",18,22,26],"Landing damage":["",38,48,58]}
 	],[
 		{"Cloud radius":[" m",5.2,6.5,8],"Duration":["s",5,6,7]},
-		{"Cloud life":["s",8,9,10],"Target range":[" m",12,14,16]},
+		{"Cloud life":["s",8,9,10],"Target range":[" m",18,21,24]},
 		{"Duration":["s",20,20,20],"Lifesteal":["%",18,22,26]}
 	],[
 		{"Duration":["s",3,4,5],"Damage blocked":["%",82,88,94]},
@@ -28,7 +28,7 @@ const STATS=[
 const BRAEDEN_SWARM_NAMES=["HIVE SPEAR","CYCLONE SHIFT","LORD OF THE FLIES"]
 const BRAEDEN_SWARM_STATS=[
 	{"Target range":[" m",14,16,18],"Damage":["",26,32,38]},
-	{"Blink range":[" m",8,10,12],"Damage":["",28,34,40]}
+	{"Blink range":[" m",12,15,18],"Damage":["",28,34,40]}
 ]
 
 static func names_for(kind:int,swarm:=false)->Array:
