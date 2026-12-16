@@ -32,12 +32,12 @@
 
 ### Four-player LAN
 
-Use the same version of the LAN playtest on all four laptops. The published **0.16.1** Mac download is solo-only. Use [a LAN build](#lan-builds) for each operating system or [run this checkout](#run-the-source).
+Choose the [four-player playtest](https://github.com/dyfaultt/aepuah-the-game/releases/tag/v0.16.1-lan.1) download for each laptop. The Mac and Windows builds are designed to share a room. All four players should use the same release. The **0.16.1** solo download has no multiplayer lobby.
 
-| Laptop | What to open |
+| Download | What to open |
 | --- | --- |
-| Mac | Unzip `AEPUAH-Four-Player-LAN-macOS.zip` and open **AEPUAH! Four Player LAN.app**. The app is locally signed and has not been notarized by Apple. |
-| Windows x64 | Extract **all** of `AEPUAH-Four-Player-LAN-Windows-x64.zip`. Open **AEPUAH-Four-Player-LAN.exe** in the extracted folder. Keep the `.pck` and any other files beside it. This build has yet to be tested on Windows. |
+| [Mac ZIP · Apple silicon and Intel](https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1-lan.1/AEPUAH-Four-Player-LAN-macOS.zip) | Unzip and open **AEPUAH! Four Player LAN.app**. The app is locally signed and has not been notarized by Apple. |
+| [Windows x64 ZIP](https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1-lan.1/AEPUAH-Four-Player-LAN-Windows-x64.zip) | Choose **Extract All** and open **AEPUAH-Four-Player-LAN.exe** in the extracted folder. Keep the `.pck` file beside it. The executable is unsigned and has yet to be tested on Windows. |
 
 1. Connect all four laptops to the same trusted Wi-Fi and allow local network access if prompted. LAN builds open **Play With Friends**. From the source roster, press **L** or click **4-Player LAN**.
 2. One player chooses **Host Game** (H) and tells the others the room name, for example **ORANGE 351**. The host also plays.
@@ -393,7 +393,7 @@ For a manual pass, try the same action after changing hero, opening and dismissi
 
 ## LAN builds
 
-Run either packaging script on macOS from the repository root with Godot 4.5.1. Both [LAN presets](game/export_presets.cfg) enable `lan_lobby`, so the packaged games open directly in **Play With Friends**. The ZIPs are local playtest builds. The published 0.16.1 solo release stays unchanged.
+For ready-to-play ZIPs, use the [Mac and Windows downloads](#four-player-lan). To build from source, run either packaging script on macOS from the repository root with Godot 4.5.1. Both [LAN presets](game/export_presets.cfg) enable `lan_lobby`, so the packaged games open directly in **Play With Friends**. The published 0.16.1 solo release stays unchanged.
 
 | Target | Build command | Requirements |
 | --- | --- | --- |
