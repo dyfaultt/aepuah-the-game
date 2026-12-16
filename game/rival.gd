@@ -223,7 +223,7 @@ func _reset_state():
 	lunge=0.
 	airtime=0.
 	air_dash=false
-	spent_dash=false
+	reset_air_actions()
 	attack_buffer=false
 	parry_time=0.
 	parry_end=0.
@@ -257,7 +257,7 @@ func _reset_state():
 		helper2.hide()
 
 func xz()->Vector2:return Vector2(position.x,position.z)
-func active()->bool:return alive and spawn_delay<=0 and not (human and arena.mode=="late")
+func active()->bool:return alive and spawn_delay<=0 and not (human and arena.mode=="stall")
 func can_hit(other)->bool:
 	if other==self or not other.active():return false
 	if summon_type!="":return other==quarry
@@ -326,6 +326,11 @@ var lunge=0.
 var airtime=0.
 var air_dash=false
 var spent_dash=false
+const GAINER_DURATION:=.89
+const AIR_JUMP_SPEED:=11.4
+var spent_jump:=false
+var air_jump_requested:=false
+var gainer_time:=0.
 var attack_buffer=false
 var parry_time=0.
 var parry_end=0.
@@ -391,6 +396,12 @@ func evade(direction:Vector3):
 	dodge=dodge_duration
 	if human:fx.audio("miss",-6,1.75 if airborne else 1.4)
 
+func reset_air_actions():
+	spent_dash=false
+	spent_jump=false
+	air_jump_requested=false
+	gainer_time=0.
+
 func jump():
 	if item_busy() or gear.flight.on:return
 	if swing>0:return
@@ -399,12 +410,25 @@ func jump():
 		return
 	if human and not is_on_floor() and ready_to_act() and not landing:
 		mantle.buffered=.22
+		# The next physics step checks the ledge with the latest movement
+		# direction. Holding Jump can still mantle, but never spends a jump.
+		air_jump_requested=kind==0 and not spent_jump and not duel.active
 		return
-	if not active() or guard or landing or casting>0 or stun>0 or dodge>0 or stamina<9 or not is_on_floor():return
+	if not active() or guard or landing or casting>0 or stun>0 or dodge>0 or stamina<9 or not is_on_floor() or velocity.y>1.:return
 	stamina-=9.
 	fx.dust(position,velocity,"jump")
 	velocity.y=duel.jump_speed() if kind==0 else 8.4
 	if human:fx.audio("jump",-4)
+
+func _try_air_jump():
+	air_jump_requested=false
+	if is_on_floor() or not ready_to_act() or landing or gear.flight.on or duel.active or duel.uppercut>0.:return
+	spent_jump=true
+	mantle.buffered=0.
+	velocity.y=AIR_JUMP_SPEED
+	gainer_time=GAINER_DURATION
+	fx.burst(position+Vector3.UP*.17,color,9)
+	fx.audio("drive_up",-6,1.21)
 
 func opener_range():return MOVES.STRINGS[style][0][2]*gear.reach()
 func action_fraction():return clampf(1.-hitting/hit_length,0.,1.)
@@ -1126,6 +1150,8 @@ func advance(dt:float):
 			if not alive:return
 	else:fine_tick=.25
 	if twister:
+		air_jump_requested=false
+		gainer_time=0.
 		twister.step(dt)
 		return
 	if not heel_cast and gear.frozen<=0. and (not human or arena.autoplay):arena.think(self,dt)
@@ -1137,7 +1163,9 @@ func advance(dt:float):
 				dash_buffer=0.
 				evade(requested_dir)
 		if not mantle.active:mantle.try_start(self,dt)
+		if air_jump_requested:_try_air_jump()
 		if mantle.active:
+			gainer_time=0.
 			mantle.step(self,dt)
 			if gear.active in gear.LOOT.CAPES:gear.flight.after_move(dt)
 			return
@@ -1257,7 +1285,7 @@ func advance(dt:float):
 			hit_chain.linked=false
 	if is_on_floor() and air:
 		if landing_speed>5.:fx.duel_event(self,"land",position)
-		spent_dash=false
+		reset_air_actions()
 		if airtime>.16:fx.dust(position,velocity,"land")
 		airtime=0.
 		if kind==0 and ult>0:refresh_webs();stamina=gear.max_hp()
@@ -1314,11 +1342,25 @@ func advance(dt:float):
 	if heel_cast or (kind==1 and model.skill==2 and casting>0. and ult_age<TWISTER.HEELS.DURATION):
 		act="heels"
 		pct=clampf(ult_age/TWISTER.HEELS.DURATION,0.,1.)
+	if gainer_time>0.:
+		# Attacks, evasions and hits take over immediately. The flip is
+		# presentation only and never locks input or grants invulnerability.
+		if act in ["idle","run"] and stun<=0. and not is_on_floor():
+			# Lead with the first syllable so the accent lands on the wink.
+			if gainer_time>GAINER_DURATION*.79 and gainer_time-dt<=GAINER_DURATION*.79:
+				fx.quip("booyah")
+			gainer_time=maxf(0.,gainer_time-dt)
+			act="gainer"
+			pct=1.-gainer_time/GAINER_DURATION
+		else:gainer_time=0.
 	model.step_vec=basis.inverse()*flat(velocity)
 	model.vertical_speed=velocity.y
 	var camera_d2=0. if human else arena.cam.global_position.distance_squared_to(position)
 	model.set_distance(camera_d2)
+	var previous_trick:int=model._dylan.trick if human and kind==0 else -1
 	model.pose(dt,speed,is_on_floor(),act,pct)
+	if human and kind==0 and model._dylan.trick>=0 and previous_trick<0:
+		fx.quip(fx.RELEASE_LINES[model._dylan.trick])
 	if heel_cast:heel_cast.after_pose()
 	# The sound and dirt follow the shoe making contact, including when
 	# accelerating or changing pace. The evasion skid has its own timing.
@@ -1340,7 +1382,8 @@ func advance(dt:float):
 		rope.material_override.set_shader_parameter("sag",slack)
 		rope.material_override.set_shader_parameter("stress",load)
 	if gear.active in gear.LOOT.CAPES:gear.flight.after_move(dt)
-	if dodge>0.:fx.afterimages.sample(self,dt)
+	if dodge>0. or (act=="gainer" and (pct<.25 or pct>.68)):
+		fx.afterimages.sample(self,dt)
 	if camera_d2<900. and act=="hit" and pct>.15 and pct<.73:
 		var pt=model.limb_global(limb)
 		if previous_limb!=Vector3.ZERO and previous_limb.distance_to(pt)>.014:

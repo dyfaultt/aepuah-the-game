@@ -35,7 +35,7 @@ func _span(next:String)->float:
 	if key=="hang" or key=="gaming":
 		return .16 if next in ["hit","swing","grapple","stomp","uppercut","launched","cast","dodge","jump","stun"] else .31
 	match next:
-		"grapple","uppercut","stomp","launched","impact":return .068
+		"grapple","uppercut","stomp","launched","impact","gainer":return .068
 		"hit":return .076 if key=="hit" else .096
 		"cast","swing","airdash","dodge","parried","stun","mantle":return .098
 		"block","dive","landing","jump":return .129

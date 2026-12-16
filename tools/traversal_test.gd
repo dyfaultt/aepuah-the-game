@@ -87,10 +87,18 @@ func test_keys():
 	press(KEY_SHIFT)
 	press(KEY_SHIFT,false)
 	expect(p.dodge>0. and p.air_dash and p.dodge_dir.x<-.99,"midair uses current yaw")
+	p.jump()
 	g.survey_step(18)
+	expect(not p.spent_jump and p.velocity.y<0.,"jump during dash stays blocked after recovery")
+	p.stamina=0.
+	p.jump()
+	g.survey_step(1)
+	expect(p.velocity.y>10.9 and p.spent_jump and p.spent_dash,"free jump after air dash with empty stamina")
+	p.stamina=100.
 	p.request_dash(Vector3.RIGHT)
-	expect(p.dodge<=0. and p.spent_dash,"one air charge")
-	g.survey_step(50)
+	expect(p.dodge<=0. and p.spent_dash,"double jump cannot refill the air dash")
+	g.survey_step(74)
+	expect(p.is_on_floor() and not p.spent_jump and not p.spent_dash,"landing restores both charges")
 	g.yaw=0.
 	p.stamina=5.
 	p.request_dash(Vector3.RIGHT)
@@ -102,6 +110,97 @@ func test_keys():
 	g.survey_step(7)
 	expect(p.dodge>0. and p.dodge_dir==Vector3.BACK,"launch on recovery")
 	g.survey_step(35)
+
+func test_double_jump(k:int):
+	place(2.,8.)
+	p.walk=Vector3.FORWARD
+	g.survey_step(8)
+	press(KEY_SPACE)
+	expect(p.stamina==91.,"ordinary jump cost hero "+str(k))
+	p.mantle.held=true
+	g.survey_step(15)
+	press(KEY_SPACE,true,true)
+	g.survey_step(10)
+	press(KEY_SPACE,false)
+	p.mantle.held=false
+	expect(not p.is_on_floor() and p.velocity.y<0.,"hold and key echo cannot jump again hero "+str(k))
+	var height:float=p.position.y
+	var travel:Vector3=p.flat(p.velocity)
+	press(KEY_SPACE)
+	press(KEY_SPACE,false)
+	g.survey_step(1)
+	if k!=0:
+		expect(p.velocity.y<0. and p.position.y<height,"single jump only hero "+str(k))
+		return
+	expect(is_equal_approx(p.velocity.y,11.4-23./60.) and p.position.y>height,"second press reverses the fall")
+	expect(travel.length()>5. and p.flat(p.velocity).is_equal_approx(travel),"retain horizontal speed")
+	expect(p.spent_jump and p.gainer_time>0. and not p.spent_dash,"flip starts with the air dash still available")
+	g.survey_step(29)
+	expect(absf(p.position.y-height-2.73)<.02 and absf(p.velocity.y)<.2,"second jump adds 2.73 m at the apex")
+	p.jump()
+	g.survey_step(1)
+	expect(p.velocity.y<0.,"no third jump")
+	p.request_dash(Vector3.RIGHT)
+	expect(p.air_dash,"air dash after double jump")
+	g.survey_step(60)
+
+	# A shelf above single-jump reach exercises the mantle's own landing path.
+	place(5.1)
+	p.jump()
+	g.survey_step(21)
+	p.jump()
+	g.survey_step(28)
+	p.jump()
+	g.survey_step(1)
+	expect(p.spent_jump and p.mantle.active,"a spent jump can still catch the lip")
+	g.survey_step(36)
+	expect(p.is_on_floor() and p.position.y>base.y+5.05 and not p.spent_jump,"mantle landing restores the jump")
+
+func test_airborne_starts():
+	# Walk off the shelf without jumping. A rejected press must not fire later.
+	place()
+	p.global_position=base+Vector3(0.,2.056,-.5)
+	g.survey_step(8)
+	expect(p.is_on_floor() and p.position.y>base.y+1.9,"standing on the shelf")
+	p.walk=Vector3.BACK
+	g.survey_step(16)
+	expect(not p.is_on_floor() and p.velocity.y<0.,"falling off the shelf")
+	p.stun=.06
+	p.jump()
+	g.survey_step(6)
+	expect(not p.spent_jump and p.velocity.y<0.,"stun blocks the jump without spending it")
+	var button:=InputEventJoypadButton.new()
+	button.button_index=JOY_BUTTON_A
+	g.survey=false
+	for down in [true,false]:
+		button.pressed=down
+		g._input(button)
+	g.survey=true
+	g.survey_step(1)
+	expect(p.spent_jump and p.velocity.y>10.9,"controller A recovers a ledge drop")
+	g.survey_step(74)
+
+	place(2.,8.)
+	p.anchor=p.position+Vector3(0.,8.,-10.)
+	p.web.fire(p)
+	g.survey_step(16)
+	p.jump()
+	g.survey_step(1)
+	expect(p.swing>0. and p.web.caught and not p.spent_jump,"no jump while tethered")
+	p.release_web()
+	p.jump()
+	g.survey_step(1)
+	expect(p.spent_jump and p.velocity.y>10.9,"jump on web release")
+	p._reset_state()
+	expect(not p.spent_jump and p.gainer_time<=0.,"retry clears the spent jump and flip")
+	place(2.,8.)
+	p.gear.equip("sky")
+	p.gear.use_active()
+	g.survey_step(20)
+	p.jump()
+	g.survey_step(1)
+	expect(p.gear.flight.on and not p.spent_jump,"no jump during cape flight")
+	p.gear.flight.reset()
 
 func test_climb(k:int):
 	var label:=" hero "+str(k)
@@ -124,7 +223,7 @@ func test_climb(k:int):
 	expect(not p.mantle.active,"no involuntary catch"+label)
 	p.jump()
 	g.survey_step(3)
-	expect(p.mantle.active,"tap to pull"+label)
+	expect(p.mantle.active and not p.spent_jump,"tap prioritizes mantle over air jump"+label)
 	p.stun=.18
 	g.survey_step(2)
 	expect(not p.mantle.active and p.position.z>base.z,"interrupted"+label)
@@ -140,6 +239,12 @@ func test_climb(k:int):
 	p.mantle.held=true
 	g.survey_step(24)
 	expect(not p.mantle.active,"blocked ceiling"+label)
+	if k==0:
+		p.jump()
+		for i in 5:
+			g.survey_step(1)
+			if p.is_on_ceiling():break
+		expect(p.is_on_ceiling() and p.spent_jump and p.velocity.y<=0.,"low ceiling stops the boost without refilling it")
 	place()
 	p.jump()
 	g.survey_step(19)
@@ -166,7 +271,9 @@ func run():
 			if a!=p:a.spawn_delay=90.
 		base=g.campus.global_position+Vector3(0.,0.,30.)
 		if k==0:test_keys()
+		test_double_jump(k)
 		test_climb(k)
+		if k==0:test_airborne_starts()
 	print("TRAVERSAL CHECKS ",checks," failed ",errors)
 	g.queue_free()
 	await process_frame
