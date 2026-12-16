@@ -235,7 +235,7 @@ func braeden():
 func dylan_m():
 	var p=hero.vibe.p
 	var origin:Vector3=hero.position
-	var distance:=5.+level
+	var distance:=11.+3.*level
 	var burst:=6.+2.*level
 	position_target(1.2)
 	var arrival=game.fighters[5]
@@ -253,7 +253,7 @@ func dylan_m():
 	step(24)
 	hero.take(rival,10.,0.)
 	expect(hero.hp<100.,"transit ends")
-	var reach:=12.+3.*level
+	var reach:=21.+5.*level
 	position_target(reach+.1)
 	hero.cast(1)
 	expect(not p.busy() and hero.cds[1]==0.,"out of range leaves Codex available")

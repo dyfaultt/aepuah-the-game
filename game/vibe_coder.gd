@@ -7,6 +7,9 @@ const SWAP_TIME:=.35
 const LIFE:=25.
 const ARMOR_TIME:=6.
 const REBOOT:=5.
+const ATTACK_RANGE:=26.
+const SEEK_RANGE:=34.
+const SOLO_SCALE:=.7
 const MELEE=[
 	["TAP",.36,1.8,"arc",56.,6.,"hand_l"],
 	["CLACK",.40,1.9,"arc",54.,7.,"hand_r"],
@@ -94,6 +97,9 @@ func can_start_ultimate()->bool:
 
 func available(i:int)->bool:
 	return hp[i]>0. and i!=_courier and (i!=1 or (_enemy==null and not p.busy()))
+
+func free_agents()->int:
+	return int(available(0))+int(available(1))
 
 func remember(t):
 	_preferred=t
@@ -218,11 +224,11 @@ func submit():
 				say("Shield online")
 		"seek":
 			if not available(0) and not available(1):error="Both agents busy"
-			elif not seek(0 if available(0) else 1):error="No visible loot within 20 m"
+			elif not seek(0 if available(0) else 1):error="No visible loot within %d m"%SEEK_RANGE
 			else:say("Retrieving loot")
 		"attack":
 			if not available(1):error="Codex unavailable"
-			elif not attack():error="No enemy within 15 m"
+			elif not attack():error="No enemy within %d m"%ATTACK_RANGE
 			else:say("Codex dispatched")
 		_:error="Try shield, seek or attack"
 	if error!="":
@@ -245,7 +251,7 @@ func absorb()->bool:
 
 func attack()->bool:
 	if not available(1):return false
-	_enemy=nearest(15.)
+	_enemy=nearest(ATTACK_RANGE)
 	if _enemy==null:return false
 	_elapsed=0.
 	_hits=0
@@ -273,7 +279,7 @@ func _chase(dt:float):
 func seek(slot:int)->bool:
 	if _courier>=0:return false
 	var g=a.arena
-	var limit:=400.
+	var limit:=SEEK_RANGE*SEEK_RANGE
 	for box in g.pickups:
 		if box.used or box.reserved>g.elapsed or box.get("moving",false) or box==g.upgrade_box:continue
 		var d:float=box.at.distance_squared_to(a.position)
@@ -303,7 +309,7 @@ func _delivery(dt:float):
 		_drop()
 		return
 	var target:Vector3=a.position+Vector3.UP if _carrying else _box.at+Vector3.UP*.85
-	var next:=_route.move_toward(target,dt*16.)
+	var next:=_route.move_toward(target,dt*24.)
 	if not g.ray(_route,next).is_empty() and next.distance_to(_route)>.001:
 		_drop()
 		say("Route blocked")
@@ -359,7 +365,7 @@ func _volley():
 		pos[i]=pos[i].lerp(aim+a.attack_dir.cross(Vector3.UP)*(.23 if i else -.23),out)
 
 func step_for(beat:int)->Array:
-	if not available(0) and not available(1):return MELEE[beat]
+	if free_agents()==0:return MELEE[beat]
 	return a.MOVES.STRINGS[3][beat]
 
 func update(dt:float):

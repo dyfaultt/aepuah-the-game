@@ -26,6 +26,7 @@ var hits:Array[Hit]=[]
 var used:=0
 var slot:=0
 var camera:Camera3D
+var laptop_only:=false
 var next:=MOVES.Footprint.new()
 var buddy
 var time:=0.
@@ -146,7 +147,11 @@ func _scan(fx,p):
 	if ready:
 		next.configure(p.basic_step(beat),p.gear.reach())
 		area=next
+	# A helper can return while an already committed laptop swing winds up.
+	laptop_only=p.vibe!=null and area.shape=="arc"
 	var limit:float=maxf(area.reach+2.,6. if p.gear.buddy else 4.)
+	# Keep the warning on rivals the normal opener would have reached.
+	if laptop_only:limit=maxf(limit,MOVES.STRINGS[3][0][2]*p.gear.reach()+MOVES.BODY_RADIUS)
 	for t in p.arena.fighters:
 		if t.twister or not p.can_hit(t):continue
 		var v:Vector3=t.position-p.position
@@ -243,6 +248,9 @@ func _draw():
 		var label:=mark.melee
 		var show_pet:=mark.pet!=""
 		if label and show_pet and label==mark.pet and not good:show_pet=false
+		if laptop_only:
+			if can_hit:label="WEAK MELEE"
+			elif label in ["OUT OF RANGE","BASIC OUT OF RANGE"]:label="MELEE  /  MOVE CLOSER"
 		var spot:=feet+Vector2(0,26.)
 		if label:_tag(spot,label,HIT if can_hit else MISS,false,can_hit)
 		if show_pet:_tag(spot+Vector2(0,29. if label else 0.),("PET" if can_hit else "PET ONLY") if pet_hit_now else "PET "+mark.pet,PET if pet_hit_now else MISS,true,false)

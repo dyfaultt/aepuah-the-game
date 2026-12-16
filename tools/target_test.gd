@@ -32,6 +32,37 @@ func setup(k:int):
 func hint()->String:
 	return readout.read(p,t,p.footprint,p.attack_dir,p.combo)
 
+func dylan_basics():
+	setup(3)
+	t.position=p.position+Vector3.FORWARD*7.8
+	g.survey_step(2)
+	check(p.vibe.free_agents()==2 and readout.used==1 and not readout.laptop_only and readout.marks[0].melee==readout.CLEAR,"both free, ranged opener")
+	for i in 4:
+		p.begin_beat(i)
+		check(p.attack_range==[8.,9.,11.,12.][i] and p.attack_damage==[10.,11.,15.,22.][i],"assisted beat %d reach and damage"%i)
+		check(p.covers(p.position+p.attack_dir*.55),"assisted beat %d also hits at close range"%i)
+		p.cancel_chain()
+	p.vibe.damage(1,25.)
+	p.begin_beat(0)
+	check(p.vibe.free_agents()==1 and p.attack_range==8. and is_equal_approx(p.attack_damage,7.),"one agent, same reach and 70 percent damage")
+	p.vibe.damage(0,25.)
+	g.survey_step(1)
+	check(not readout.laptop_only and p.attack_damage==7.,"a knockout cannot change an attack in progress")
+	p.cancel_chain()
+	p.hit_cool=0.
+	g.survey_step(1)
+	check(p.vibe.free_agents()==0 and readout.laptop_only and readout.used==1 and readout.marks[0].melee=="OUT OF RANGE","laptop warning at former opener range")
+	t.position=p.position+Vector3.FORWARD*1.5
+	p.begin_beat(0)
+	p.vibe.respawn[0]=.001
+	g.survey_step(1)
+	check(p.vibe.free_agents()==1 and readout.laptop_only and readout.marks[0].melee==readout.CLEAR and p.attack_damage==6.,"reboot during swing preserves laptop reach and warning")
+	p.cancel_chain()
+	p.hit_cool=0.
+	p.vibe.respawn[1]=.001
+	g.survey_step(2)
+	check(p.vibe.free_agents()==2 and not readout.laptop_only and p.opener_range()==8.,"both back, ranged basics restored")
+
 func run():
 	seed(34682)
 	g=load("res://main.tscn").instantiate()
@@ -52,6 +83,7 @@ func run():
 			t.position=edge+p.attack_dir*.01
 			check(hint()=="OUT OF RANGE","clear of edge %d/%d"%[k,i])
 			p.cancel_chain()
+	dylan_basics()
 	setup(0)
 	p.strike()
 	t.position=p.position+p.attack_dir

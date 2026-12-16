@@ -303,6 +303,7 @@ const SLAM_RECOVERY:=7./60.
 const CAST_TIME:=.35
 const ULT_CAST_TIME:=.52
 var _pending_power:=-1
+var _pending_blink:=Vector3.ZERO
 var _follow_left:=0.
 var _slam_recovery:=0.
 var _short_recovery:=false
@@ -420,6 +421,7 @@ func buffer_follow():
 
 func _clear_weave():
 	_pending_power=-1
+	_pending_blink=Vector3.ZERO
 	_follow_left=0.
 	_slam_recovery=0.
 	_short_recovery=false
@@ -475,8 +477,8 @@ func begin_beat(i):
 	attack_half=footprint.half
 	attack_width=footprint.width
 	attack_damage=step[5]
-	if vibe and not model.vibe_smack and (not vibe.available(0) or not vibe.available(1)):
-		attack_damage*=.7
+	if vibe and vibe.free_agents()==1:
+		attack_damage*=vibe.SOLO_SCALE
 	stamina-=MOVES.COST[i]
 	walk_age=0.
 	hitting=hit_length
@@ -548,14 +550,16 @@ func melee_step(dt):
 	# A rejected request never takes away the ordinary melee continuation.
 	if _pending_power>=0 and contact_done and (hitting<=0. or (combo<3 and action_fraction()>=WEAVE_AT)):
 		var clear_shot:bool=kind!=0 or _pending_power!=0 or arena.web_aim.valid(arena,self,anchor)
-		if stun<=0. and not item_busy() and _power_ready(_pending_power) and clear_shot and _prepare_cast(_pending_power):
+		if stun<=0. and not item_busy() and _power_ready(_pending_power,0.,_pending_blink) and clear_shot and _prepare_cast(_pending_power):
 			var slot:=_pending_power
+			var heading:=_pending_blink
 			_pending_power=-1
+			_pending_blink=Vector3.ZERO
 			clear_move()
 			hitting=0.
 			hit_cool=.34 if combo==3 else 0.
 			_follow_left=FOLLOW_GRACE if combo<3 else 0.
-			_activate(slot)
+			_activate(slot,heading)
 			return
 	if hitting>0.:return
 	clear_move()
@@ -792,12 +796,12 @@ func die(src):
 	if is_instance_valid(double_halo):fx.release(double_halo);double_halo=null
 	if is_instance_valid(rope):fx.release(rope)
 
-func _power_ready(slot:int,wait:=0.)->bool:
+func _power_ready(slot:int,wait:=0.,heading:=Vector3.ZERO)->bool:
 	if silence>0.:return false
 	if vibe:
 		if vibe.typing or (slot<2 and not vibe.available(slot)):return false
 		if slot==2 and not vibe.can_start_ultimate():return false
-		if not vibe.p.ready(slot,wait):return false
+		if not vibe.p.ready(slot,wait,heading):return false
 	if gear.flight.on and kind==0 and slot!=2:return false
 	if kind==0 and slot==1:
 		# The six-frame cooldown edge can round just above .01 seconds.
@@ -854,6 +858,8 @@ func cast(slot:int):
 		# think ticks. Recheck costs at activation, even on a late press.
 		if human and not arena.autoplay and _power_ready(slot,hitting):
 			_pending_power=slot
+			# Remember the input now, but sweep from the actual position at release.
+			_pending_blink=vibe.p.blink_heading() if vibe and slot==0 else Vector3.ZERO
 		return
 	if not _power_ready(slot) or stun>0.:return
 	if slot==1 and kind==0 and swing>0:release_web()
@@ -863,9 +869,9 @@ func cast(slot:int):
 	_short_recovery=false
 	_activate(slot)
 
-func _activate(slot:int):
+func _activate(slot:int,heading:=Vector3.ZERO):
 	if vibe and slot<2:
-		vibe.p.activate(slot)
+		vibe.p.activate(slot,heading)
 		return
 	if slot==2:
 		charge=0.

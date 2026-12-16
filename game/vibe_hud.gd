@@ -11,11 +11,12 @@ const GOLD := Color("ffe434")
 const ALERT := Color("ff7288")
 const TINT := [ORANGE,CYAN,GOLD]
 const COMMANDS := ["shield","seek","attack"]
-const HELPS := ["Block the next hit","Fetch the nearest item","Strike the closest rival"]
 const BRIEF := ["Intercept","Fetch","Infect","Pursue"]
 const CLAUDE := preload("res://companions/claude.svg")
 var mono := SystemFont.new()
 var _opened := -1.
+var _free_agents := -1
+var _basic_changed := -1.
 
 func _init():
 	mono.font_names = PackedStringArray(["Menlo","Consolas","DejaVu Sans Mono","Monospace"])
@@ -93,22 +94,53 @@ func draw(h,a):
 	else:
 		_opened=-1.
 		_status(h,a)
+	if a.ult<=0.:_basic_readout(h,a)
 	if a.ult>0.:
 		_ultimate(h,a)
 	elif a.ult_age>=8. and a.ult_age<10.:
 		_debrief(h,a.ult_age-8.)
+
+# Show the next basic even during recovery. Q/F cooldowns don't take an
+# agent out of the string, only an assignment or a knockout does.
+func _basic_readout(h,a):
+	var count:int=a.vibe.free_agents()
+	var t:float=h.data.elapsed
+	if count!=_free_agents or t<_basic_changed:
+		_basic_changed=t
+		_free_agents=count
+	var flash:=1.-smoothstep(0.,.33,t-_basic_changed)
+	var x:=26.+roundf(8.*flash)
+	var weak:=count==0
+	var tint:=ALERT if weak else GOLD if count==1 else CYAN
+	var ink:=INK if weak else WHITE
+	var badge:=126. if weak else 86.
+	var width:=308. if weak else 275.
+	h._bar(x,632,width,40,Color(INK,.96),10.)
+	if weak:
+		# Keep the warning visible without strobing the entire panel.
+		h._bar(x+3,635,width-6.,34,ALERT.lerp(WHITE,.26*flash),9.)
+		for i in 2:
+			h._bar(x+width+1.+i*11.,632,15,40,Color(ALERT,.67+.25*sin(t*6.-i)),10.)
+	h._bar(x+3,635,badge,34,INK if weak else tint.lerp(WHITE,.48*flash),9.)
+	h._type("WEAK MELEE" if weak else "BASIC",x+4.+badge*.5,652,19,ALERT if weak else INK,badge-21.,true)
+	h._copy("Laptop only" if weak else "1 agent" if count==1 else "2 agents",x+badge+13.,652,17,ink,false,94. if weak else 76.)
+	if weak:
+		h._type("%.1f m"%a.opener_range(),x+width-43.,652,18,INK,51.,true)
+	else:
+		var percent:=roundi(100.*a.vibe.SOLO_SCALE) if count==1 else 100
+		h._type("%d%% DMG"%percent,x+width-56.,652,18,tint,83.,true)
 
 func _status(h,a):
 	var v=a.vibe
 	var ready:bool=v.cooldown<=0. and a.silence<=0.
 	if a.ult<=0.:
 		var tint:=CYAN if ready else DIM
-		h._bar(26,632,254 if ready else 209,40,Color(INK,.95),10)
-		h._keycap("KEY X" if h.pad else "X",65,652,55 if h.pad else 39,tint)
-		h._copy("Prompt Engineering" if ready else "Locked" if a.silence>0. else "Ready in %.1fs"%v.cooldown,99,652,17,WHITE,false,163 if ready else 119)
+		h._bar(26,586,254 if ready else 209,40,Color(INK,.95),10)
+		h._keycap("KEY X" if h.pad else "X",65,606,55 if h.pad else 39,tint)
+		h._copy("Prompt Engineering" if ready else "Locked" if a.silence>0. else "Ready in %.1fs"%v.cooldown,99,606,17,WHITE,false,163 if ready else 119)
 		if not ready:
-			h.draw_rect(Rect2(41,668,174*(1.-clampf(v.cooldown/8.,0.,1.)),3),CYAN)
-	var y:=609.
+			h.draw_rect(Rect2(41,622,174*(1.-clampf(v.cooldown/8.,0.,1.)),3),CYAN)
+	var y:=609. if a.ult>0. else 563.
 	if v.shield>0.:
 		h._bar(35,y-16,178,32,Color(INK,.94),8)
 		_icon(h,0,Vector2(60,y),ORANGE)
@@ -167,7 +199,7 @@ func _terminal(h,v,age:float):
 	var complete:bool=active>=0 and s==COMMANDS[active] and _error.is_empty()
 	var tint:Color=ALERT if _error or (active<0 and s) else AQUA if active<0 else CMD_TINT[active]
 	var x:=roundf(28.+shake*sin(age*92.)*9.+beat*2.)
-	var y:=roundf(348.+19.*(1.-smoothstep(0.,.16,age)))
+	var y:=roundf(300.+10.*(1.-smoothstep(0.,.16,age)))
 	# A CRT line opens into a clipped shell. Keystrokes skip the unfolding
 	# so fast players can always see the prompt they are editing.
 	var boot:=1. if s else smoothstep(0.,.17,age)
@@ -235,7 +267,10 @@ func _terminal(h,v,age:float):
 				h._bar(dx+19.+(1.-beat)*335.,at-18,30,36,Color(WHITE,.35*beat),9.)
 		_icon(h,i,Vector2(dx+36,at),INK if selected else c)
 		_text(h,COMMANDS[i],dx+59,at,19,INK if selected else c)
-		h._copy(HELPS[i] if ok else "Agent unavailable",dx+159,at,16,INK if selected else WHITE if ok else DIM,false,222)
+		var help:="Block the next hit"
+		if i==1:help="Fetch nearest loot · %d m"%v.SEEK_RANGE
+		if i==2:help="Hit nearest rival · %d m"%v.ATTACK_RANGE
+		h._copy(help if ok else "Agent unavailable",dx+159,at,16,INK if selected else WHITE if ok else DIM,false,222)
 	if boot<1.:return
 	h.draw_line(Vector2(x+13,y+251),Vector2(x+397,y+251),Color("364962"),1.)
 	if _error:
@@ -291,7 +326,8 @@ func _reveal(h,a):
 	var spot:=pos.clamp(Vector2(58,94),Vector2(1382,620))
 	if spot.x>1190 and spot.y<260:spot.y=260
 	if spot.x>1045 and spot.y>493:spot.y=493
-	if a.vibe.typing and spot.x<480. and spot.y>266.:spot.x=480.
+	if a.vibe.typing and spot.x<480. and spot.y>220.:spot.x=480.
+	if not a.vibe.typing and spot.x<391. and spot.y>467.:spot.x=391.
 	var r:=24.+2.*cos(h.clock*6.)
 	for stroke in [true,false]:
 		var color:=INK if stroke else CYAN

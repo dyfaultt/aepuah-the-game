@@ -54,13 +54,13 @@ func busy() -> bool:
 func _range() -> float:
 	return actor.power(1, "Target range") * actor.gear.reach()
 
-func ready(slot: int, wait := 0.) -> bool:
+func ready(slot: int, wait := 0., heading := Vector3.ZERO) -> bool:
 	# Check geometry when a queued move commits. An earlier check would
 	# reject a valid weave if a target steps into reach during the windup.
 	if wait > 0.: return true
 	var v = actor.vibe
 	if slot == 0:
-		if _blink_end().is_finite(): return true
+		if _blink_end(heading).is_finite(): return true
 		if actor.human: v.say("Path blocked", .72)
 		return false
 	if slot == 1:
@@ -70,14 +70,14 @@ func ready(slot: int, wait := 0.) -> bool:
 		return false
 	return true
 
-func activate(slot: int) -> bool:
+func activate(slot: int, heading := Vector3.ZERO) -> bool:
 	var a = actor
 	if slot == 2:
 		_start_night()
 		return true # R shares the game's regular meter and cast animation
 	var dest := Vector3.ZERO
 	if slot == 0:
-		dest = _blink_end()
+		dest = _blink_end(heading)
 		if not dest.is_finite(): return false
 		a.cds[0] = (11. - a.levels[0]) / a.gear.stats
 	else:
@@ -114,13 +114,21 @@ func update(dt: float):
 
 # Cut & Paste ----------------------------------------------------------------
 
-func _blink_end() -> Vector3:
+func blink_heading() -> Vector3:
+	var input: Vector3 = actor.flat(actor.walk)
+	return input.normalized() if input.length() > .14 else -actor.flat(actor.facing).normalized()
+
+func _blink_end(heading := Vector3.ZERO) -> Vector3:
 	var a = actor
-	var dir: Vector3 = a.walk if a.walk.length() > .14 else -a.facing
-	dir = a.flat(dir).normalized()
-	var end: Vector3 = a.position + dir * a.power(0, "Distance")
-	end.x = clampf(end.x, -a.arena.LIMIT, a.arena.LIMIT)
-	end.z = clampf(end.z, -a.arena.LIMIT, a.arena.LIMIT)
+	var dir: Vector3 = heading if heading != Vector3.ZERO else blink_heading()
+	# Shorten the same ray at the arena edge so a diagonal never turns.
+	var distance: float = a.power(0, "Distance")
+	for axis in [Vector3.AXIS_X, Vector3.AXIS_Z]:
+		if absf(dir[axis]) > .00001:
+			var edge: float = signf(dir[axis]) * a.arena.LIMIT
+			distance = minf(distance, (edge - a.position[axis]) / dir[axis])
+	if distance < .5: return Vector3.INF
+	var end: Vector3 = a.position + dir * distance
 	# Sweep the fighter's entire capsule along the route. A camera ray
 	# would let the player tunnel through low ledges or narrow gaps.
 	var hit := KinematicCollision3D.new()
@@ -147,7 +155,7 @@ func _blink(to: Vector3):
 	var a = actor
 	var origin: Vector3 = a.position
 	_move(to, false)
-	var radius: float = (.5 * a.levels[0] + 2.5) * a.gear.reach()
+	var radius: float = (.5 * a.levels[0] + 3.5) * a.gear.reach()
 	var touched := []
 	for point: Vector3 in [origin, to]:
 		a.fx.ring(point, radius, AMBER, .39, false, true)
@@ -315,12 +323,12 @@ func _night_step(dt: float):
 	if _infection: sub_pos[2] = _socket(_infection)
 	if _hunter: _pursuit(dt)
 	if minf(minf(_shot, _intercept), minf(_virus, _pursue)) > 0.: return
-	var enemy = v.nearest(14. * a.gear.reach())
+	var enemy = v.nearest(24. * a.gear.reach())
 	if _shot <= 0.:
 		_shot = a.power(2, "Turret interval") if enemy else .12
 		if enemy and v.hp[1] > 0.: _zap(v.pos[1], enemy, a.power(2, "Turret damage"))
 	if _intercept <= 0.:
-		var close = a.arena.closest(a, 3.1) if sub_hp[0] > 0. else null
+		var close = a.arena.closest(a, 5.) if sub_hp[0] > 0. else null
 		_intercept = 1.9 if close else .12
 		if close:
 			var delta: Vector3 = a.flat(close.position - a.position).normalized()

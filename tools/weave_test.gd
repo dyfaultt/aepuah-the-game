@@ -102,7 +102,7 @@ func full_string(kind:int,slot:int,pad:bool):
 	if kind==3 and slot==2:
 		step(75)
 		attack(pad,false)
-		expect(p.model.prior=="lounge",label+" recline after prompt")
+		expect(p.model.prior=="command" and p.model.vibe_chair and p.model.position.y>.2,label+" hovering chair after prompt")
 		expect(not p.queued and p.hitting<=0. and p.sequence==1 and p.ult>0.,label+" hand off to agents")
 		return
 	if kind==0 and slot==0:

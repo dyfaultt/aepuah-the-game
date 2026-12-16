@@ -15,19 +15,27 @@ func check(ok:bool,label:String):
 		failed.append(label)
 		push_error(label)
 
-func key(code:int,down:=true):
+func key(code:int,down:=true,physical:=false):
 	var e:=InputEventKey.new()
 	e.pressed=down
 	e.physical_keycode=code
 	e.keycode=code
 	if code>=KEY_A and code<=KEY_Z:e.unicode=code+32
 	game.survey=false
-	game._input(e)
+	if physical:
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+	else:game._input(e)
 	game.survey=true
 
 func press(code:int):
 	key(code)
 	key(code,false)
+
+func held_blink(direction:int):
+	key(direction,true,true)
+	press(KEY_Q)
+	key(direction,false,true)
 
 func command(value:String,send:=true):
 	press(KEY_X)
@@ -58,6 +66,10 @@ func run():
 	advance(6)
 	check(a.kind==3 and v.hp==[25.,25.] and a.charge==100.,"lab starts fully charged")
 	var at:Vector3=a.position
+	held_blink(KEY_W)
+	check(a.position.z<at.z-.5 and a.cds[0]>0.,"W + Q travels forward from the lab spawn")
+	fresh()
+	at=a.position
 	command("shielp")
 	check(v.typing and v.error!="" and v.cooldown==0.,"mistake can be corrected without cost")
 	press(KEY_BACKSPACE)
@@ -168,10 +180,9 @@ func run():
 	a.gear.use_active()
 	check(not a.gear.flight.on,"cannot start cape flight from throne")
 	a.gear.active=""
-	# Simulate a held right stick direction. A bare Q from here would aim
-	# backwards into the wall beside the lab.
-	a.cast(0)
-	check(a.cds[0]>0. and a.ult>0.,"Q works in chair")
+	at=a.position
+	held_blink(KEY_D)
+	check(a.position.x>at.x+.5 and a.cds[0]>0. and a.ult>0.,"D + Q blinks the chair to the right")
 	check(v.cue=="blink" and a.model.vibe_chair,"blink keeps chair presentation")
 	v.damage(4,13.)
 	advance(15)

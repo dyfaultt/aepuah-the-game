@@ -48,7 +48,7 @@ Use **core rules** as the default for ordinary changes. A request to tune damage
 ### What counts toward the limit
 
 - **Count the available actions.** A contextual branch belongs to the original slot when it shares that slot's input, identity and upgrade choice. Dylan J's tap grapple has its own short timer, while holding the same button spends web starts. Both are part of Web Swing.
-- **Dylan M trades safety for delegation.** He must stand still and type `shield`, `seek` or `attack` while the fight continues. Damage interrupts entry. His assistants are physical targets, and assigning one to a task reduces his basic attack strength. Prompt Engineering has no chapter upgrade. The tap and hold follow-ups to Remote Access share the F slot and its cooldown.
+- **Dylan M trades safety for delegation.** He must stand still and type `shield`, `seek` or `attack` while the fight continues. Damage interrupts entry. Opponents can knock out either assistant. Each basic attack checks availability as it starts. One free assistant preserves the full 8–12 m reach but deals 70% damage. With both busy or offline, the HUD shows **WEAK MELEE** and Dylan switches to 1.8–2.1 m laptop swings. Prompt Engineering has no chapter upgrade. The tap and hold follow-ups to Remote Access share the F slot and its cooldown.
 - **Count basic moves separately from impacts.** An area attack can hit several rivals. A pet can hit after its owner misses. An ability can land between beats. None creates a fifth basic attack.
 - **Keep ordinary movement and defense available to every playable character.** Walking, sprinting, jumping, mantling, rolling, air dashing, guarding and parrying are shared systems. A character may interact with them in a distinctive way.
 - **Keep equipment in the inventory.** A cape uses the shared active-item input. A pet, passive, heal, timed effect or summoned helper occupies its existing category. Giving a hero a permanent independent cast through an item key would change the kit even if the HUD still displayed three power cards.
@@ -61,7 +61,7 @@ Use **core rules** as the default for ordinary changes. A request to tune damage
 | Dylan J | Close a gap, turn a grounded hit into an aerial chase and use scenery to leave | Deny the approach with cover, contest the first strike, or save an air dash for the end of the link |
 | Iggy | Control spacing with a wave and decoy, then move one exposed opponent across the arena | Break sight, move under cover or time a dodge with the landing after three heel clicks |
 | Braeden | Make a chosen area expensive to occupy, then threaten two places at once | Step outside the visible clouds, change elevation or put cover between the fighter and the source |
-| Dylan M | Send Codex after a rival, choose when to silence or swap, then use Claude to escape | Interrupt typing, dodge Codex as he arrives or knock out an assistant. Watch both ends of the blink. |
+| Dylan M | Send Codex after a rival, choose when to silence or swap, then blink to chase or escape | Interrupt typing, dodge Codex as he arrives or knock out an assistant. Watch both ends of the blink. |
 
 Use the [full character sheet](docs/CHARACTERS.md) when changing the roster. It contains all sixteen playable basics, the four rookie basics, the twelve named powers and their levels.
 
@@ -115,6 +115,7 @@ Movement gives the player three ways to handle pressure. Close distance to conte
 - A normal roll costs 22 stamina. An air dash costs 18 and has one use before a grounded reset. A normal jump costs 9. The first avoided hit during a dodge pays a reward once.
 - Only manually controlled players initiate mantles. A mantle needs a reachable lip, headroom and a clear path for the fighter's actual capsule. Test the top and both sides of an obstruction. A pose that clears the edge while the body clips the roof is a failed route.
 - Web Swing attaches to a valid point on scenery. A grapple tracks a qualified rival. Keep target selection, camera marks, line of sight and release behavior consistent. Releasing the button during pause or an upgrade must not leave a pending cast.
+- Dylan M’s Cut & Paste uses the movement direction held when Q is pressed. With no movement input he blinks backward. Test forward, reverse and diagonal movement on open ground and near cover. Queue Q during a basic, release movement before the blink fires and verify that Dylan keeps the original direction. At levels 1–3, travel reaches 14 / 17 / 20 m and each endpoint has a 4 / 4.5 / 5 m damage radius.
 - A hit or interruption can occur during a traversal action. Exercise cancellation, landing and an immediate second input. Check a low ceiling, a sloped surface and an open street.
 - Camera and effects can change to improve visibility. Keep the player, threat, intended target and escape direction legible. Compare first-person, chase camera, close interiors and the ordinary fighting distance.
 

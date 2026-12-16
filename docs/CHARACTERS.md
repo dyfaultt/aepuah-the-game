@@ -29,7 +29,7 @@ The numbered roster choices 1–4 map to `kind` values 0–3. Keep the same orde
 
 ## Basic attacks
 
-These are the base player values in [`melee.gd`](../game/melee.gd). Duration covers a full beat. Reach measures to the **far edge**. Arc angles are half-angles, line widths are half-widths and circle sizes are radii. A circle’s center sits `reach − radius` meters forward. For example, Deploy centers 3.63 m ahead, while Curtain Call centers on Iggy.
+These are the base player values in [`melee.gd`](../game/melee.gd). Duration covers a full beat. Reach measures to the **far edge**. Arc angles are half-angles, line widths are half-widths and circle sizes are radii. A circle’s center sits `reach − radius` meters forward. For example, Output centers 4.5 m ahead of Dylan M and Deploy centers 6 m ahead, while Curtain Call centers on Iggy.
 
 | Fighter | Beat | Move | Duration (s) | Damage | Reach (m) | Shape |
 | --- | ---: | --- | ---: | ---: | ---: | --- |
@@ -45,10 +45,10 @@ These are the base player values in [`melee.gd`](../game/melee.gd). Duration cov
 | Braeden | 2 | Funk Cloud | 0.41 | 12 | 2.53 | Circle 2.53 m |
 | Braeden | 3 | Tilt Kick | 0.49 | 15 | 2.94 | Line 0.80 m |
 | Braeden | 4 | Rage Quit | 0.68 | 25 | 4.75 | Circle 2.20 m |
-| Dylan M | 1 | Input | 0.36 | 10 | 4.55 | Line 0.58 m |
-| Dylan M | 2 | Output | 0.40 | 11 | 4.96 | Circle 2.03 m |
-| Dylan M | 3 | Recompile | 0.46 | 15 | 6.20 | Line 0.81 m |
-| Dylan M | 4 | Deploy | 0.63 | 22 | 6.55 | Circle 2.92 m |
+| Dylan M | 1 | Input | 0.36 | 10 | 8.00 | Line 0.95 m |
+| Dylan M | 2 | Output | 0.40 | 11 | 9.00 | Circle 4.50 m |
+| Dylan M | 3 | Recompile | 0.46 | 15 | 11.00 | Line 1.30 m |
+| Dylan M | 4 | Deploy | 0.63 | 22 | 12.00 | Circle 6.00 m |
 | Rookie | 1 | Jab | 0.42 | 10 | 1.84 | Arc 37° |
 | Rookie | 2 | Cross | 0.46 | 12 | 2.10 | Line 0.66 m |
 | Rookie | 3 | Hook | 0.51 | 14 | 2.09 | Arc 54° |
@@ -108,7 +108,15 @@ Cloud ticks require clear sight and a height difference of at most 1.24 m. They 
 
 **The Vibe Coder** delegates to two targetable symbols. Claude (orange) and Codex (blue) each have **25 HP** and reboot after **5 s**. A knocked-out assistant cannot respond to commands or use its power. An assistant already chasing or fetching also cannot take another assignment.
 
-**Input / Output.** Basics automatically aim at a visible opponent in range, favoring a recent target for 2.4 s. With one assistant available, Dylan deals 70% of the listed base damage. With neither available, he swings his laptop. Tap, Clack, Crack and Close Lid use the same timing and stamina as his four normal beats, with 6 / 7 / 8 / 12 damage and 1.8 / 1.9 / 2 / 2.1 m of reach.
+**Basic attacks.** Dylan automatically aims at a visible opponent in range, favoring a recent target for 2.4 s. Each beat checks how many assistants are free when it starts.
+
+| Free assistants | Attack | Maximum reach by beat | Base damage by beat |
+| --- | --- | --- | --- |
+| Both | Input → Output → Recompile → Deploy | 8 / 9 / 11 / 12 m | 10 / 11 / 15 / 22 |
+| One | The same four attacks at 70% damage | 8 / 9 / 11 / 12 m | 7 / 7.7 / 10.5 / 15.4 |
+| Neither | Tap → Clack → Crack → Close Lid | 1.8 / 1.9 / 2 / 2.1 m | 6 / 7 / 8 / 12 |
+
+Outside Night Shift, the HUD shows **100% DMG** with two free assistants and **70% DMG** with one. If both are busy or offline, **WEAK MELEE** shows the laptop opener’s reach. The weaker swings keep the same timing and stamina costs. A Q or F cooldown alone leaves the assistant available for basics.
 
 #### Prompt Engineering
 
@@ -117,16 +125,16 @@ Press **X** during combat to open the laptop. Dylan stands still while you type.
 | Command | Assistant | Result |
 | --- | --- | --- |
 | `shield` | Claude | Block one hit for up to 6 s, including its damage, knockback and stun. It can stop Triple Twister at pickup. It cannot stack or prevent fines. |
-| `seek` | Either free assistant, Claude first | Fetch the nearest eligible, visible pickup within 20 m. Press **E** to claim it on delivery. See [claim rules](MATCH_RULES.md#how-a-claim-works). |
-| `attack` | Codex | Pursue a visible opponent within 15 m for up to 3 s. Each of three contacts deals 6 damage. Losing sight or losing the target ends the pursuit. |
+| `seek` | Either free assistant, Claude first | Fetch the nearest eligible, visible pickup within 34 m. Press **E** to claim it on delivery. See [claim rules](MATCH_RULES.md#how-a-claim-works). |
+| `attack` | Codex | Pursue a visible opponent within 26 m for up to 3 s. Each of three contacts deals 6 damage. Losing sight or losing the target ends the pursuit. |
 
 #### Combat powers
 
 | Slot | Base values | Behavior |
 | --- | --- | --- |
-| Q · Cut & Paste | 6 / 7 / 8 m, 10 / 9 / 8 s cooldown, 0.18 s immunity | Blink in the movement direction or backward at rest, including in midair. Departure and arrival each deal 8 / 10 / 12 damage within 3 / 3.5 / 4 m. Solid scenery shortens the blink. Under 0.5 m of clear travel cancels it for free. |
-| F · Remote Access | 15 / 18 / 21 m range, 4 / 5 / 6 damage per second for 5 s | Codex attaches to a visible opponent and tracks them through cover. Recast to end the infection early. The 12 / 11 / 10 s cooldown starts on recall. |
-| R · Night Shift | 8 s, 14 m turret range, 4 / 5 / 6 damage per shot every 1 / 0.9 / 0.8 s | Six agents work while Dylan steers his hovering throne. Q remains available. Activation ends the basic sequence. |
+| Q · Cut & Paste | 14 / 17 / 20 m, 10 / 9 / 8 s cooldown, 0.18 s immunity | Dylan blinks in the direction held when you press Q or LB, including diagonals. A queued blink keeps that direction even if you release movement. With no movement input he blinks backward. Both work in midair. Each endpoint deals 8 / 10 / 12 damage in a 4 / 4.5 / 5 m radius. Solid scenery shortens the blink. Under 0.5 m of clear travel cancels it for free. |
+| F · Remote Access | 26 / 31 / 36 m range, 4 / 5 / 6 damage per second for 5 s | Codex attaches to a visible opponent and tracks them through cover. Recast to end the infection early. The 12 / 11 / 10 s cooldown starts on recall. |
+| R · Night Shift | 8 s, 24 m turret range, 4 / 5 / 6 damage per shot every 1 / 0.9 / 0.8 s | Six agents work while Dylan steers his hovering throne. Q remains available. Activation ends the basic sequence. |
 
 **After Codex attaches**, wait for all five ticks or use one of these two follow-ups. Both end the infection.
 
@@ -135,7 +143,7 @@ Press **X** during combat to open the laptop. Dylan stands still while you type.
 
 **Defending against F.** No target means no launch or cooldown. Once Codex launches, dodge at contact or break sight during the 0.20–0.45 s flight to force a miss. A committed miss, target loss or Codex knockout starts the normal recall cooldown. Once attached, Codex can be hit by the host’s basic attacks.
 
-**Agent orchestration.** Dylan rises on a powered throne. The lift is visual. He remains grounded and vulnerable, and jumping and cape flight are unavailable during the shift. Night Shift requires both main assistants online and a full meter. Finish a courier job, `attack` or outbound F first, and land if using a cape. An attached infection can pass straight to a subagent. Claude grants a single-hit shield lasting up to 3 s, with at least 4 s between grants. Codex runs the turret. Four helpers with 12 HP each intercept nearby rivals, fetch loot, infect an opponent and pursue a target. A defeated helper stays down for the rest of that ultimate.
+**Agent orchestration.** Dylan rises on a powered throne. The lift is visual. He remains grounded and vulnerable, and jumping and cape flight are unavailable during the shift. Night Shift requires both main assistants online and a full meter. Finish a courier job, `attack` or outbound F first, and land if using a cape. An attached infection can pass straight to a subagent. Claude grants a single-hit shield lasting up to 3 s, with at least 4 s between grants. Codex fires at visible rivals within 24 m. Four helpers with 12 HP each intercept rivals within 5 m, fetch loot within 34 m, infect an opponent and pursue a target. A defeated helper stays down for the rest of that ultimate.
 
 Only Cut & Paste can spend the normal manual power extension. If both bursts catch the same opponent they can both deal damage, but only one counts toward the chain. Prompt attacks, infection ticks and Night Shift jobs never extend it. See [assistant state](../game/vibe_coder.gd) and [power resolution](../game/vibe_powers.gd).
 

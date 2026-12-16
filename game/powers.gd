@@ -20,8 +20,8 @@ const STATS=[
 		{"Damage":["",18,24,30],"Stun":["s",.34,.55,.8]},
 		{"Duration":["s",8,10,12],"Damage per tick":["",6,8,10]}
 	],[
-		{"Distance":[" m",6,7,8],"Burst damage":["",8,10,12]},
-		{"Target range":[" m",15,18,21],"Damage per tick":["",4,5,6]},
+		{"Distance":[" m",14,17,20],"Burst damage":["",8,10,12]},
+		{"Target range":[" m",26,31,36],"Damage per tick":["",4,5,6]},
 		{"Turret interval":["s",1,.9,.8],"Turret damage":["",4,5,6]}
 	]
 ]
