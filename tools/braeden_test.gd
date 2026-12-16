@@ -2,6 +2,12 @@ extends SceneTree
 ## Real fighter, targeting, collision and damage regression for both Braeden forms.
 ## Run --headless --path game --fixed-fps 60 --script ../tools/braeden_test.gd.
 const MOVES=preload("res://melee.gd")
+class PreviewProbe:
+	extends "res://braeden_combat.gd"
+	var queries:=0
+	func teleport_preview()->Dictionary:
+		queries+=1
+		return super.teleport_preview()
 var game
 var p
 var target
@@ -283,11 +289,11 @@ func cyclone():
 	transform()
 	p.hp=40.
 	var origin:Vector3=p.position
-	foe(target,Vector3.FORWARD*8.)
+	foe(target,Vector3.FORWARD*12.)
 	p.cast(1)
 	near(p.position.distance_to(origin),0.,"Cyclone Shift telegraphs before teleporting")
 	step(35)
-	expect(p.position.distance_to(origin)>3. and p.position.distance_to(origin)<=8.4,"Cyclone Shift respects blink range")
+	expect(p.position.distance_to(origin)>3. and p.position.distance_to(origin)<=12.4,"Cyclone Shift respects its increased blink range")
 	expect(target.hp<100.,"arrival explosion damages nearby enemies")
 	near(p.hp,40.+(100.-target.hp)*.18,"arrival explosion heals from its direct damage")
 	expect(p.braeden.shell_left>0.,"departure leaves a short lived swarm")
@@ -398,7 +404,7 @@ func teleport_previews():
 	transform()
 	preview=p.braeden.teleport_preview()
 	expect(preview.valid and preview.ready and preview.swarm and not preview.swap,"swarm preview advertises the aimed blink")
-	near(float(preview.range),8.,"swarm preview exposes the actual level-one blink range")
+	near(float(preview.range),12.,"swarm preview exposes the increased level-one blink range")
 	near(float(preview.radius),3.4,"swarm preview exposes arrival explosion radius")
 	p.walk=Vector3.LEFT
 	step(12)
@@ -442,42 +448,118 @@ func teleport_previews():
 		preview=p.braeden.teleport_preview()
 		expect(preview.valid and not preview.ready,"guarded player sees destination but cannot cast "+str(swarm_mode))
 
+func teleport_levels():
+	for swarm_mode in [false,true]:
+		for level in range(1,4):
+			start()
+			p.position=game.campus.position+Vector3(0.,.05,40.)
+			p.velocity=Vector3.ZERO
+			step(6)
+			if swarm_mode:transform()
+			p.levels[1]=level
+			var expected:float=([12.,15.,18.] if swarm_mode else [18.,21.,24.])[level-1]
+			var origin:Vector3=p.position
+			var preview:Dictionary=p.braeden.teleport_preview()
+			var label:="swarm" if swarm_mode else "normal"
+			label+=" level "+str(level)
+			expect(preview.valid and preview.ready,"open lane supports longer F range: "+label)
+			near(preview.range,expected,"new F maximum range: "+label)
+			near(p.flat(preview.point-origin).length(),expected,"preview reaches the new distance: "+label)
+			p.cast(1)
+			if swarm_mode:step(14)
+			var actual:Vector3=p.position if swarm_mode else p.last_can
+			near(p.flat(actual-origin).length(),expected,"F actually reaches the new distance: "+label)
+			near(p.flat(actual-preview.point).length(),0.,"longer F still agrees with its preview: "+label)
+
 func teleport_display():
 	start()
 	var readout=game.fx.action_fx.readout
 	readout.reset()
+	var original=p.braeden
+	var probe:=PreviewProbe.new()
+	probe.reset(p)
+	p.braeden=probe
+	for i in 12:readout.advance(game.fx.action_fx,.1)
+	expect(not readout.teleport.active and not readout.visible,"idle combat displays no teleport cue")
+	expect(probe.queries==0,"idle display performs no teleport destination queries")
+	p.braeden=original
+	p.cast(1)
 	readout.advance(game.fx.action_fx,0.)
-	expect(readout.teleport.active and readout.visible,"teleport reticle remains visible without a nearby opponent")
-	var cached:Vector3=readout.teleport.preview.point
+	expect(readout.teleport.active and readout.visible,"pressing F shows the brief placement cue")
+	expect(readout.teleport.preview.valid and readout.teleport.preview.ready,"accepted normal F cue uses the success color")
+	var committed:Vector3=p.last_can
+	near(readout.teleport.preview.point.distance_to(committed),0.,"normal F cue marks the actual placed cloud",.001)
 	p.position+=Vector3.RIGHT
-	readout.advance(game.fx.action_fx,.02)
-	expect(readout.teleport.preview.point==cached,"reticle throttles expensive collision queries inside its cache interval")
-	readout.advance(game.fx.action_fx,.11)
-	expect(readout.teleport.preview.point.distance_to(cached)>.5,"reticle refreshes moving placement on its next interval")
+	p.facing=Vector3.RIGHT
+	readout.advance(game.fx.action_fx,.1)
+	near(readout.teleport.preview.point.distance_to(committed),0.,"brief cue stays at its event destination while the player moves",.001)
+	readout.advance(game.fx.action_fx,.6)
+	expect(not readout.teleport.active and not readout.visible,"brief cue disappears after its lifetime")
+	step(26)
+	p.cast(1)
+	readout.advance(game.fx.action_fx,0.)
+	expect(readout.teleport.active and readout.teleport.preview.valid and readout.teleport.preview.ready,"accepted swap cue stays green despite the original placement cooldown")
+	near(readout.teleport.preview.point.distance_to(p.position),0.,"swap event cue matches its landing point",.001)
+
+	start()
+	readout.reset()
+	p.cds[1]=3.
+	var casts:float=p.stats.casts
+	p.cast(1)
+	readout.advance(game.fx.action_fx,0.)
+	expect(readout.teleport.active and not readout.teleport.preview.ready,"F attempted during cooldown shows a brief amber cue")
+	expect(p.stats.casts==casts,"rejected attempt cue spends no cast")
+	readout.advance(game.fx.action_fx,.7)
+	expect(not readout.teleport.active,"rejected attempt cue also expires")
+	start()
+	readout.reset()
+	wall.position=p.position+Vector3(0.,1.5,-.48)
+	wall.force_update_transform()
+	p.cast(1)
+	readout.advance(game.fx.action_fx,0.)
+	expect(readout.teleport.active and not readout.teleport.preview.valid,"blocked F shows a brief amber destination marker")
+
+	start()
+	transform()
+	readout.reset()
+	readout.advance(game.fx.action_fx,0.)
+	expect(not readout.teleport.active,"idle swarm form also has no teleport marker")
+	p.cast(1)
+	readout.advance(game.fx.action_fx,0.)
+	expect(readout.teleport.active and readout.teleport.preview.valid and readout.teleport.preview.ready,"accepted swarm blink cue uses the success color during windup")
+	committed=p.braeden.prepared
+	p.walk=Vector3.RIGHT
+	p.facing=Vector3.LEFT
+	step(4)
+	near(readout.teleport.preview.point.distance_to(committed),0.,"pending blink cue stays at the committed point while moving",.001)
+	p.walk=Vector3.ZERO
+	step(16)
+	expect(readout.teleport.active,"blink cue survives its short windup and arrival")
+	near(readout.teleport.preview.point.distance_to(committed),0.,"arrival does not shift the cue to the next possible blink",.001)
+	readout.advance(game.fx.action_fx,.7)
+	expect(not readout.teleport.active,"swarm blink cue expires after the event")
+
+	start()
+	readout.reset()
+	p.cast(1)
+	readout.advance(game.fx.action_fx,0.)
 	game.set_mode("pause")
 	readout._process(0.)
 	expect(not readout.teleport.active and not readout.visible,"pause hides the live destination cue")
 	game.set_mode("game")
 	readout.advance(game.fx.action_fx,0.)
-	expect(readout.teleport.active,"returning to combat restores destination cue")
+	expect(not readout.teleport.active,"resume does not recreate an old teleport cue")
+	start()
+	p.cast(1)
+	readout.advance(game.fx.action_fx,0.)
 	p.alive=false
 	readout._process(0.)
 	expect(not readout.teleport.active,"dead fighters have no teleport cue")
 	start()
-	readout.reset()
-	readout.advance(game.fx.action_fx,0.)
 	p.cast(1)
 	readout.advance(game.fx.action_fx,0.)
-	expect(readout.teleport.preview.swap,"placing a cloud immediately changes the cue to a swap")
-	start()
-	transform()
 	readout.reset()
-	readout.advance(game.fx.action_fx,0.)
-	p.position+=Vector3.RIGHT
-	p.cast(1)
-	readout.advance(game.fx.action_fx,0.)
-	expect(str(readout.teleport.preview.reason)=="BLINKING","cast commit immediately changes the cached cue to windup")
-	near(readout.teleport.preview.point.distance_to(p.braeden.prepared),0.,"cached cue agrees with blink committed between refreshes",.001)
+	expect(not readout.teleport.active and readout.teleport.preview.is_empty(),"round readout reset clears the cue and snapshot")
 	var other=game.actor_pool[0]
 	readout.teleport.advance(other,0.)
 	expect(not readout.teleport.active,"other heroes have no Braeden teleport marker")
@@ -571,6 +653,7 @@ func run():
 		return
 	if "--reticle-only" in OS.get_cmdline_user_args():
 		teleport_previews()
+		teleport_levels()
 		teleport_display()
 		print("BRAEDEN TELEPORT CHECKS ",checks," failed ",errors)
 		game.queue_free()
@@ -588,6 +671,7 @@ func run():
 	cyclone()
 	defensive_and_reset()
 	teleport_previews()
+	teleport_levels()
 	teleport_display()
 	print("BRAEDEN CHECKS ",checks," failed ",errors)
 	game.queue_free()

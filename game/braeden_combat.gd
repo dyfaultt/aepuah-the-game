@@ -105,6 +105,16 @@ func ready(slot:int,wait:float)->bool:
 func swarm_stat(slot:int,label:String)->float:
 	return fighter.POWERS.BRAEDEN_SWARM_STATS[slot][label][fighter.levels[slot]]
 
+func show_teleport(committed:=false):
+	if not fighter.human or fighter.arena.autoplay:return
+	var preview:=teleport_preview()
+	if committed and prepared.is_finite():
+		preview.point=prepared
+		preview.valid=true
+		preview.ready=true
+		preview.reason=""
+	fighter.fx.action_fx.readout.teleport.show_preview(fighter,preview,.55)
+
 func teleport_preview()->Dictionary:
 	if not is_instance_valid(fighter) or fighter.kind!=2 or not fighter.active():return {}
 	var swarm:bool=fighter.is_swarm()
@@ -178,6 +188,7 @@ func aim_point(reach:float,blink:bool)->Vector3:
 	return point
 
 func activate(slot:int):
+	if slot==1:show_teleport(true)
 	if slot==2:
 		normal_cds=fighter.cds.duplicate()
 		fighter.cds=[0.,0.]

@@ -102,21 +102,21 @@ The [heel animation](../game/style_iggy.gd) and [Twister simulation](../game/igg
 | Slot | Base values | Behavior |
 | --- | --- | --- |
 | Q · Personal Space | 14 s cooldown, 5.2 / 6.5 / 8 m radius, 5 / 6 / 7 s duration | Activate damage around Braeden and his placed F cloud: 6 damage every 0.44 s, bypassing normal guard. Overlap deals one tick per target. |
-| F · Funk Double | 10 s cooldown, 8 / 9 / 10 s cloud life, 12 / 14 / 16 m placement range | Place a second cloud, then recast once to exchange positions with it. Cooldown starts on placement; the swap remains available during cooldown and preserves the cloud's remaining lifetime. |
+| F · Funk Double | 10 s cooldown, 8 / 9 / 10 s cloud life, 18 / 21 / 24 m placement and swap range | Place a second cloud, then recast once to exchange positions with it. Cooldown starts on placement; the swap remains available during cooldown and preserves the cloud's remaining lifetime. |
 | R · Lord of the Flies | 20 s at every level, 18 / 22 / 26% lifesteal | Become a humanoid swarm of flies. Replace the basic chain, Q, F and normal passive for the duration. |
 
 **Normal passive · Funk Buildup.** Clean basic hits add one Funk stack. Normal clouds also add one, at most once per second per target across both clouds. Stacks cap at three and expire after 5 s without an application. At three stacks, the **next clean basic hit** consumes all three for **18 bonus damage**, without applying a new stack on that hit. Cloud ticks never consume stacks. Visible flies trail an affected target. Combat retains the original three ability tiles, with cooldowns, the ultimate timer and the F swap indicator.
 
 Cloud ticks require clear sight and a height difference of at most 1.24 m. They cannot refresh a combo. Upgrading Q also updates an active cloud. A swap is movement, not an invulnerability or invisibility effect.
 
-**F destination cue.** A dashed range arc and route lead to a ground crosshair at the actual placement, swap or blink destination, even without an enemy nearby. Mint and white mean the destination is clear and the ability is ready; amber marks a blocked, out-of-range or unavailable action and gives the reason beside the marker. Its F/RB label shows distance and maximum range. Swarm F also outlines its arrival blast. An off-screen swap cloud gets a compact edge chevron with the same distance and readiness information. These cues follow the destination and do not add a combat HUD panel.
+**F destination cue.** Using F/RB briefly shows a small ground ring at the placement, swap or blink destination, fading after 0.55 s. Mint marks a ready or accepted action; amber marks an unavailable attempt. The cue stays hidden during ordinary movement and cooldowns. It has no distance text, guide lines or extra HUD panel.
 
 **Swarm form.** Lord of the Flies changes Braeden's visible body and uses **Fly Claw → Wing Sweep → Brood Rush → Devour**. Stamina costs and defender escape rules remain the same. The transformation clears the normal cloud and swap anchor and makes the swarm Q/F available. Each form retains its own cooldowns; normal cooldowns keep counting down during the transformation. Ending the form clears leftover swarm effects and pending swarm actions before returning to the normal kit.
 
 | Swarm slot | Base values | Behavior |
 | --- | --- | --- |
 | Q · Hive Spear | 6 s cooldown, 14 / 16 / 18 m range, 26 / 32 / 38 damage | Project a spear of flies along the aimed attack. |
-| F · Cyclone Shift | 7 s cooldown, 8 / 10 / 12 m blink range, 28 / 34 / 40 arrival damage | Blink and burst in a 3.4 m radius at arrival. Leave a small swarm at departure for 3 s: 2.5 m radius, 4 damage every 0.44 s. |
+| F · Cyclone Shift | 7 s cooldown, 12 / 15 / 18 m blink range, 28 / 34 / 40 arrival damage | Blink and burst in a 3.4 m radius at arrival. Leave a small swarm at departure for 3 s: 2.5 m radius, 4 damage every 0.44 s. |
 
 **Swarm passive · Lifesteal.** Restore 18 / 22 / 26% of actual direct damage dealt by swarm basics, Hive Spear and Cyclone Shift's arrival blast. For a hit affecting several enemies, the largest damage contribution heals at the full rate and the remaining victims contribute at 25% of that rate. Only HP actually removed counts: prevented damage and overkill add no healing. Residual swarms and other automatic damage grant no lifesteal and cannot extend the hit chain. For example, at level 1, a direct attack that removes 20 HP from one victim and 20 HP from another heals **4.5 HP**: `20 × 0.18 + 20 × 0.18 × 0.25`.
 

@@ -886,6 +886,7 @@ func _prepare_cast(slot:int)->bool:
 
 func cast(slot:int):
 	if kind>=4 or slot<0 or slot>2 or not active():return
+	if kind==2 and slot==1:braeden.show_teleport()
 	if item_busy() or guard or landing or dodge>0. or stun>.25:return
 	if duel.active:
 		if slot==1:duel.buffer_leg(self)
