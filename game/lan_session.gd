@@ -1,5 +1,5 @@
 extends Node
-## One host and three clients. Only the host assigns heroes, changes the
+## One host and up to three clients. Only the host assigns heroes, changes the
 ## lobby/round state or publishes snapshots. Clients send controls, never IDs.
 signal changed()
 signal started()
@@ -10,7 +10,7 @@ signal snapshot_received(data:Dictionary)
 const PORT:=28404
 const Controls=preload("res://lan_input.gd")
 const CAPACITY:=4
-const PROTOCOL:=3
+const PROTOCOL:=4
 const TIMEOUT_MS:=9000
 const JOIN_ERROR:="Can't reach that room. Check that you're on the same Wi-Fi and using the same game build."
 
@@ -22,6 +22,7 @@ var players:Dictionary={}
 var local_id:=0
 var hosting:=false
 
+var _port:=38584 if isolated_test() else PORT
 var _peer:ENetMultiplayerPeer
 var _preferred:=0
 var _deadline:=0
@@ -29,6 +30,10 @@ var _pending:Dictionary={}
 var _round_id:=0
 var _snapshot_id:=0
 var _leaving:=false
+
+# Headless regression runs must not join or displace a live game on this computer.
+static func isolated_test()->bool:
+	return DisplayServer.get_name()=="headless" and OS.get_environment("AEPUAH_LAN_TEST")=="1"
 
 func _ready():
 	multiplayer.server_relay=false
@@ -52,13 +57,14 @@ func _local_address()->String:
 func host(preferred:int=0):
 	if state!="offline":return
 	_peer=ENetMultiplayerPeer.new()
-	if _peer.create_server(PORT,CAPACITY-1)!=OK:
+	if isolated_test():_peer.set_bind_ip("127.0.0.1")
+	if _peer.create_server(_port,CAPACITY-1)!=OK:
 		_close("Could not host. Is another game open?")
 		return
 	multiplayer.multiplayer_peer=_peer
 	hosting=true
 	local_id=1
-	address=_local_address()
+	address="127.0.0.1" if isolated_test() else _local_address()
 	room_name="ORANGE %03d"%randi_range(100,999)
 	players[local_id]={"hero":clampi(preferred,0,CAPACITY-1),"ready":false}
 	state="lobby"
@@ -73,7 +79,7 @@ func join_host(ip:String,preferred:int=0):
 		_close("Enter the host's IP address.")
 		return
 	_peer=ENetMultiplayerPeer.new()
-	if _peer.create_client(ip,PORT)!=OK:
+	if _peer.create_client(ip,_port)!=OK:
 		_close(JOIN_ERROR)
 		return
 	state="connecting"
@@ -124,6 +130,10 @@ func _lost_host():
 
 func _peer_arrived(id:int):
 	if not hosting:return
+	# A connection may have been in flight when the countdown started.
+	if state!="lobby":
+		_peer.disconnect_peer(id)
+		return
 	_pending[id]=Time.get_ticks_msec()+TIMEOUT_MS
 	set_process(true)
 
@@ -151,10 +161,8 @@ func _peer_left(id:int):
 func _after_departures():
 	if not _leaving or not hosting:return
 	_leaving=false
-	if state in ["playing","results"]:
-		_reopen("Player left. Waiting for a fourth player.")
-	else:
-		_publish("Player left. A spot is open.")
+	# A smaller roster needs a fresh vote, even if everyone left was ready.
+	_reopen("Player left. Ready up again or wait for someone to join.")
 
 func _owner(hero:int)->int:
 	for id in players:
@@ -165,10 +173,10 @@ func _owner(hero:int)->int:
 func _register(protocol:int,hero:int):
 	var id:=multiplayer.get_remote_sender_id()
 	if not hosting or state!="lobby" or not _pending.has(id):return
+	_pending.erase(id)
 	if protocol!=PROTOCOL or hero<0 or hero>=CAPACITY or players.size()>=CAPACITY:
 		_peer.disconnect_peer(id)
 		return
-	_pending.erase(id)
 	if _owner(hero)!=0:
 		for free in CAPACITY:
 			if _owner(free)==0:
@@ -230,7 +238,14 @@ func _request_ready(round_id:int,hero:int):
 func _toggle_vote(id:int,hero:int):
 	# A swap and a ready click can cross in flight. Never lock an unseen hero.
 	if state not in ["lobby","results"] or not players.has(id) or players[id].hero!=hero:return
+	if _leaving:return
 	players[id].ready=not players[id].ready
+	# Don't start a smaller match while a new guest is registering. If the
+	# guest times out, the host can retry without a stuck unanimous vote.
+	if not _pending.is_empty() and _all_ready():
+		players[local_id].ready=false
+		_publish("A player is connecting. Host, ready up again once everyone has joined.")
+		return
 	_publish()
 	if can_start():start_match()
 
@@ -240,17 +255,22 @@ func ready_count()->int:
 		if player.ready:count+=1
 	return count
 
+func _all_ready()->bool:
+	return not players.is_empty() and ready_count()==players.size()
+
 func can_start()->bool:
-	return hosting and state in ["lobby","results"] and players.size()==CAPACITY and ready_count()==CAPACITY
+	return hosting and state in ["lobby","results"] and not _leaving and _pending.is_empty() and _all_ready()
 
 func start_match():
 	if not can_start():return
-	_begin.rpc(_round_id+1)
+	_peer.refuse_new_connections=true
+	for id in players:
+		if id!=local_id:_begin.rpc_id(id,_round_id+1)
 	_begin(_round_id+1)
 
 @rpc("authority","call_remote","reliable")
 func _begin(round_id:int):
-	if state not in ["lobby","results"] or round_id!=_round_id+1 or players.size()!=CAPACITY:return
+	if state not in ["lobby","results"] or round_id!=_round_id+1 or not _all_ready():return
 	_round_id=round_id
 	_snapshot_id=0
 	state="playing"
@@ -270,11 +290,13 @@ func return_lobby(reason:=""):
 
 func _reopen(reason:String):
 	# Invalidate requests already in flight before unlocking the new lobby.
+	var returning:=state!="lobby"
 	_round_id+=1
 	state="lobby"
+	_peer.refuse_new_connections=false
 	for player in players.values():player.ready=false
 	_publish(reason)
-	lobby_returned.emit()
+	if returning:lobby_returned.emit()
 
 func send_controls(data:PackedFloat32Array,reliable:bool=false):
 	if hosting or state!="playing":return

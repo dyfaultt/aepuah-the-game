@@ -1,5 +1,5 @@
 extends Node
-## Browsers use ephemeral ports. Only a host in the lobby listens on PORT.
+## Browsers use ephemeral ports. Only a lobby host listens on the discovery port.
 ## The advertised address always comes from the UDP sender, never the payload.
 signal changed()
 
@@ -14,7 +14,8 @@ const REPLY:="AEPUAH/%d ROOM "%SESSION.PROTOCOL
 
 var rooms:Array=[]
 var error:=""
-var loopback_only:=false
+var loopback_only:=SESSION.isolated_test()
+var _port:=38585 if SESSION.isolated_test() else PORT
 var _query:=("AEPUAH/%d FIND"%SESSION.PROTOCOL).to_ascii_buffer()
 var _reply:=PackedByteArray()
 var _socket:PacketPeerUDP
@@ -69,7 +70,7 @@ func advertise(room_name:String,count:int):
 		changed.emit()
 		return
 	var opening:=_reply.is_empty()
-	if opening and not _open(PORT):return
+	if opening and not _open(_port):return
 	_reply=(REPLY+str(count)+" "+room_name).to_ascii_buffer()
 	if opening:changed.emit()
 
@@ -87,8 +88,8 @@ func _process(_dt:float):
 	var dirty:=false
 	if _reply.is_empty() and now>=_next_probe:
 		_next_probe=now+PROBE_MS
-		var sent:=_send(LOOPBACK,PORT,_query)
-		if not loopback_only:sent=_send("255.255.255.255",PORT,_query)
+		var sent:=_send(LOOPBACK,_port,_query)
+		if not loopback_only:sent=_send("255.255.255.255",_port,_query)
 		var status:="" if sent else UNAVAILABLE
 		dirty=error!=status
 		error=status
@@ -98,7 +99,7 @@ func _process(_dt:float):
 		var port:=_socket.get_packet_port()
 		if not _reply.is_empty():
 			if data==_query and port>0:_send(ip,port,_reply)
-		elif port==PORT and (ip==LOOPBACK or ip not in _local_ips):
+		elif port==_port and (ip==LOOPBACK or ip not in _local_ips):
 			# Ignore a second copy of our own loopback room via Wi-Fi.
 			if _receive(ip,data,now):dirty=true
 	for i in range(rooms.size()-1,-1,-1):

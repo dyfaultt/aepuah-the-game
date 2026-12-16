@@ -341,7 +341,7 @@ func begin_lan():
 
 func aim_camera(actor)->Camera3D:
 	if lan_match and lan.hosting and actor!=player:
-		return lan_match.cameras[actor.kind]
+		return lan_match.cameras[actor.number]
 	return cam
 
 func select_hero(k:int):

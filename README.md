@@ -1,12 +1,12 @@
 # AEPUAH! The Game
 
-**Heroic cast · Godot 4.5.1 · Solo campus brawler and four-player LAN playtest**
+**Heroic cast · Godot 4.5.1 · Solo campus brawler and LAN for 1–4 players**
 
-[Solo 0.16.1 for macOS](https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1/AEPUAH-v0.16.1-macOS.zip) · [Play with friends](#four-player-lan) · [Game design document](GAME_DESIGN.md) · [Character reference](docs/CHARACTERS.md) · [Match rules](docs/MATCH_RULES.md) · [Agent instructions](AGENTS.md)
+[Solo 0.16.1 for macOS](https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1/AEPUAH-v0.16.1-macOS.zip) · [Play with friends](#lan-play) · [Game design document](GAME_DESIGN.md) · [Character reference](docs/CHARACTERS.md) · [Match rules](docs/MATCH_RULES.md) · [Agent instructions](AGENTS.md)
 
 ![From left to right, Dylan J, Iggy, Braeden and Dylan M in the Heroic game models](previews/portraits/Heroic-lineup.jpg)
 
-**Four-player LAN** puts four friends on separate laptops around the Orange Circle fountain. Each player controls one brother. Stay inside the shrinking ring and be the last one standing. There are no AI opponents.
+**LAN play** lets two to four friends fight around the Orange Circle fountain. Each player controls a different brother. Only the chosen fighters spawn. The last one standing wins. Open a room alone to practice with any fighter.
 
 **Play Solo** pits you against 23 rivals in a condensed version of Orange and the Chapman campus. Take the chapter upgrade in front of you, follow an opponent into a fight or head straight for the first check-in. The same route that gets you to a chest can leave you exposed when the safe circle moves.
 
@@ -16,7 +16,7 @@
 
 | I want to… | Start here |
 | --- | --- |
-| Play with three friends | [Four-player LAN](#four-player-lan) and [LAN rules](docs/MATCH_RULES.md#four-player-lan) |
+| Play with friends or practice alone | [LAN play](#lan-play) and [LAN rules](docs/MATCH_RULES.md#lan-play) |
 | Play solo | [Launch](#launch), [first match](#first-match), [controls](#controls) and [practice modes](#modes-and-shortcuts) |
 | Learn a character or check a damage value | [Roster and moves](#roster-and-moves) and [all attacks, abilities and upgrades](docs/CHARACTERS.md) |
 | Decide whether a proposed mechanic fits | [Design rules and worked examples](GAME_DESIGN.md) |
@@ -30,33 +30,35 @@
 
 ## Launch
 
-### Four-player LAN
+### LAN play
 
-**Use matching builds on all four laptops.** For the current outhouse opening and Dylan J’s new moves, [run the same source revision](#run-the-source) or [build the LAN packages](#lan-builds) from that revision. Mac and Windows players can share a room. The older downloads below predate these changes.
+**Get [LAN 4 for Mac or Windows](https://github.com/dyfaultt/aepuah-the-game/releases/tag/v0.16.1-lan.4) on each computer.** Both platforms can join the same room. This version supports one to four players. Earlier builds use a different network protocol.
 
-1. Connect all four laptops to the same trusted Wi-Fi and allow local network access if prompted. LAN builds open **Play With Friends**. From the source roster, press **L** or click **4-Player LAN**.
-2. One player chooses **Host Game** (H) and tells the others the room name, for example **ORANGE 351**. The host also plays.
-3. The other three choose **Join** (Enter) under **Nearby Games**. Use the arrows to select the right room if several appear. If the room is missing, press **J** for **Join by Address**, enter the manual join address on the host’s screen and press Enter.
-4. Click a portrait or press **1–4** to switch fighters. **Ready Up** (Space) locks your choice. Once all four players are ready and loaded, Dylan J rides up inside the outhouse during the three-second countdown.
+1. Connect to the same trusted Wi-Fi or wired network and allow local network access if prompted. The download opens **Play With Friends**. From the source roster, press **L** or choose **LAN 1–4**.
+2. One player chooses **Host Game** (**H**) and shares the room name. Wait for all your friends to join before you ready up.
+3. Guests choose **Join** (**Enter**) under **Nearby Games**. Use the arrows to switch rooms. If yours is missing, press **J**, enter the address on the host’s screen and press **Enter**.
+4. Click a portrait or press **1–4** to pick a different fighter on each computer. Press **Space** to lock your choice. Once everyone in the room is ready and loaded, the three-second countdown begins. Empty slots stay empty.
 
-![Play With Friends lobby with the four character choices and room controls](docs/lan-lobby.png)
+**Practicing alone?** Press **H**, choose a fighter and press **Space**. You can explore and try moves without opponents, a closing ring or a time limit. Press **Esc**, then **C** to reopen the room for friends.
 
-**At GO**, Iggy, Braeden and Dylan M can fight immediately. Dylan J starts **The Big Push**. Hold **Space**, **Enter**, left click or controller **A** to raise the needle, then release in the green three times. You can’t skip this challenge in LAN. The third success or an automatic flush after 12 seconds triggers a 1.28-second exit. Only Dylan J stays protected and unable to fight until he steps out. The ring clock keeps running.
+![Two players in a LAN room with Iggy ready and the host about to start as Dylan M](docs/lan-lobby.png)
+
+**If someone picks Dylan J**, he rides up inside the outhouse. Everyone else can fight at **GO** while he plays **The Big Push**. Hold **Space**, **Enter**, left click or controller **A**, then release in the green three times. The third success or the automatic flush after 12 seconds starts his 1.28-second exit. He stays protected until he steps out. There’s no skip in LAN. If nobody picks Dylan J, the match starts without the outhouse.
 
 Use **WASD** to move, the mouse to aim, left click to attack, right click to guard, **Space** to jump, **Shift** to sprint and **Ctrl** to dodge. **Q / F** use your abilities and **R** activates your ultimate at full charge. Everyone fights with their base kit. There are no pickups or check-ins. **Esc** opens your own menu while combat continues.
 
 For smoother play, run one copy of the game per laptop. Give the first launch time to compile shaders. If fullscreen feels slow, press **F11** to switch to a window. [See the four-player fight at sunset](docs/lan-match.png).
 
-After elimination, **Space** switches between survivors. Keep the host app open even when the host is out. At results, choose **Play Again** (Enter) to vote for a rematch. Four votes repeat the countdown and outhouse challenge with the same fighters. The host can use **Change Fighters** (C) to return everyone to the room.
+After elimination, press **Space** to switch between survivors. Keep the host app open even when the host is out. At results, choose **Play Again** (**Enter**). A unanimous vote restarts with the same fighters. The host can choose **Change Fighters** (**C**) to return everyone to the room.
 
-Anyone on the network can join an open room. A guest leaving ends the round and returns the remaining players to the lobby. The host leaving closes the room. There is no internet matchmaking or mid-round rejoin. See [connection troubleshooting](#troubleshooting) and [the LAN rules](docs/MATCH_RULES.md#four-player-lan).
+Anyone on the network can join an open room. A guest leaving ends the round and clears everyone’s ready votes. The remaining players can ready up immediately or wait for another guest. The host leaving closes the room. There is no internet matchmaking or mid-round rejoin. See [connection troubleshooting](#troubleshooting) and [the LAN rules](docs/MATCH_RULES.md#lan-play).
 
-**Earlier LAN playtest.** The [v0.16.1-lan.2 prerelease](https://github.com/dyfaultt/aepuah-the-game/releases/tag/v0.16.1-lan.2) starts all four fighters together. Use these ZIPs together only for that version. The v0.16.1 solo download has no LAN lobby.
+The filenames still say “Four Player” for compatibility. Use these downloads to start with fewer players.
 
 | Download | What to open |
 | --- | --- |
-| [Mac ZIP · Apple silicon and Intel](https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1-lan.2/AEPUAH-Four-Player-LAN-macOS.zip) | Unzip and open **AEPUAH! Four Player LAN.app**. The app is locally signed and has not been notarized by Apple. |
-| [Windows x64 ZIP](https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1-lan.2/AEPUAH-Four-Player-LAN-Windows-x64.zip) | Choose **Extract All** and open **AEPUAH-Four-Player-LAN.exe** in the extracted folder. Keep the `.pck` file beside it. The executable is unsigned. Frame rates on Windows GPUs are still unmeasured. |
+| [Mac ZIP · Apple silicon and Intel](https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1-lan.4/AEPUAH-Four-Player-LAN-macOS.zip) | Unzip and open **AEPUAH! Four Player LAN.app**. The app is locally signed and has not been notarized by Apple. |
+| [Windows x64 ZIP](https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1-lan.4/AEPUAH-Four-Player-LAN-Windows-x64.zip) | Choose **Extract All** and open **AEPUAH-Four-Player-LAN.exe** in the extracted folder. Keep the `.pck` file beside it. The executable is unsigned. Frame rates on Windows GPUs are still unmeasured. |
 
 ### Play the Windows build
 
@@ -114,7 +116,7 @@ To launch straight into the lobby from source, run `godot --path game -- --lan`.
 | --- | --- | --- | --- |
 | Choose | 1–4, A/D or left/right | D-pad left/right | The preview, name, power hints and colors change together. |
 | Play Solo | Enter or Space | A | One player, three other named fighters and twenty rookies. |
-| 4-Player LAN | L | — | [Host or join](#four-player-lan) a four-person fight at the fountain. |
+| LAN 1–4 | L | — | [Host or join](#lan-play) a fight at the fountain, or practice alone. |
 | Combo Lab | C | D-pad up | Two fighters on the Memorial Hall walk. Change timing, defense and starting range. |
 | Swing Practice | P with Dylan J | X with Dylan J | Start on Chapman Grand with a street partner. P or X returns you to the roof. |
 | Free walk | V | — | Explore from Plaza Park without a normal round. Hold Tab for the map. L changes the light. |
@@ -126,7 +128,7 @@ Inside the lab, **C / D-pad up** cycles Quick, Standard and Long. **B / D-pad do
 
 ## Controls
 
-Movement, attacks, defense and powers work in both modes. Inventory, the expanded map, camera switching and pause apply to solo play. See [Four-player LAN](#four-player-lan) for lobby, spectator and rematch controls.
+Movement, attacks, defense and powers work in both modes. Inventory, the expanded map, camera switching and pause apply to solo play. See [LAN play](#lan-play) for lobby, spectator and rematch controls.
 
 | In a solo match | Keyboard and mouse | Controller |
 | --- | --- | --- |
@@ -236,7 +238,7 @@ All paths in this table are relative to `game/`.
 | --- | --- | --- |
 | Modes, physical input, targeting and camera | [main.gd](game/main.gd), [hud.gd](game/hud.gd) | Key-up over pause or cards, gamepad equivalents, focus loss |
 | LAN rooms, character selection and ready votes | [lan_lobby.gd](game/lan_lobby.gd), [lan_session.gd](game/lan_session.gd) | [Nearby games](game/lan_discovery.gd), address entry, disconnects and rematches |
-| Four-player simulation and presentation | [lan_match.gd](game/lan_match.gd), [lan_input.gd](game/lan_input.gd) | [Guest views](game/lan_replica.gd), [scoreboard and spectator UI](game/lan_overlay.gd), host and guest camera aim |
+| LAN simulation and presentation | [lan_match.gd](game/lan_match.gd), [lan_input.gd](game/lan_input.gd) | [Guest views](game/lan_replica.gd), [scoreboard and spectator UI](game/lan_overlay.gd), host and guest camera aim |
 | Attack geometry and projected range | [melee.gd](game/melee.gd), [rival.gd](game/rival.gd), [target_read.gd](game/target_read.gd) | [Traveling finisher](game/toss.gd), [contact effects](game/action_fx.gd), [pet zone](game/companion.gd) |
 | Power values and upgrades | [powers.gd](game/powers.gd), [rival.gd](game/rival.gd) | `main.gd` choice handling and AI, `hud.gd` card labels and hints |
 | Hit confirmation and interruptions | [hit_chain.gd](game/hit_chain.gd), [combo_practice.gd](game/combo_practice.gd) | Attacker recovery, guard, hit pause, airborne follow and combo meter |
@@ -253,11 +255,11 @@ All paths in this table are relative to `game/`.
 
 ### Data and state that are easy to confuse
 
-- **Identity.** Use `player` for the local fighter. In solo play, `player == fighters[0]`. In LAN, `player == fighters[kind]` on each laptop. Kinds 0–3 mean Dylan J, Iggy, Braeden and Dylan M. A solo player choosing Iggy has `number == 0`, `kind == 1` and a body in `actor_pool[1]`. Rookies use kinds 4–7 and share melee style 4. The live solo fighter list can grow when summons appear. Use roster eligibility for standings.
+- **Identity.** Use `player` for the local fighter. In solo play, `player == fighters[0]`. In LAN, only the selected heroes appear, sorted by kind. Use `lan_match.by_hero[kind]` for a chosen character and `fighters[actor.number]` for a round slot. With Braeden and Dylan M, slot 0 is kind 2 and slot 1 is kind 3. Kinds 0–3 mean Dylan J, Iggy, Braeden and Dylan M. A solo player choosing Iggy has `number == 0`, `kind == 1` and a body in `actor_pool[1]`. Rookies use kinds 4–7 and share melee style 4. The live solo fighter list can grow when summons appear. Use roster eligibility for standings.
 - **Array indexes.** The basic attack index is 0–3. The power slot is 0–2. The displayed power level is 1–3. A stat row stores its unit at index 0 and the three values at indexes 1–3. `power(slot, label)` uses the exact text key. Changing a label in one place can break a call site.
 - **Attack timing.** `combo` tracks the attacker's current beat. `target.hit_chain` tracks the defender's response window. `hits` on the stats sheet can count damage outside a confirmed chain. Keep those numbers separate in UI and tests.
 - **Round lifetime.** `clear_round()` retires temporary objects. `setup()` and `_reset_state()` refresh pooled bodies. Add new state to the correct reset path. Test switching heroes, a quick retry and a transition from practice back to a normal match.
-- **Modes.** `game` includes solo and LAN play, exploration and both practice variants. Check `lan_match`, `exploring`, `combo_practice` and `swing_practice` before assuming that every actor, pickup or clock exists. Solo `upgrade` and `stall` keep the match running. Solo `pause` stops it. In LAN, the host keeps the round running through the outhouse challenge and local menus.
+- **Modes.** `game` includes solo and LAN play, exploration and practice modes. Check `lan_match`, `exploring`, `combo_practice` and `swing_practice` before assuming that every actor, pickup or clock exists. Solo `upgrade` and `stall` keep the match running. Solo `pause` stops it. In LAN, the host keeps the round running through the outhouse challenge and local menus.
 - **Coordinates.** Use X and Z for horizontal distance. A map `Vector2` stores world X and Z. Y is height. The main camera is offset from the body. A cursor over a visible target can still have an obstructed route from the fighter.
 
 ## Common changes
@@ -363,7 +365,7 @@ godot --headless --path game --fixed-fps 60 --quit-after 95000 -- --verify
 
 ### LAN regression checks
 
-After importing the project, use [test-lan.sh](tools/test-lan.sh) on macOS. Run the first command for source, or the second to run the four-player match check against the packaged Mac app.
+After importing the project, run [test-lan.sh](tools/test-lan.sh) on macOS. Use the first command for source or the second for a packaged Mac app. The runner sets `AEPUAH_LAN_TEST=1` so the headless processes use loopback ports 38584 and 38585 without disturbing a live room.
 
 ```sh
 ./tools/test-lan.sh
@@ -378,11 +380,11 @@ unzip -q AEPUAH-Four-Player-LAN-Windows-x64.zip -d "$win_dir"
 ./tools/test-lan.sh 'AEPUAH! Four Player LAN.app' "$win_dir/AEPUAH-Four-Player-LAN.pck"
 ```
 
-The runner checks discovery, lobby state and input handling, then plays two rounds with Dylan J as a guest and two with him as host. Each match uses four separate game processes. Look for eight `LAN MATCH CHECKS` summaries ending in `failed []`. The test covers a guest eliminating the host, spectating, agreement on the winner, a rematch, storm damage and a return to the 24-fighter solo setup.
+The runner checks discovery, votes, disconnects and input. It then runs solo practice, a duel without Dylan J, a trio without Iggy and two full rooms with Dylan J as guest and host. Each multiplayer group plays two rounds. Look for 14 `LAN MATCH CHECKS` summaries ending in `failed []`. These cover selected spawns, cameras, last-survivor results, spectating, rematches, storm damage and a return to the 24-fighter solo game.
 
-Also test Dylan as both host and guest. Check that the other three fighters can move at GO while Dylan stays protected. Try three successful releases and a timeout, then vote for a rematch and check that the gauge resets.
+Verify that an unselected Dylan J leaves no outhouse and that his challenge returns on rematches when selected. Other players should be able to move at GO. Check both three successful releases and a timeout.
 
-These processes communicate over loopback on one computer. On four physical laptops, verify Wi-Fi discovery, direct join, system permission prompts, aiming and movement under real latency, and matching results on every screen. Include Windows x64 and macOS in the same room for a cross-platform check.
+These processes communicate on one computer. On separate computers, verify Wi-Fi discovery, direct join, permission prompts, aiming, movement under real latency and matching results. Include Windows x64 and macOS in the same room.
 
 #### Measure LAN frame times on Mac
 
@@ -424,14 +426,14 @@ For a manual pass, try the same action after changing hero, opening and dismissi
 
 ## LAN builds
 
-To build the current LAN game, run the packaging scripts on macOS from the same checkout with Godot 4.5.1. Both [LAN presets](game/export_presets.cfg) enable `lan_lobby`, so the packaged games open directly in **Play With Friends**. The published 0.16.1 solo release stays unchanged.
+The [LAN presets](game/export_presets.cfg) enable `lan_lobby` so the packaged games open directly in **Play With Friends**. Build both from the same revision with Godot 4.5.1. On Windows, run `./tools/build-windows.ps1 -Godot $godot -Lan` with the path to the console editor in `$godot`. The Windows CI artifact for LAN is **AEPUAH-LAN-Windows-x64**. On macOS use the scripts below.
 
 | Target | Build command | Requirements |
 | --- | --- | --- |
 | macOS | [`./tools/build-lan-mac.sh`](tools/build-lan-mac.sh) | On a Mac, reuse the universal runtime from **AEPUAH! The Game 0.16.1.app** in the repository root or install the matching macOS export templates. The script exports the current game pack, signs the separate LAN app and checks startup. |
 | Windows x64 | [`./tools/build-lan-windows.sh`](tools/build-lan-windows.sh) | Install the Godot 4.5.1 Windows x64 release template. The script uses the **Windows LAN** preset, checks the executable architecture and launches the exported game pack with the Mac engine. Testing the executable requires Windows. |
 
-See [Four-player LAN](#four-player-lan) for the archive names and launch instructions and [LAN regression checks](#lan-regression-checks) for the local test workflow.
+See [LAN play](#lan-play) for the archive names and launch instructions and [LAN regression checks](#lan-regression-checks) for the local test workflow.
 
 ## Windows builds
 
@@ -443,7 +445,7 @@ Install the standard **Godot 4.5.1** Windows editor and its matching export temp
 
 The script imports the project, checks the roster and combat, exports the **Windows Desktop** preset, and smoke-tests the exported game before packaging. It writes the playable build to `build/windows/` and the ZIP to `dist/AEPUAH-v<project-version>-Windows.zip`. The ZIP contains the executable, its separate game pack and the required notices. Extract the whole archive before playing. Build output and logs stay out of Git.
 
-The [Windows build workflow](.github/workflows/windows-build.yml) validates branch pushes, `v*` tags and pull requests targeting `main`. It also supports manual runs. Publishing a release builds the tagged source and attaches its Windows ZIP. The tag must match `v` followed by `config/version` in [project.godot](game/project.godot) and include the workflow, build script and Windows Desktop preset. The macOS export runs separately.
+The [Windows workflow](.github/workflows/windows-build.yml) tests both presets for branch pushes and pull requests to `main`. For a solo release, tag the exact `v<config/version>` from [project.godot](game/project.godot). The workflow attaches the solo Windows ZIP. For LAN, use `v<config/version>-lan.<number>`. The workflow checks the LAN package, and the maintainer publishes the tested Mac and Windows ZIPs together.
 
 ## Mac export and release
 

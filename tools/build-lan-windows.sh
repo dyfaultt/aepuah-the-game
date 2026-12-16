@@ -22,7 +22,6 @@ file "$work/game/$name.exe" | grep -E 'PE32\+.*x86-64'
 "$engine" --headless --main-pack "$work/game/$name.pck" --quit-after 3 >"$work/launch.log" 2>&1
 grep -F 'native 3D | ready' "$work/launch.log"
 if grep -E 'SCRIPT ERROR|^ERROR:' "$work/launch.log"; then exit 1; fi
-(cd "$work/game" && zip -qr "$work/$zipfile" .)
-unzip -tq "$work/$zipfile"
+zsh tools/package-lan.sh "$work/game" "$work/$zipfile"
 cp "$work/$zipfile" "$zipfile"
 print "Ready: $zipfile"

@@ -1,6 +1,7 @@
 extends RefCounted
-## One physics simulation on the host. Hero index is stable across machines
-## and independent of the order in which peers joined the room.
+## One simulation on the host. Hero kind identifies the player's kit and
+## spawn. Actor number indexes the selected fighters in the same order on
+## every machine, including rooms with gaps in their hero choices.
 const Controls=preload("res://lan_input.gd")
 const ROUND_SECONDS:=150.
 const COUNTDOWN:=3.
@@ -12,6 +13,8 @@ var net
 var replica:=preload("res://lan_replica.gd").new()
 var overlay:=preload("res://lan_overlay.gd").new()
 var local:=Controls.new()
+var by_hero:Dictionary={}
+var practice:=false
 var drivers:=[]
 var cameras:=[]
 var age:=0.
@@ -23,7 +26,6 @@ var finished:=false
 var menu_open:=false
 var watching:=0
 var order:=PackedInt32Array()
-var _last_alive:=4
 var _web_down:=false
 var _web_time:=0.
 var _web_mark
@@ -33,21 +35,26 @@ func begin(game):
 	g=game
 	net=g.lan
 	g.layout=preload("res://round_layout.gd").new()
-	g.layout.entries.assign(SPAWNS)
-	g.alive=4
-	g.place=4
+	var heroes:Array[int]=[]
+	for peer in net.players.values():heroes.append(peer.hero)
+	heroes.sort()
+	practice=heroes.size()==1
+	g.alive=heroes.size()
+	g.place=g.alive
 	g.time=ROUND_SECONDS
-	g.radius=OPEN_RADIUS
+	g.radius=1000. if practice else OPEN_RADIUS
 	g.zone=Vector2.ZERO
 	g.pitch=-.07
 	g.autoplay=false
 	if g.actor_pool.is_empty():g.actor_pool.resize(g.ROSTER)
-	for i in 4:
+	for i in heroes:
+		g.layout.entries.append(SPAWNS[i])
 		if not g.actor_pool[i]:
 			g.actor_pool[i]=g.ACTOR.new()
 			g.stage.add_child(g.actor_pool[i])
 		var a=g.actor_pool[i]
-		a.setup(g,i,i,g.ground(SPAWNS[i]),true)
+		a.setup(g,g.fighters.size(),i,g.ground(SPAWNS[i]),true)
+		by_hero[i]=a
 		a.human=net.hosting or i==g.kind
 		a.rotation.y=i*PI*.5
 		a.facing=-a.basis.z
@@ -62,16 +69,17 @@ func begin(game):
 			g.add_child(camera)
 			cameras.append(camera)
 		else:cameras.append(g.cam)
-	g.player=g.fighters[g.kind]
+	g.player=by_hero[g.kind]
 	g.player.model.ink()
 	g.yaw=g.player.rotation.y
-	watching=g.kind
+	watching=g.player.number
 	g.set_mode("game")
 	g.camera_step(0.)
 	g.fx.storm(g.zone,g.radius)
-	g.intro.begin(g,true)
-	stall=g.intro.stall
-	g.intro.present_lan(countdown,COUNTDOWN,0.)
+	if by_hero.has(0):
+		g.intro.begin(g,true)
+		stall=g.intro.stall
+		g.intro.present_lan(countdown,COUNTDOWN,0.)
 	g.update_hud()
 
 func occupied()->bool:
@@ -82,7 +90,7 @@ func _leave_stall():
 	g.intro.finish()
 	stall=null
 	_push_key=0
-	drivers[0].stop()
+	drivers[by_hero[0].number].stop()
 	if g.kind==0:
 		local.reset()
 		g.mouse_ready=false
@@ -102,7 +110,7 @@ func command(key:String):
 		"lan_again":
 			if finished:net.toggle_ready()
 		"lan_change":
-			if finished and net.hosting:net.return_lobby()
+			if net.hosting and (finished or practice):net.return_lobby()
 
 func _menu(value:bool):
 	menu_open=value
@@ -136,6 +144,9 @@ func input(e):
 		if back or (menu_open and accept):
 			_menu(not menu_open)
 			return
+		if menu_open and practice and k==KEY_C:
+			command("lan_change")
+			return
 		if menu_open and k==KEY_M:
 			command("leave_lan")
 			return
@@ -160,8 +171,8 @@ func input(e):
 	elif g.player.alive and countdown<=0.:local.event(g,e)
 
 func controls(hero:int,packet:PackedFloat32Array):
-	if not net.hosting or finished or hero<0 or hero>=4:return
-	var driver=drivers[hero]
+	if not net.hosting or finished or not by_hero.has(hero):return
+	var driver=drivers[by_hero[hero].number]
 	driver.accept(packet,age)
 	if countdown>0.:
 		driver.stop()
@@ -197,6 +208,7 @@ func tick(dt:float):
 	g.update_hud()
 
 func _host_step(dt:float):
+	var previous_alive:int=g.alive
 	var counting:bool=countdown>0.
 	var was_occupied:=occupied()
 	if waiting:
@@ -206,7 +218,7 @@ func _host_step(dt:float):
 			return
 	if countdown>0.:
 		if not waiting:countdown=maxf(0.,countdown-dt)
-		# Settle all four on the ground before accepting the first jump.
+		# Settle the selected fighters on the ground before accepting the first jump.
 		for a in g.fighters:
 			a.velocity=Vector3.DOWN
 			a.move_and_slide()
@@ -216,7 +228,7 @@ func _host_step(dt:float):
 		_ring()
 		if occupied() and stall.advance(dt,g.fx if g.kind==0 else null):_leave_stall()
 		for a in g.fighters:
-			if a.active():_drive(a,drivers[a.kind],dt)
+			if a.active():_drive(a,drivers[a.number],dt)
 		for a in g.fighters:
 			if a.active():a.advance(dt)
 		_echoes(dt)
@@ -224,9 +236,12 @@ func _host_step(dt:float):
 		# the host's character. Simultaneous storm eliminations allow a draw.
 		while order.size()<g.eliminations.size():
 			order.append(g.eliminations[order.size()].kind)
-		g.alive=4-order.size()
-		if g.alive<=1:_finish()
-	var important:bool=finished or g.alive!=_last_alive or g.frame_index==1 or (counting and countdown<=0.)
+		g.alive=g.fighters.size()-order.size()
+		if g.alive==0 or (g.alive==1 and not practice):_finish()
+	if practice:
+		if finished:net.finish_round()
+		return
+	var important:bool=finished or g.alive!=previous_alive or g.frame_index==1 or (counting and countdown<=0.)
 	important=important or (was_occupied and not occupied())
 	if important or g.frame_index%2==0:
 		var fighters:=[]
@@ -236,7 +251,6 @@ func _host_step(dt:float):
 		if occupied():packet.stall=stall.snapshot()
 		net.broadcast_snapshot(packet,important)
 		if finished:net.finish_round()
-	_last_alive=g.alive
 
 func receive(snapshot:Dictionary):
 	if net.hosting or finished:return
@@ -245,17 +259,18 @@ func receive(snapshot:Dictionary):
 	g.elapsed=snapshot.elapsed
 	_ring()
 	order=snapshot.order
-	g.alive=4-order.size()
+	g.alive=g.fighters.size()-order.size()
 	if occupied():
 		if snapshot.has("stall"):stall.sync(snapshot.stall,g.fx if g.kind==0 else null)
 		else:_leave_stall()
-	for a in g.fighters:replica.receive(a,snapshot.fighters[a.kind])
+	for a in g.fighters:replica.receive(a,snapshot.fighters[a.number])
 	if g.alive<=1:
 		_finish()
 		net.finish_round()
 		g.update_hud()
 
 func _ring():
+	if practice:return
 	g.time=ROUND_SECONDS-g.elapsed
 	g.phase=clampi(int(g.elapsed/40.),0,3)
 	# The shorter LAN round reaches the solo sunset as the ring settles.
@@ -272,7 +287,7 @@ func _drive(a,d,dt:float):
 	a.mantle.held=bool(d.held&Controls.CLIMB)
 	a.defend(bool(d.held&Controls.GUARD) or bool(d.pressed&Controls.GUARD_DOWN))
 	if a!=g.player:
-		var cam:Camera3D=cameras[a.kind]
+		var cam:Camera3D=cameras[a.number]
 		cam.rotation=Vector3(d.pitch,d.view_yaw,0.)
 		cam.fov=d.fov
 		# Keep the guest's reticle aligned while the host owns the fighter's
@@ -298,7 +313,7 @@ func cancel_web():
 	_web_down=false
 	_web_seeking=false
 	_web_mark=null
-	if g and not g.fighters.is_empty():g.fighters[0].stop_web()
+	if by_hero.has(0):by_hero[0].stop_web()
 
 func _web(a,p:int,held:bool,dt:float):
 	if p&Controls.FIRST:
@@ -328,8 +343,8 @@ func _echoes(dt:float):
 		else:echo.node.pose(dt,0.,true,"cast",.6)
 
 func _next_view():
-	for i in 4:
-		watching=(watching+1)%4
+	for i in g.fighters.size():
+		watching=(watching+1)%g.fighters.size()
 		if g.fighters[watching].alive:
 			g.yaw=g.fighters[watching].rotation.y
 			g.pitch=-.18
@@ -358,17 +373,17 @@ func _finish():
 	finished=true
 	menu_open=false
 	g.won=g.player.alive
-	g.place=1 if g.won else 4-order.find(g.kind)
+	g.place=1 if g.won else g.fighters.size()-order.find(g.kind)
 	g.set_mode("lan_result")
 	g.fx.audio("win" if g.won else "defeat")
 
 func hud(data:Dictionary):
 	overlay.game=g
 	data.lan=overlay
-	data.total=4
+	data.total=g.fighters.size()
 	data.big_map=false
 	data.goal=g.zone
-	var cast=g.fighters[1].heel_cast
+	var cast=by_hero[1].heel_cast if by_hero.has(1) else null
 	data.banner="TWISTER!   DODGE ON LANDING" if cast and cast.target==g.player else ""
 	data.fine=""
 	data.kills=g.player.stats.kills
