@@ -7,6 +7,8 @@ const KNEE_RESPONSE:=12.
 const PREPARE_TO_LAND:=.24
 const RELEASE_FOLLOW:=.29
 const COMBAT=preload("res://dylan_combat.gd")
+const TRICKS=preload("res://swing_tricks.gd")
+const QUIPS:=["HERE WE GO!", "MJ, RATE THAT!", "TOUGH ENOUGH?", "GWEN STACY, TIME ME!"]
 const CONTACT:=COMBAT.CUT_HIT/COMBAT.CUT_DURATION
 var _load:=0.
 var brace:=0.
@@ -21,9 +23,21 @@ var _release_hip:=Vector3.ZERO
 var _carry_hand:=0
 var _carry_time:=0.
 var _clearance:=0.
+var peace:=0.
+var wink:=0.
+var _camera_yaw:=0.
+var trick:=-1
+var trick_progress:=0.
+var _next_trick:=0
+var _trick_duration:=0.
 
 func sample(r,dt:float,speed:float,ground:bool,mode:String,p:float):
+	peace=0.
+	wink=0.
+	if mode!="jump":trick=-1
 	match mode:
+		"gainer":_gainer(r,p)
+		"strain":_strain(r,p)
 		"swing","grapple":
 			_line(r,dt,speed,ground,p,mode=="grapple")
 			_coasting=false
@@ -42,6 +56,54 @@ func sample(r,dt:float,speed:float,ground:bool,mode:String,p:float):
 		"uppercut":_uppercut(r,p)
 		"stomp":_stomp(r,p)
 	_coasting=false
+
+func _strain(r,p:float):
+	# Keep his hips on the seat and his sneakers planted while he leans
+	# forward, braces both hands on his knees and holds his breath.
+	var shake:=sin(r.breath*25.)*p*p
+	var breath:=sin(r.breath*1.95)
+	r._rate=52.
+	r._lift=-.364
+	r._joint(r.TORSO,-.25-.37*p+.037*breath,.025*shake,.032*shake)
+	r._joint(r.HEAD,.19+.16*p-.075*breath+.057*shake,.09*breath,.05*p)
+	for i in 2:
+		var side:=float(i*2-1)
+		r._leg(i,1.43,-1.51,.08,.10,-.34)
+		r._reach(i,Vector3(side*.239,1.04-.025*p,-.376-.02*p),Vector3(side,-.36,.52))
+		r._turn_palm(i,Vector3.DOWN,.92)
+
+func _gainer(r,p:float):
+	# Drive the right knee through, throw the shoulders back and spot the
+	# landing over the left foot. Let the rotation hang at the apex.
+	var kick:=sin(PI*smoothstep(0.,.39,p))
+	var tuck:=smoothstep(.08,.35,p)*(1.-smoothstep(.65,.93,p))
+	var open:=sin(PI*smoothstep(.59,1.,p))
+	var flash:=sin(PI*smoothstep(.32,.46,p))
+	peace=smoothstep(.30,.37,p)*(1.-smoothstep(.66,.77,p))
+	wink=smoothstep(.38,.43,p)*(1.-smoothstep(.55,.60,p))
+	var turn:=(PI-.28)*(smoothstep(.015,.43,p)+smoothstep(.57,1.,p))+.56*p
+	# Turn the pose into the chase camera even while strafing. Unwrap the
+	# angle so a backward run cannot flip the pose across the +/- PI seam.
+	var pitch:=0.
+	var camera:Camera3D=r.get_viewport().get_camera_3d() if r.is_inside_tree() else null
+	if camera:
+		var eye:Vector3=r.to_local(camera.global_position)-r.CENTRE
+		var yaw:=atan2(eye.x,eye.z)
+		if r._motion.key!="gainer":_camera_yaw=yaw
+		_camera_yaw+=angle_difference(_camera_yaw,yaw)
+		pitch=clampf(eye.normalized().y,-.53,.67)
+	r._rate=85.
+	r._pivot=Basis(Vector3.UP,_camera_yaw*tuck)*Basis(Vector3.RIGHT,turn-.18*tuck)*Basis(Vector3.BACK,-.17*tuck+.09*open)
+	r._delta=Vector3(.026*kick,.06*tuck,.07*tuck)
+	r._joint(r.TORSO,.26*kick-.13*tuck-.28*open,.21*tuck-.19*open,.07*tuck)
+	r._joint(r.HEAD,.27*kick+(.31-pitch)*peace-.28*open,-.22*tuck,.17*peace+.08*wink)
+	r._leg(1,1.05+1.03*kick+.84*tuck-.78*open,-1.23-.78*tuck+.49*open,-.23,.24+.21*tuck)
+	r._leg(0,-.22+.87*tuck+1.13*open,-.67-1.24*tuck-.41*open,-.31,.15+.17*tuck)
+	r._arm(0,1.79*kick-.41*tuck-.52*open,.37+.33*tuck,.78+.67*tuck+.46*open,-.17)
+	# Bring the V up beside his cheek, with the palm facing the viewer.
+	r._reach(1,Vector3(.47-.17*peace+.055*flash,1.22+.46*peace+.32*kick+.08*flash,-.32-.09*peace-.11*flash),
+		Vector3(.83,-1.,.12))
+	r._turn_palm(1,Vector3.FORWARD,peace)
 
 func _line(r,dt:float,speed:float,ground:bool,p:float,grapple:bool):
 	var line:Vector3=r.web_direction.normalized()
@@ -213,6 +275,7 @@ func _grip(r,side:float,reach:float,assist:=false):
 	r._rot[r.FORE+h]=Quaternion(fist.normalized(),(arm.inverse()*(axis*d-elbow)).normalized())
 
 func _coast(r,dt:float,speed:float):
+	var previous_age:=_release_age
 	_release_age+=dt
 	var a=r.get_parent_node_3d()
 	if a and "web" in a:_clearance=a.web.clearance
@@ -240,6 +303,24 @@ func _coast(r,dt:float,speed:float):
 	r._arm(h,-.54-.73*dive+.34*rise,.32+.38*tuck,.57+1.52*follow+.59*hang+.17*dive+drift,.19*tuck)
 	r._arm(1-h,-.51+.88*tuck-.66*dive,.40+.56*tuck,.52+.75*hang+.31*dive-drift,.18-.34*hang)
 	_release_legs(r,h,tuck,follow,rise,dive,plant,1.)
+	if not a or not "web" in a or not a.web_coast:return
+	# Estimate time to the ground from the same clearance as Web Swing.
+	# A quick re-catch or skim keeps the ordinary shoulder follow-through.
+	if _release_age>=.10 and previous_age<.10:
+		var vy:float=r.vertical_speed
+		var gravity:float=a.web.GRAVITY
+		var room:float=(vy+sqrt(vy*vy+2.*gravity*_clearance))/gravity-.11
+		var puzzle:=_next_trick==3
+		if room>=(.87 if puzzle else .59):
+			trick=_next_trick
+			_next_trick=(trick+1)%QUIPS.size()
+			_trick_duration=minf(room,1.24 if puzzle else .93)
+	if trick<0:return
+	trick_progress=clampf((_release_age-.10)/_trick_duration,0.,1.)
+	if trick_progress>=1. or plant>.42:
+		trick=-1
+		return
+	TRICKS.pose(r,trick,trick_progress)
 
 func _release_legs(r,h:int,tuck:float,follow:float,rise:float,dive:float,plant:float,weight:float):
 	for i in 2:

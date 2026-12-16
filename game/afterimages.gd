@@ -89,7 +89,8 @@ func _bind(actor) -> Trail:
 # Called immediately after posing the avatar. Joint transforms are frozen
 # when sampled, even if the actor changes direction before the next tick.
 func sample(actor, dt: float) -> void:
-	if actor.dodge <= 0. or not actor.is_visible_in_tree() or game.mode=="pause": return
+	var flip:bool=actor.gainer_time>0.
+	if (actor.dodge<=0. and not flip) or not actor.is_visible_in_tree() or game.mode=="pause":return
 	if not actor.human:
 		var camera := get_viewport().get_camera_3d()
 		if camera and (camera.global_position.distance_squared_to(actor.global_position)>18.*18.
@@ -103,7 +104,7 @@ func sample(actor, dt: float) -> void:
 	trail.last_dodge = actor.dodge
 	trail.delay -= dt
 	if trail.delay > .00001: return
-	var air: bool = actor.air_dash
+	var air: bool = actor.air_dash or flip
 	trail.delay += (AIR_INTERVAL if air else ROLL_INTERVAL) * (1. if actor.human else 1.45)
 	trail.last_stamp = clock
 	trail.ink.set_shader_parameter("clock", clock)
@@ -112,7 +113,7 @@ func sample(actor, dt: float) -> void:
 	for i in trail.sources.size():
 		var part := trail.sources[i]
 		var poses := trail.poses[i]
-		var stamp := Color(clock, float(air), float(actor.model.trail_visible(part)), 1.)
+		var stamp := Color(clock, 2. if flip else float(air), float(actor.model.trail_visible(part)), 1.)
 		poses.set_instance_transform(trail.slot, inverse * part.global_transform)
 		poses.set_instance_custom_data(trail.slot, stamp)
 		if poses.visible_instance_count < trail.count:
