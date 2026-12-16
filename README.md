@@ -22,10 +22,16 @@ Choose one of four brothers and outlast the other 23 fighters in a condensed ver
 | Diagnose a problem | [Troubleshooting](#troubleshooting) and [tests by change](#choose-tests-by-the-change) |
 | Change the models | [Heroic art pipeline](#heroic-art-pipeline) |
 | Change the streets or interiors | [World authoring](#world-authoring) |
-| Package a build | [Mac export and release](#mac-export-and-release) |
+| Package a build | [Windows builds](#windows-builds) and [Mac export and release](#mac-export-and-release) |
 | Understand an older decision | [Project history](#project-history) |
 
 ## Launch
+
+### Play the Windows build
+
+Extract the complete **Windows ZIP**, then open **AEPUAH.exe**. Keep **AEPUAH.pck** and any included DLLs beside the executable. The build targets 64-bit Windows and uses Godot's Forward+ renderer, which requires a Vulkan-capable graphics driver. No Godot installation is needed to play an exported build.
+
+Windows packages are available as artifacts from the [Windows build workflow](https://github.com/dyfaultt/aepuah-the-game/actions/workflows/windows-build.yml). Releases tagged after Windows support is merged also build and attach their Windows ZIP. See [Windows builds](#windows-builds) to build locally.
 
 ### Play the Mac build
 
@@ -35,7 +41,7 @@ The v0.16.1 app runs its own exported game pack. To try Dylan J’s outhouse min
 
 ### Run the source
 
-The standard Godot 4.5.1 build is sufficient. The repository includes the meshes, shaders, textures, audio and font. Blender is only needed to regenerate models. The tested configuration uses Forward+ and Metal on macOS. Other platforms have no release preset here.
+The standard Godot 4.5.1 build is sufficient. The repository includes the meshes, shaders, textures, audio and font. Blender is only needed to regenerate models. The export presets target Windows x86_64 and universal macOS. Both use Forward+; the Metal driver setting applies only to macOS.
 
 1. Clone the repository with the command below.
 2. In Godot's Project Manager, import [game/project.godot](game/project.godot). Wait for the first asset import to complete.
@@ -343,6 +349,18 @@ Use [combat_test.gd](tools/combat_test.gd) for a focused fighter scenario and [c
 
 For a manual pass, try the same action after changing hero, opening and dismissing cards, pausing mid-effect, returning to the roster and retrying. For a visual change, compare an ordinary camera angle and the crowded case. Headless checks cannot catch a hidden icon, an occluded face, poor audio timing or a shader fallback.
 
+## Windows builds
+
+Install the standard **Godot 4.5.1** Windows editor and its matching export templates. From **PowerShell 7 or later** at the repository root, run:
+
+```powershell
+./tools/build-windows.ps1 -Godot 'C:\Tools\Godot\Godot_v4.5.1-stable_win64_console.exe'
+```
+
+The script imports the project, checks the roster and combat, exports the **Windows Desktop** preset, and smoke-tests the exported game before packaging. It writes the playable build to `build/windows/` and the ZIP to `dist/AEPUAH-v<project-version>-Windows.zip`. The ZIP contains the executable, its separate game pack and the required notices. Extract the whole archive before playing. Build output and logs stay out of Git.
+
+The [Windows build workflow](.github/workflows/windows-build.yml) runs build validation for pushes and pull requests, and can be run manually. Published releases build the tagged source and attach a Windows ZIP to that release. Merge Windows support into `main` before tagging the next release: the released tag must include the workflow, build script and Windows export preset. Publishing an older tag does not add those files retroactively. Windows packaging leaves the existing macOS export process available.
+
 ## Mac export and release
 
 The [macOS preset](game/export_presets.cfg) targets a universal app. It requires Godot 4.5.1 export templates. The [check-and-build script](tools/check-and-build.sh) is a macOS zsh workflow. It runs a long series of tests and autoplay, **writes the app at the preset's export path** and checks its signature. Use individual tests for work that needs no export.
@@ -397,4 +415,4 @@ The older notes preserve useful reasoning, experiments and local capture paths. 
 
 This repository is public. Keep source, tracked art, tests, usage notes and required notices together. The original photo references, Cast Atelier comparison workspace, past snapshots, generated Blender files, app bundles and ZIPs stay outside the source commit. [The ignore file](.gitignore) also excludes Godot caches and local credential files. Check the staged file list before sharing changes.
 
-Keep the [Anton font license](game/art/Anton-LICENSE.txt), [companion asset license](game/companions/LICENSE.txt) and [neutral head mesh notice](heroic/blender/neutral/NOTICE.md) with the corresponding assets. The first two are explicitly included in the Mac export preset.
+Keep the [Anton font license](game/art/Anton-LICENSE.txt), [companion asset license](game/companions/LICENSE.txt) and [neutral head mesh notice](heroic/blender/neutral/NOTICE.md) with the corresponding assets. The first two are explicitly included in both export presets; the Windows package also includes the neutral head mesh notice.

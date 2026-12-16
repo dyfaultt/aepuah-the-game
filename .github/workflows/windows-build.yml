@@ -1,0 +1,152 @@
+name: Windows build
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'release' }}
+
+env:
+  GODOT_VERSION: '4.5.1'
+
+jobs:
+  build:
+    name: Build and test Windows x64
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out the exact source revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the release version
+        if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/')
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || github.ref_name }}
+        run: |
+          $project = Get-Content -LiteralPath game/project.godot -Raw
+          $match = [regex]::Match($project, '(?m)^config/version="([^"]+)"\s*$')
+          if (-not $match.Success) { throw 'Missing project version.' }
+          $expected = 'v' + $match.Groups[1].Value
+          if ($env:RELEASE_TAG -cne $expected) {
+            throw "Release tag '$env:RELEASE_TAG' does not match project version '$expected'."
+          }
+
+      - name: Locate the Godot tools
+        id: paths
+        run: |
+          $engine = Join-Path $env:RUNNER_TEMP 'godot-windows'
+          $templates = Join-Path $env:APPDATA "Godot/export_templates/$env:GODOT_VERSION.stable"
+          "engine=$engine" >> $env:GITHUB_OUTPUT
+          "templates=$templates" >> $env:GITHUB_OUTPUT
+
+      - name: Cache verified Godot tools
+        id: godot-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.paths.outputs.engine }}
+            ${{ steps.paths.outputs.templates }}
+          key: windows-godot-${{ env.GODOT_VERSION }}-x64-v1
+
+      - name: Install Godot and Windows export templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        env:
+          ENGINE_DIR: ${{ steps.paths.outputs.engine }}
+          TEMPLATE_DIR: ${{ steps.paths.outputs.templates }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $base = "https://github.com/godotengine/godot-builds/releases/download/$env:GODOT_VERSION-stable"
+          function Get-VerifiedFile([string]$Name, [string]$ExpectedHash) {
+            $destination = Join-Path $env:RUNNER_TEMP $Name
+            curl.exe --fail --location --retry 3 --silent --show-error --output $destination "$base/$Name"
+            if ($LASTEXITCODE -ne 0) { throw "Download failed: $Name" }
+            $actual = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash
+            if ($actual -ine $ExpectedHash) { throw "SHA-256 mismatch: $Name" }
+            return $destination
+          }
+          $editor = Get-VerifiedFile "Godot_v$env:GODOT_VERSION-stable_win64.exe.zip" 'defccc78669e644861b4247626b01ae362cd9f23975edf19c8bfd2eb1f6a1783'
+          Expand-Archive -LiteralPath $editor -DestinationPath $env:ENGINE_DIR
+          $bundle = Get-VerifiedFile "Godot_v$env:GODOT_VERSION-stable_export_templates.tpz" '1998af37f1387684e2c211cdb483daf492fc64dc6b12096bddcdca25b6910c86'
+          New-Item -ItemType Directory -Path $env:TEMPLATE_DIR -Force | Out-Null
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($bundle)
+          try {
+            foreach ($name in @('version.txt', 'windows_debug_x86_64.exe', 'windows_debug_x86_64_console.exe', 'windows_release_x86_64.exe', 'windows_release_x86_64_console.exe')) {
+              $entry = $archive.GetEntry("templates/$name")
+              if ($null -eq $entry) { throw "Missing export template: $name" }
+              [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $env:TEMPLATE_DIR $name), $true)
+            }
+          } finally {
+            $archive.Dispose()
+          }
+
+      - name: Test, export and package Windows
+        env:
+          ENGINE_DIR: ${{ steps.paths.outputs.engine }}
+        run: |
+          $godot = Join-Path $env:ENGINE_DIR "Godot_v$env:GODOT_VERSION-stable_win64_console.exe"
+          ./tools/build-windows.ps1 -Godot $godot
+
+      - name: Save the Windows download
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: AEPUAH-Windows-x64
+          path: dist/AEPUAH-*-Windows.zip*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Save build and test logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Windows-build-logs
+          path: build/logs/**
+          if-no-files-found: ignore
+          retention-days: 14
+
+  release:
+    name: Attach Windows to the published release
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download the tested Windows package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: AEPUAH-Windows-x64
+          path: dist
+
+      - name: Attach the Windows package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $expectedName = "AEPUAH-$env:RELEASE_TAG-Windows.zip"
+          $package = Get-Item -LiteralPath (Join-Path dist $expectedName)
+          $assets = @($package.FullName)
+          $checksum = $package.FullName + '.sha256'
+          if (Test-Path -LiteralPath $checksum) { $assets += $checksum }
+          gh release upload $env:RELEASE_TAG @assets --repo $env:GH_REPO --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'Windows release upload failed.' }
