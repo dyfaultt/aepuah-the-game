@@ -11,9 +11,6 @@ const RED := Color("ff4766")
 const LIME := Color("78ffb9")
 const CARDS := {
 	"blink": ["CUT & PASTE", "CLAUDE   //   BLINK", AMBER, 1.],
-	"attach": ["ACCESS GRANTED", "CODEX   //   LINKED", CYAN, .37],
-	"quit": ["FORCE QUIT", "SILENCED   //   1.5 s", RED, .84],
-	"swap": ["HOT SWAP", "CODEX   //   TRANSFER", CYAN, 1.],
 	"deploy": ["DEPLOY!", "ENTER   //   FINISHER", GOLD, .48],
 	"shield": ["SHIELD ONLINE", "CLAUDE   //   GUARD", AMBER, .32],
 	"parry": ["DENIED!", "HIT ABSORBED", AMBER, .52],

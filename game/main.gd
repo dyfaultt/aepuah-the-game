@@ -60,6 +60,9 @@ var left_box
 var heal_marks:Array[Vector2]=[]
 var echoes=[]
 var player
+var lan
+var lan_lobby
+var lan_match
 var grid=AStarGrid2D.new()
 var mode="menu"
 var kind=0
@@ -156,7 +159,24 @@ func _ready():
 	podium=load("res://podium.gd").new()
 	canvas.add_child(podium)
 	podium.hide()
+	lan=preload("res://lan_session.gd").new()
+	lan.name="LanSession"
+	add_child(lan)
+	lan_lobby=preload("res://lan_lobby.gd").new()
+	lan_lobby.hide()
+	canvas.add_child(lan_lobby)
+	lan_lobby.setup(lan)
+	lan_lobby.back.connect(leave_lan)
+	lan.started.connect(begin_lan)
+	lan.lobby_returned.connect(open_lan)
+	lan.controls_received.connect(func(hero,packet):
+		if lan_match:lan_match.controls(hero,packet))
+	lan.service_received.connect(func(hero,packet):
+		if lan_match:lan_match.service_input(hero,packet))
+	lan.snapshot_received.connect(func(packet):
+		if lan_match:lan_match.receive(packet))
 	menu()
+	if (OS.has_feature("lan_lobby") or "--lan" in args) and not (survey or test):open_lan()
 	if test:
 		autoplay=true
 		start()
@@ -202,6 +222,8 @@ func ground(p:Vector2)->Vector3:return Vector3(p.x,.12,p.y)
 func map_pos(p:Vector3)->Vector2:return Vector2(p.x,p.z)
 
 func clear_round():
+	for a in fighters:
+		if a.service:a.service.cancel()
 	if dylan_view.travel>0.:campus.paint["crown"].set_shader_parameter("swing_clearance",Vector4.ZERO)
 	swing_practice=null
 	if combo_practice:
@@ -257,6 +279,9 @@ var shift_pressed:=false
 var last_shift:=-SHIFT_WINDOW_MS-1
 
 func set_mode(m:String):
+	if player and player.service and m!="game":
+		if m=="pause":player.service.duel.release_inputs()
+		else:player.service.cancel()
 	if m!="game":room_tone.stop()
 	if mode!=m:
 		shift_pressed=false
@@ -275,6 +300,8 @@ func set_mode(m:String):
 		upgrade_box.reserved=0.
 		upgrade_box=null
 	mode=m
+	# Only the opaque room browser can skip drawing the entire 3D campus.
+	get_viewport().disable_3d=m=="lan_lobby"
 	if mode!="game":fx.quiet_web()
 	summons.set_mode(m)
 	if m=="result" and player:player.gear.flight.reset()
@@ -299,6 +326,36 @@ func menu():
 	cam.rotation=Vector3(-.063,0,0)
 	select_hero(kind)
 	update_hud()
+
+func open_lan():
+	if lan_match:
+		lan_match.close()
+		lan_match=null
+		menu()
+	set_mode("lan_lobby")
+	hud.hide()
+	lan_lobby.preferred=kind
+	lan_lobby.show()
+
+func leave_lan():
+	lan.leave()
+	lan_lobby.hide()
+	if lan_match:
+		lan_match.close()
+		lan_match=null
+	menu()
+
+func begin_lan():
+	lan_lobby.hide()
+	if lan_match:lan_match.close()
+	kind=lan.players[lan.local_id].hero
+	lan_match=preload("res://lan_match.gd").new()
+	start()
+
+func aim_camera(actor)->Camera3D:
+	if lan_match and lan.hosting and actor!=player:
+		return lan_match.cameras[actor.kind]
+	return cam
 
 func select_hero(k:int):
 	kind=posmod(k,4)
@@ -358,6 +415,9 @@ func start(roam:=false,practice:=false,lab:=false):
 	fx.lighting(0.)
 	outside=0.
 	campus.set_dusk(0.)
+	if lan_match:
+		lan_match.begin(self)
+		return
 	var types=[0,1,2,3]
 	types.erase(kind)
 	types.shuffle()
@@ -627,6 +687,12 @@ func claim(a,box):
 		fx.audio("loot",-2,1.+.12*tier)
 
 func command(key:String):
+	if lan_match:
+		lan_match.command(key)
+		return
+	if key=="lan" and mode=="menu":
+		open_lan()
+		return
 	if mode=="upgrade":
 		if key=="leave":leave_loot()
 		elif key.begins_with("level"):choose(int(key.right(1)))
@@ -664,10 +730,16 @@ func command(key:String):
 
 func _notification(what):
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and not (survey or test):
+		if lan_match:
+			lan_match.release_controls()
+			return
 		end_web_hold()
 		if mode in ["game","upgrade"]:set_mode("pause")
 
 func end_web_hold():
+	if lan_match:
+		lan_match.cancel_web()
+		return
 	web_buttons=0
 	web_seeking=false
 	tap_target=null
@@ -730,6 +802,16 @@ func _shift(pressed:bool,now:int):
 
 func _input(e):
 	if test or survey:return
+	if mode=="lan_lobby":return
+	if lan_match:
+		lan_match.input(e)
+		return
+	if mode=="game" and player and player.service:
+		if e.is_pressed() and not e.is_echo() and ((e is InputEventKey and e.physical_keycode==KEY_ESCAPE) or (e is InputEventJoypadButton and e.button_index==JOY_BUTTON_START)):
+			set_mode("pause")
+		else:player.service.duel.input(e)
+		get_viewport().set_input_as_handled()
+		return
 	if mode=="game" and not exploring and player and player.vibe and player.vibe.input(e):
 		get_viewport().set_input_as_handled()
 		return
@@ -817,6 +899,7 @@ func _input(e):
 			if k==KEY_T or b==JOY_BUTTON_Y:command("tour")
 			if k==KEY_P or b==JOY_BUTTON_X:command("practice")
 			if k==KEY_C or b==JOY_BUTTON_DPAD_UP:command("combo_lab")
+			if k==KEY_L:command("lan")
 		"tour":
 			if k in [KEY_A,KEY_LEFT] or b==JOY_BUTTON_DPAD_LEFT:command("prev_site")
 			if k in [KEY_D,KEY_RIGHT] or b==JOY_BUTTON_DPAD_RIGHT:command("next_site")
@@ -881,6 +964,7 @@ func _movement()->Vector3:
 	return Vector3(key(KEY_D)-key(KEY_A)+joy(JOY_AXIS_LEFT_X),0,key(KEY_S)-key(KEY_W)+joy(JOY_AXIS_LEFT_Y)).limit_length().rotated(Vector3.UP,yaw)
 
 func drive(dt):
+	if player.service:return
 	if player.vibe and player.vibe.typing:
 		player.walk=Vector3.ZERO
 		player.want_run=false
@@ -911,7 +995,8 @@ func camera_step(dt):
 	var flow:=dylan_view.travel if dj else 0.
 	var rush:=dylan_view.speed if dj else 0.
 	swing_view=lerpf(swing_view,1. if player.swing>0. or player.web_coast else 0.,1.-exp(-dt*5.5))
-	var aerial=player.twister!=null or (not player.is_on_floor() and player.swing<=0. and not player.gear.flight.on)
+	var grounded:bool=player.visual_grounded()
+	var aerial=player.twister!=null or (not grounded and player.swing<=0. and not player.gear.flight.on)
 	# Leave room above the opponent as the funnel opens. Never turn the
 	# player's aim with the spinning character.
 	var wind:=0.
@@ -968,9 +1053,9 @@ func camera_step(dt):
 	if dj:lens=maxf(lens,CAMERA_FOV+6.5*flow+(dylan_view.WIDE_FOV-CAMERA_FOV-6.5)*rush)
 	if player.vibe:
 		var v=player.vibe
-		if v.cue in ["blink","swap","quit"]:
+		if v.cue=="blink":
 			var jolt:=1.-smoothstep(.02,.31,v.cue_age)
-			lens+=jolt*(7. if v.cue=="quit" else 15.)
+			lens+=jolt*15.
 		lens+=chair*4.2-2.8*desk
 	cam.fov=lerpf(cam.fov,lens,1. if dt<=0 else 1.-exp(-dt*9.))
 	if flash>.1:cam.position+=Vector3(sin(local_clock*88.),cos(local_clock*69.),0)*.06*flash
@@ -986,7 +1071,8 @@ func camera_step(dt):
 		var center:Vector3=player.position+Vector3.UP*1.1
 		var cut:=Vector4(center.x,center.y,center.z,smoothstep(.02,.28,flow)) if not eye else Vector4.ZERO
 		campus.paint["crown"].set_shader_parameter("swing_clearance",cut)
-	if player.kind==0 and mode=="game" and not autoplay and not exploring:
+	if player.service:player.service.camera(self)
+	elif player.kind==0 and mode=="game" and not autoplay and not exploring:
 		update_web_aim()
 
 func update_web_aim():
@@ -1012,12 +1098,12 @@ func sees(a,b)->bool:
 	return ray(a.position+Vector3.UP,b.position+Vector3.UP).is_empty()
 func aimed_rival(fighter,reach:float,tolerance:float):
 	if not fighter.active():return null
-	var camera:Camera3D = cam
+	var camera:Camera3D = aim_camera(fighter)
 	var use_camera:bool = fighter.human and not autoplay
 	var best = null
 	var score := INF
 	for other in fighters:
-		if other == fighter or other.summon_type != "" or not other.active():continue
+		if other == fighter or other.service or other.summon_type != "" or not other.active():continue
 		var delta:Vector3 = other.position-fighter.position
 		var distance := delta.length()
 		if distance > reach or distance < .01:continue
@@ -1178,9 +1264,6 @@ func duel(a,target,distance:float)->bool:
 	a.facing=a.flat(target.position-a.position).normalized()
 	if a.gear.active in LOOT.CAPES:a.gear.flight.bot(target)
 	elif a.gear.active=="drive" and a.gear.police_cd<=0. and elapsed>=3.:a.gear.use_active()
-	if a.vibe and a.vibe.p.target and a.vibe.p.remaining<3. and a.vibe.can_recast():
-		if target.casting>0.:a.vibe.p.recast(false)
-		elif distance>7. and a.hp>45.:a.vibe.p.recast(true)
 	if a.kind<4 and distance<10. and a.charge>=100. and randf()<.33:a.cast(2)
 	if a.kind<4 and distance<8. and randf()<.22:
 		var use=0 if a.kind==1 or a.kind==2 else 1
@@ -1285,10 +1368,7 @@ func events(dt):
 		player.restore(15.)
 		fx.audio("loot")
 		announce("CHECKED IN!   +28 ULT")
-	var light=smoothstep(80.,248.,elapsed)
-	if absf(fx.last_dusk-light)>.024:
-		fx.lighting(light)
-		campus.set_dusk(light)
+	match_lighting(smoothstep(80.,248.,elapsed))
 	for c in pickups:
 		if c.used or c.get("moving",false) or c.at.distance_squared_to(player.position)>4900.:continue
 		var n=c.node.beacon
@@ -1300,6 +1380,11 @@ func events(dt):
 			fx.release(e.node)
 			echoes.remove_at(i)
 		else:e.node.pose(dt,0.,true,"cast",.6)
+
+func match_lighting(light:float):
+	if absf(fx.last_dusk-light)>.024:
+		fx.lighting(light)
+		campus.set_dusk(light)
 
 func tick(dt):
 	campus.rooms.update(player,dt)
@@ -1383,6 +1468,10 @@ func finalists()->Array:
 func _physics_process(dt):
 	if survey:return
 	local_clock+=dt
+	if mode=="lan_lobby":return
+	if lan_match:
+		lan_match.tick(dt)
+		return
 	if mode=="intro":
 		if intro.advance(dt):finish_intro()
 		return
@@ -1401,6 +1490,7 @@ func _physics_process(dt):
 	if not test:update_hud()
 
 func map_held()->bool:
+	if player and player.service:return false
 	return (Input.is_physical_key_pressed(KEY_TAB) or Input.is_joy_button_pressed(0,JOY_BUTTON_BACK))
 
 func update_hud():
@@ -1411,14 +1501,16 @@ func update_hud():
 	if mode=="tour":d.merge(tour.labels())
 	if is_instance_valid(player):
 		active_marks.clear()
-		var goal=ground(DEST[phase])+Vector3.UP*3.5
-		var way=cam.unproject_position(goal)
-		if cam.is_position_behind(goal):
-			way=Vector2(34 if cam.to_local(goal).x<0 else 1406,402)
+		var way:=Vector2.ZERO
+		if not lan_match:
+			var goal=ground(DEST[phase])+Vector3.UP*3.5
+			way=cam.unproject_position(goal)
+			if cam.is_position_behind(goal):
+				way=Vector2(34 if cam.to_local(goal).x<0 else 1406,402)
 		var active_hits:=0
 		for a in fighters:
 			if a.hit_chain.source==player:active_hits=maxi(active_hits,a.hit_chain.hits)
-			if a!=player and a.active() and a.sees_player:active_marks.append(a.xz())
+			if a!=player and (a.alive if lan_match else a.active() and a.sees_player):active_marks.append(a.xz())
 		if loot_dirty:
 			heal_marks.clear()
 			for c in med_pads:
@@ -1464,6 +1556,7 @@ func update_hud():
 			"chests":loot_marks,"banner":banner if banner_time>0 else "","fine":fine if fine_time>0 else "",
 			"flash":flash,"won":won,"place":place,"late":late,"misses":misses,"buff":player.buff,"cursor":cursor,"cuts":cuts,"party":party,
 			"obstacles":campus.obstacles,"links":active_hits,"parried":player.parry_time})
+	if lan_match:lan_match.hud(d)
 	hud.data=d
 	hud.queue_redraw()
 

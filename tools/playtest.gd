@@ -220,6 +220,12 @@ func begin():
 		send(KEY_F)
 		expect(p.vibe.p.flight>0. if p.vibe else p.cds[1]>0,"Secondary ability %d"%i)
 		await frames(110)
+		if p.vibe:
+			expect(p.service!=null,"F isolates two fighters")
+			if p.service:
+				p.service.duel.forfeit(1)
+				await frames(50)
+			expect(not p.service and p.cds[1]>44.,"F resolves before Night Shift")
 		if i==1:
 			var target=g.fighters[4]
 			target.position=p.position+p.facing*7.

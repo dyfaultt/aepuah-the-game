@@ -96,7 +96,14 @@ func full_string(kind:int,slot:int,pad:bool):
 
 	expect(p.model.prior==pose,label+" ability pose")
 	if kind==3 and slot==1:
-		expect(p.vibe.p.flight>0. and p.cds[1]==0.,label+" Codex in flight, cooldown starts on recall")
+		expect(p.vibe.p.flight>0. and p.cds[1]==0.,label+" Codex in flight before duel")
+		step(28)
+		attack(pad,false)
+		expect(p.service!=null and not p.queued and p.hitting<=0.,label+" duel consumes the queued follow-up")
+		if p.service:p.service.duel.forfeit(1)
+		step(68)
+		expect(not p.service and p.cds[1]>44. and p.stats.casts==1 and p.hitting<=0.,label+" no attack leaks through result")
+		return
 	else:
 		expect(p.charge==0. and p.stats.ultimates==1 if slot==2 else p.cds[slot]>0.,label+" charge or cooldown")
 	if kind==3 and slot==2:
@@ -247,20 +254,26 @@ func successive():
 	target.spawn_delay=0.
 	target.position=p.position+Vector3.FORWARD*2.
 	p.strike()
-	for slot in 3:
+	for slot in 2:
 		step(3)
 		p.cast(slot)
 		wait_cast()
 		expect(p.sequence==slot+1 and p.stats.casts==slot+1,"power on successive beats "+str(slot))
 		if slot==0:expect(p.landed==1 and target.hp<100.,"contact survives hit stop")
-		if slot==2:break
+		if slot==1:break
 		p.strike()
 		for i in 40:
 			if p.hitting>0.:break
 			step()
 		expect(p.combo==slot+1 and p.hitting>0.,"resume successive beats "+str(slot))
-	step(55)
-	expect(p.sequence==3 and p.stats.casts==3 and p.ult>0. and p.hitting<=0.,"Night Shift takes over after three beats")
+	step(32)
+	expect(p.service!=null and p.hitting<=0. and not p.queued,"Denial of Service interrupts the second beat")
+	p.cast(2)
+	expect(p.ult==0. and p.stats.casts==2,"Night Shift cannot interrupt a duel")
+	if p.service:p.service.duel.forfeit(1)
+	step(68)
+	p.cast(2)
+	expect(p.stats.casts==3 and p.ult>0. and p.hitting<=0.,"Night Shift can start after the result")
 	start(0)
 	p.begin_beat(3)
 	p.cast(2)

@@ -5,7 +5,9 @@ const CHAIN = preload("res://hit_chain.gd")
 const BODY_RADIUS = preload("res://melee.gd").BODY_RADIUS
 const AMBER := Color("ff832b")
 const BLUE := Color("45cfff")
-const INFECTION := 5.
+const SERVICE := preload("res://service_match.gd")
+const SERVICE_RANGE := [26., 31., 36.]
+const SERVICE_COOLDOWN := 45.
 const TRANSIT := .18
 const SUB_HEALTH := 12.
 const ORBIT_HEIGHT := .84
@@ -16,8 +18,6 @@ var _travel := 0.
 var _departure := Vector3.ZERO
 var _mark
 var target
-var remaining := 0.
-var _tick := 0.
 var _cooldown := 0.
 
 # The two orange jobs intercept and fetch. Blue infects and pursues.
@@ -41,7 +41,6 @@ func reset():
 	_mark = null
 	target = null
 	flight = 0.
-	remaining = 0.
 	_infection = null
 	_hunter = null
 	_night = false
@@ -52,7 +51,7 @@ func busy() -> bool:
 	return flight > 0. or target != null or _night
 
 func _range() -> float:
-	return actor.power(1, "Target range") * actor.gear.reach()
+	return SERVICE_RANGE[actor.levels[1] - 1] * actor.gear.reach()
 
 func ready(slot: int, wait := 0., heading := Vector3.ZERO) -> bool:
 	# Check geometry when a queued move commits. An earlier check would
@@ -65,7 +64,7 @@ func ready(slot: int, wait := 0., heading := Vector3.ZERO) -> bool:
 		return false
 	if slot == 1:
 		if busy(): return false
-		if v.nearest(_range()) != null: return true
+		if v.nearest(_range(), false, false, true) != null: return true
 		if actor.human: v.say("No rival within %d m" % _range(), .72)
 		return false
 	return true
@@ -81,14 +80,14 @@ func activate(slot: int, heading := Vector3.ZERO) -> bool:
 		if not dest.is_finite(): return false
 		a.cds[0] = (11. - a.levels[0]) / a.gear.stats
 	else:
-		_mark = a.vibe.nearest(_range())
+		_mark = a.vibe.nearest(_range(), false, false, true)
 		if not _mark: return false
 		_departure = a.vibe.pos[1]
 		_travel = clampf(a.position.distance_to(_mark.position) / 44., .20, .45)
 		flight = _travel
-		_cooldown = (13. - a.levels[1]) / a.gear.stats
+		_cooldown = SERVICE_COOLDOWN
 		if a.human: a.fx.audio("silk_cast", -6., 1.35)
-		if _mark.human: a.arena.announce("REMOTE ACCESS   /   DODGE", _travel)
+		if _mark == a.arena.player: a.arena.announce("DENIAL OF SERVICE   /   DODGE", _travel)
 	a.stats.casts += 1
 	a.casting = a.CAST_TIME
 	a.model.skill = slot
@@ -97,13 +96,12 @@ func activate(slot: int, heading := Vector3.ZERO) -> bool:
 	return true
 
 func knockout(slot: int):
-	if slot == 1 and (target or flight > 0.): _recall()
+	if slot == 1 and flight > 0.: _recall()
 	if slot == 4: _infection = null
 	if slot == 5: _hunter = null
 
 func update(dt: float):
 	if flight > 0.: _outbound(dt)
-	elif target != null: _attached(dt)
 	if _night:
 		if actor.ult > 0.: _night_step(dt)
 		else:
@@ -136,7 +134,7 @@ func _blink_end(heading := Vector3.ZERO) -> Vector3:
 		end = a.position + dir * maxf(0., hit.get_travel().dot(dir) - .03)
 	return end if end.distance_squared_to(a.position) >= .25 else Vector3.INF
 
-func _move(to: Vector3, swap: bool):
+func _move(to: Vector3):
 	var a = actor
 	var origin: Vector3 = a.position
 	a.position = to
@@ -147,14 +145,14 @@ func _move(to: Vector3, swap: bool):
 	a.path.clear()
 	a.path_cursor = 0
 	a.renew_at = 0.
-	a.vibe.event("swap" if swap else "blink", origin, to)
-	if a.human:
+	a.vibe.event("blink", origin, to)
+	if a == a.arena.player:
 		a.arena.kick = .14
 
 func _blink(to: Vector3):
 	var a = actor
 	var origin: Vector3 = a.position
-	_move(to, false)
+	_move(to)
 	var radius: float = (.5 * a.levels[0] + 3.5) * a.gear.reach()
 	var touched := []
 	for point: Vector3 in [origin, to]:
@@ -170,7 +168,7 @@ func _blink(to: Vector3):
 			enemy.take(a, a.power(0, "Burst damage"), 2., false, point, tag, .17)
 			touched.append(enemy)
 
-# Remote Access --------------------------------------------------------------
+# Denial of Service --------------------------------------------------------------
 
 func _valid(enemy) -> bool:
 	return is_instance_valid(enemy) and actor.can_hit(enemy)
@@ -188,7 +186,7 @@ func _outbound(dt: float):
 	a.vibe.pos[1] = _departure.lerp(_socket(_mark), u) + Vector3.UP * (.52 * sin(u * PI))
 	if flight > .00001: return
 	flight = 0.
-	if _mark.dodge > 0. or _mark.invul > 0. or _mark.gear.trip > 0. or not a.arena.sees(a, _mark):
+	if a.twister or _mark.twister or _mark.dodge > 0. or _mark.invul > 0. or _mark.gear.trip > 0. or not a.arena.sees(a, _mark):
 		if _mark.dodge > 0.: _mark.take(a, 0., 0.)
 		if a.human: a.arena.announce("ACCESS DENIED", .68)
 		_recall()
@@ -196,80 +194,13 @@ func _outbound(dt: float):
 	target = _mark
 	a.vibe.remember(target)
 	_mark = null
-	remaining = INFECTION
-	_tick = 1.
-	a.vibe.event("attach", _departure, _socket(target))
-	if target.human: a.fx.audio("silk_set", -5., 1.3)
-
-func _attached(dt: float):
-	if not _valid(target):
-		_recall()
-		return
-	actor.vibe.pos[1] = _socket(target)
-	remaining -= dt
-	_tick -= dt
-	if _tick <= .00001:
-		_tick += 1.
-		target.take(actor, actor.power(1, "Damage per tick"), 0., true)
-	if remaining <= .00001 or not _valid(target): _recall()
+	SERVICE.new(a, target)
 
 func _recall():
 	actor.cds[1] = _cooldown
 	target = null
 	_mark = null
 	flight = 0.
-	remaining = 0.
-
-func recast(swap: bool) -> bool:
-	var a = actor
-	if not _valid(target) or not a.vibe.can_recast() or a.vibe.typing or a.vibe.hp[1] <= 0.: return false
-	if swap:
-		var spot := _behind_target()
-		if not spot.is_finite():
-			if a.human: a.arena.announce("NO ROOM TO SWAP", .7)
-			return false
-		if a.hitting > 0.: a.cancel_chain()
-		_move(spot, true)
-		a.facing = a.flat(target.position - spot).normalized()
-		a.rotation.y = atan2(-a.facing.x, -a.facing.z)
-		if a.human and not a.arena.autoplay: a.arena.yaw = a.rotation.y
-		a.fx.ring(spot, 1.3, BLUE, .34, false, true)
-	else:
-		_force_quit()
-	_recall()
-	return true
-
-func _behind_target() -> Vector3:
-	# Access stays attached when its host turns a corner. Check the host's
-	# side of the swap for capsule clearance, including low roofs.
-	var a = actor
-	var at: Transform3D = target.global_transform
-	at.origin += Vector3.UP * .025
-	for angle: float in [0., .56, -.56, 1.18, -1.18]:
-		var offset: Vector3 = -target.facing.rotated(Vector3.UP, angle) * 1.24
-		var spot := at.origin + offset
-		if maxf(absf(spot.x), absf(spot.z)) > a.arena.LIMIT: continue
-		if not a.test_move(at, offset, null, .0003, true): return spot
-	return Vector3.INF
-
-func _force_quit():
-	# Interrupt a pending special, not a normal attack, movement or guard.
-	var b = target
-	b.silence = maxf(b.silence, 1.5)
-	b._pending_power = -1
-	if b.kind == 0:
-		b.duel.interrupt(b)
-		b.stop_web()
-		if b.human: b.arena.end_web_hold()
-	if b.heel_cast:
-		b.heel_cast = null
-		b.ult = 0.
-		b.ult_age = 99.
-	b.casting = 0.
-	actor.vibe.event("quit", _socket(b), b.position + Vector3.UP)
-	if b.human or actor.human:
-		if b.human: actor.fx.audio("cut", -4., .82)
-		actor.arena.announce("FORCE QUIT   /   1.5 s", .87)
 
 # Night Shift ----------------------------------------------------------------
 
@@ -278,11 +209,8 @@ func _start_night():
 	_night = true
 	sub_hp.fill(SUB_HEALTH)
 	sub_pos.fill(a.position + Vector3.UP * 1.2)
-	# If F was running, hand its victim to the infection subagent before
-	# freeing the physical Codex symbol to deploy as the turret.
-	_infection = target
+	_infection = null
 	_hunter = null
-	if target or flight > 0.: _recall()
 	_shot = 0.
 	_shield = 0.
 	_intercept = 0.

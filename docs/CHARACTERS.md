@@ -16,7 +16,7 @@ Every playable fighter has **four basic attacks in an ordered sequence, two abil
 | --- | --- | --- | --- |
 | Basic attacks 1–4 | Left click | RT | Tap for the first two beats. Press again during the sequence or hold to continue. Beat four finishes the sequence. |
 | First ability | Q | LB | Slot 0. Dylan J distinguishes a tap on a rival from a hold on scenery. |
-| Second ability | F | RB | Slot 1. Dylan J checks whether he is grounded. Dylan M can tap or hold again once Codex attaches. |
+| Second ability | F | RB | Slot 1. Dylan J checks whether he is grounded. Dylan M sends Codex to start a duel. Controller players get Pulse Rally. |
 | Dylan M’s passive | X, then a command and Enter | Keyboard required | Prompt Engineering assigns one task at a time to a free assistant. There is no command cooldown. |
 | Ultimate | R | LT | Slot 2. Requires a full meter and no active ultimate. |
 | Guard and parry | Hold right click | Hold Y | Shared defense. Face the incoming attack. |
@@ -106,7 +106,7 @@ Cloud ticks require clear sight and a height difference of at most 1.24 m. They 
 
 ### Dylan M · kind 3
 
-**The Vibe Coder** delegates to two targetable symbols. Claude (orange) and Codex (blue) each have **25 HP** and reboot after **5 s**. A knocked-out assistant cannot respond to commands or use its power. An assistant already chasing or fetching also cannot take another assignment.
+**The Vibe Coder** delegates to two targetable symbols. Claude (orange) and Codex (blue) each have **25 HP**, regenerate **2.5 HP per second** even on assignment and reboot after **5 s**. A knocked-out assistant cannot respond to commands or use its power. An assistant already chasing or fetching also cannot take another assignment.
 
 **Basic attacks.** Dylan automatically aims at a visible opponent in range, favoring a recent target for 2.4 s. Each beat checks how many assistants are free when it starts.
 
@@ -133,19 +133,29 @@ Press **X** during combat to open the laptop. Take as long as you like to type. 
 | Slot | Base values | Behavior |
 | --- | --- | --- |
 | Q · Cut & Paste | 14 / 17 / 20 m, 10 / 9 / 8 s cooldown, 0.18 s immunity | Dylan blinks in the direction held when you press Q or LB, including diagonals. A queued blink keeps that direction even if you release movement. With no movement input he blinks backward. Both work in midair. Each endpoint deals 8 / 10 / 12 damage in a 4 / 4.5 / 5 m radius. Solid scenery shortens the blink. Under 0.5 m of clear travel cancels it for free. |
-| F · Remote Access | 26 / 31 / 36 m range, 4 / 5 / 6 damage per second for 5 s | Codex attaches to a visible opponent and tracks them through cover. Recast to end the infection early. The 12 / 11 / 10 s cooldown starts on recall. |
+| F · Denial of Service | 26 / 31 / 36 m range, 45 s cooldown at every level | Codex challenges the nearest visible eligible fighter to a duel. The loser takes damage equal to half their current HP. See [duel rules](#denial-of-service). |
 | R · Night Shift | 8 s, 24 m turret range, 4 / 5 / 6 damage per shot every 1 / 0.9 / 0.8 s | Six agents work while Dylan steers his hovering throne. Q remains available. Activation ends the basic sequence. |
 
-**After Codex attaches**, wait for all five ticks or use one of these two follow-ups. Both end the infection.
+#### Denial of Service
 
-- **Tap F / RB again** for Force Quit. It interrupts a special in preparation and locks powers for 1.5 s. The opponent can still move, guard and use basics.
-- **Hold F / RB again for 0.35 s** for Hot Swap. Dylan appears behind the target, facing them, with Q still available if charged. If the space is blocked the infection continues.
+**F / RB** sends a free Codex to the nearest eligible fighter in view. Summons cannot be challenged. With no target the cast costs nothing. Break sight during the 0.20–0.45 s flight, dodge on contact or knock out Codex in flight to avoid the duel. The **45 s cooldown** starts on a committed miss or after the duel, regardless of the winner.
 
-**Defending against F.** No target means no launch or cooldown. Once Codex launches, dodge at contact or break sight during the 0.20–0.45 s flight to force a miss. A committed miss, target loss or Codex knockout starts the normal recall cooldown. Once attached, Codex can be hit by the host’s basic attacks.
+On contact, both fighters stop, clear their combos and enter invulnerable coding cubes. A **1.1 s** entrance leads into at most **4 seconds** of play, followed by a **0.75 s** result. Solo matches choose a game at random. Online, the first game is random and later duels alternate. Keyboard Combo Lab alternates starting with Typing Race. If either player uses a controller, the game selects Pulse Rally.
 
-**Agent orchestration.** Dylan rises on a powered throne. The lift is visual. He remains grounded and vulnerable, and jumping and cape flight are unavailable during the shift. Night Shift requires both main assistants online and a full meter. Finish a courier job, `attack` or outbound F first, and land if using a cape. An attached infection can pass straight to a subagent. Claude grants a single-hit shield lasting up to 3 s, with at least 4 s between grants. Codex fires at visible rivals within 24 m. Four helpers with 12 HP each intercept rivals within 5 m, fetch loot within 34 m, infect an opponent and pursue a target. A defeated helper stays down for the rest of that ultimate.
+| Duel | How to play | Dylan’s advantage at F levels 1 / 2 / 3 |
+| --- | --- | --- |
+| Typing Race | Both players get the same 6–8 letter word. Type in order from the highlighted letter. A wrong key flashes without clearing progress. Finish first or have more letters complete when the clock expires. | The first **1 / 2 / 3 letters** are already complete for Dylan. |
+| Pulse Rally | Move vertically with **W/S**, **↑/↓**, the left stick or D-pad. Watch the serve arrow. Return the core near a paddle tip for a sharper angle. Crossing the central ring speeds it up. The first miss loses. If time runs out, the most returns win. | Dylan’s paddle spans **26 / 30 / 34%** of the field height. The defender’s spans **22%**. The HUD compares their heights. |
 
-Only Cut & Paste can spend the normal manual power extension. If both bursts catch the same opponent they can both deal damage, but only one counts toward the chain. Prompt attacks, infection ticks and Night Shift jobs never extend it. See [assistant state](../game/vibe_coder.gd) and [power resolution](../game/vibe_powers.gd).
+**Ties favor the defender.** The loser, even Dylan, immediately loses half their current HP. A fighter at 60 HP drops to 30. Guard, shields and damage modifiers cannot prevent this loss. The duel itself cannot knock anyone out or extend a combo. The **HACKED** overlay fades over 5 s. Combat controls return immediately, with no continuing damage or debuff.
+
+Upgrade F with chapter cards in solo play. In [four-player matches](MATCH_RULES.md#four-player-lan), Dylan earns one F level for each duel he wins, up to level 3. A rematch resets it to 1. In Combo Lab use **K** to cycle levels and **P** to reset the trial. See [duel simulation](../game/service_duel.gd) and [outcome and cleanup](../game/service_match.gd).
+
+#### Night Shift
+
+Dylan rises on a powered throne. The lift is visual. He remains grounded and vulnerable, and jumping and cape flight are unavailable during the shift. Night Shift requires both main assistants online and a full meter. Finish any courier job, `attack` or F challenge first, and land if using a cape. Claude grants a single-hit shield lasting up to 3 s, with at least 4 s between grants. Codex fires at visible rivals within 24 m. Four helpers with 12 HP each intercept rivals within 5 m, fetch loot within 34 m, infect an opponent and pursue a target. A defeated helper stays down for the rest of that ultimate.
+
+Only Cut & Paste can spend the normal manual power extension. If both bursts catch the same opponent they can both deal damage, but only one counts toward the chain. Prompt attacks, Denial of Service and Night Shift jobs, including the separate infection ticks, never extend it. See [assistant state](../game/vibe_coder.gd) and [power resolution](../game/vibe_powers.gd).
 
 ## Defense, charge and damage
 

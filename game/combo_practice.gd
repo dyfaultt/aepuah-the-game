@@ -9,6 +9,8 @@ var response:=Response.COUNTER
 var distant:=false
 var retry:=0.
 var trial:=0
+var next_duel:=0
+var service_level:=1
 var best:=0
 var replied:=false
 var _damage:=0.
@@ -36,6 +38,8 @@ func input(g,k:int,b:int)->bool:
 		response=(response+1)%RESPONSES.size() as Response
 	elif k==KEY_T or b==JOY_BUTTON_DPAD_RIGHT:
 		distant=not distant
+	elif k==KEY_K and g.kind==3:
+		service_level=service_level%3+1
 	elif k!=KEY_P and b!=JOY_BUTTON_X:
 		return false
 	_restart(g)
@@ -71,6 +75,7 @@ func _restart(g):
 	p.model.ink()
 	if p.vibe:
 		p.charge=100.
+		p.levels[1]=service_level
 		g.place_pickup(origin+Vector3(-4.,0.,-4.),"protein",1)
 	t.setup(g,1,(g.kind+1)%4,origin+offset)
 	t.next_think=INF
@@ -125,7 +130,7 @@ func _respond(p,t):
 func advance(g,dt:float):
 	var p=g.player
 	var t=g.fighters[1]
-	if p.alive and t.alive:_respond(p,t)
+	if p.alive and t.alive and not p.service:_respond(p,t)
 	if p.alive:p.advance(dt)
 	if t.alive:t.advance(dt)
 	if t.hit_chain.source==p:
@@ -185,6 +190,11 @@ func draw(h):
 			h._type(label,59+85*i,y+32,15,color,43,true)
 			h._bar(86+85*i,y+22,24,20,color,5)
 			h._type(score,98+85*i,y+32,15,h.INK,17,true)
+	if d.kind==3 and not pad:
+		var row:=171+(34 if best or d.stats.damage>0. else 0)+(51 if scores.count(0)<=1 else 0)
+		h._bar(24,row,272,32,h.NAVY,8)
+		h._keycap("K",53,row+16,36,h.LEMON)
+		h._type("F  LV %d    /    %s"%[service_level,"TYPING" if next_duel==0 else "RALLY"],86,row+16,16,h.LIGHT,190)
 	if retry>0.:
 		h._type("RESET IN %.1f s"%(RESET_DELAY-retry),720,737,21,h.LIGHT,274,true,5)
 	elif d.kind==0 and d.stats.casts==0 and d.stats.hits==0 and d.has("grapple_point"):

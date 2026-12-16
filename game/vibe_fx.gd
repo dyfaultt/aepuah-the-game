@@ -147,7 +147,7 @@ func _agent(i: int, at: Vector3, hp: float, dt: float, attached := false):
 func update(v, dt: float):
 	clock += dt
 	view = a.arena.cam.global_basis.orthonormalized()
-	a.model.vibe_typing = v.typing
+	a.model.vibe_typing = v.typing or a.service != null
 	a.model.vibe_chair = a.ult > 0. and a.ult_age >= .42
 	_throne(dt)
 	circuits.update(v, view, dt, clock, fx.eye)

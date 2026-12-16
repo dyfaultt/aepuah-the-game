@@ -113,9 +113,11 @@ func defenses():
 	step(16)
 	t.cast(1)
 	step(33)
-	check(t.vibe.p.target==p and p.hp==100.,"attachment has no initial damage")
-	step(45)
-	check(p.guard and p.hp<100. and p.stun<=0. and p.hit_chain.left<=0.,"infection tick has no hit stun")
+	check(t.service!=null and t.service==p.service and p.hp==100.,"duel locks both fighters without damage")
+	if t.service:t.service.duel.forfeit(1)
+	step(65)
+	check(not p.service and p.hp==50. and p.hacked>0.,"duel loss bypasses ordinary guard")
+	check(p.stun<=0. and p.hit_chain.left<=0. and p.hit_chain.hits==0,"duel penalty cannot start a hit chain")
 
 func interrupted():
 	pair()

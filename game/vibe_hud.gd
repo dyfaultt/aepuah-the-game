@@ -73,8 +73,12 @@ func slot_label(h,a,i:int,x:float)->String:
 			var fill:=clampf(v.hp[i]/5.-j,0.,1.)
 			h.draw_rect(Rect2(at,Vector2(10,5)),Color("425572"))
 			if fill>0.:h.draw_rect(Rect2(at,Vector2(10*fill,5)),tint)
+		if v.hp[i]>0. and v.hp[i]<v.LIFE:
+			var glow:=Color(h.MINT,.68+.3*sin(h.data.elapsed*5.))
+			var center:=Vector2(x+11,675)
+			h.draw_line(center-Vector2(3,0),center+Vector2(3,0),glow,2.)
+			h.draw_line(center-Vector2(0,3),center+Vector2(0,3),glow,2.)
 		if respawn>0.:return "%.1fs"%respawn
-		if i==1 and v.p.target!=null:return "%.1fs"%v.p.remaining
 		if i==1 and a.ult>0.:return "AUTO"
 		if not v.available(i):return "BUSY"
 	if a.silence>0.:return "LOCK"
@@ -85,9 +89,6 @@ func draw(h,a):
 	var v=a.vibe
 	if v==null:return
 	var t:float=h.data.elapsed
-	if is_instance_valid(v.p.target):
-		_reveal(h,a)
-		if not v.typing:_remote(h,v)
 	if v.typing:
 		if _opened<0. or _opened>t:_opened=t
 		_terminal(h,v,t-_opened)
@@ -323,63 +324,6 @@ func _incoming(h,a):
 	h._type("INBOUND",x+14.,y-15.,15,INK,85.)
 	h._type("%d m"%ceili(a.position.distance_to(item)),x+147.,y-11.,16,tint,53.,true)
 	h._type(a.arena.LOOT.title(v._box.id),x+12.,y+8.,17,WHITE,158.)
-
-func _remote(h,v):
-	var key:="RB" if h.pad else "F"
-	var left:float=v.p.remaining
-	var travel:=1.-smoothstep(0.,.14,5.-left)
-	var x:=roundf(1083.+travel*335.)
-	var hold:=clampf(v.hold/.35,0.,1.)
-	var tint:=CYAN.lerp(AQUA,hold)
-	h._bar(x+4,552,334,107,Color(INK,.62),15.)
-	h._bar(x,546,334,107,Color(INK,.965),15.)
-	h._bar(x+5,543,224,34,tint,10.)
-	h._bar(x+221,543,18,34,tint,9.)
-	h._type("REMOTE ACCESS",x+29,560,21,INK,170)
-	h._type("%.1f s"%left,x+280,562,21,WHITE if left>1. else ALERT,70,true)
-	h._copy("Tap %s   Force Quit"%key,x+24,596,16,WHITE)
-	h._copy("Hold %s   Swap"%key,x+24,618,16,AQUA if hold>0. else WHITE)
-	# Each segment is one remaining tick. Holding for a swap fills the ring.
-	for i in 5:
-		var start:=x+20.+i*58.
-		var f:=clampf(left-i,0.,1.)
-		h._bar(start,636,54,7,BASE,3.)
-		if f>.002:h._bar(start,636,f*54,7,tint,3.)
-	var center:=Vector2(x+271.,604.)
-	h.draw_circle(center,22.,BASE,false,4.,true)
-	var arc:=hold if hold>0. else left/5.
-	h.draw_arc(center,22.,-PI*.5,-PI*.5+arc*TAU,32,tint,3.,true)
-	glyph(h,1,center.x-17.,center.y-17.,34.)
-
-func _reveal(h,a):
-	var target=a.vibe.p.target
-	var camera:Camera3D=a.arena.cam
-	var p:Vector3=target.position+Vector3.UP*1.15
-	var delta:=Vector2.ZERO
-	if camera.is_position_behind(p):
-		delta=Vector2(signf(camera.to_local(p).x)*900.,0.)
-		if delta.x==0.:delta.x=900.
-	else:delta=camera.unproject_position(p)-h.CENTER
-	if not delta.is_finite():return
-	var pos:Vector2=h.CENTER+delta
-	var spot:=pos.clamp(Vector2(58,94),Vector2(1382,620))
-	if spot.x>1190 and spot.y<260:spot.y=260
-	if spot.x>1045 and spot.y>493:spot.y=493
-	if a.vibe.typing and spot.x<480. and spot.y>220.:spot.x=480.
-	if not a.vibe.typing and spot.x<391. and spot.y>467.:spot.x=391.
-	var r:=24.+2.*cos(h.clock*6.)
-	for stroke in [true,false]:
-		var color:=INK if stroke else CYAN
-		for i in 4:
-			var axis:=Vector2.RIGHT.rotated(i*PI*.5+PI*.25)
-			var point:=spot+axis*r
-			var side:=axis.orthogonal()*8.
-			h.draw_polyline(PackedVector2Array([point+side-axis*8.,point,point-side-axis*8.]),color,6. if stroke else 3.,true)
-	if spot.distance_squared_to(pos)>25.:
-		var dir:=(pos-spot).normalized()
-		var tip:=spot+dir*(r+17.)
-		h.draw_colored_polygon(PackedVector2Array([tip,tip-dir*14+dir.orthogonal()*8,tip-dir*14-dir.orthogonal()*8]),CYAN)
-	h._type("%d m"%roundi(a.position.distance_to(target.position)),spot.x,spot.y+34.,15,CYAN,65,true,4)
 
 # The portrait cuts away as the two symbols take up their stations.
 func _ultimate(h,a):

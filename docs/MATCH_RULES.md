@@ -4,11 +4,11 @@
 
 **Vibe Coder playtest** · AEPUAH! 0.16.1 baseline, Orange Circle, Heroic cast. Distances are in meters, times are in simulation seconds, and damage values are base amounts unless marked otherwise. These are the current playtest rules. When a change deliberately alters a rule, update the corresponding behavior, player-facing explanation and tests together.
 
-[Round flow](#round-flow-and-clocks) · [World](#fixed-world-and-changing-placements) · [Storm and objectives](#phases-objectives-and-hazards) · [Loot](#loot-upgrades-and-inventory) · [Healing](#healing) · [Scoring](#health-attribution-and-standings) · [Bots](#bot-behavior-and-temporary-fighters) · [Tests](#regression-checks-by-change)
+[Four-player LAN](#four-player-lan) · [Solo round flow](#round-flow-and-clocks) · [World](#fixed-world-and-changing-placements) · [Storm and objectives](#phases-objectives-and-hazards) · [Loot](#loot-upgrades-and-inventory) · [Healing](#healing) · [Scoring](#health-attribution-and-standings) · [Bots](#bot-behavior-and-temporary-fighters) · [Tests](#regression-checks-by-change)
 
 ## What decides a round
 
-One local player and 23 computer-controlled opponents enter the same arena. The last roster fighter alive wins. Check-ins, equipment, upgrades and eliminations help a fighter survive. None awards victory by itself. A player can win with zero eliminations.
+The last roster fighter alive wins in both modes. A player can win with zero eliminations. **Online / LAN** has four human fighters. **Play Solo** has one local player and 23 computer-controlled opponents. The table below describes the solo roster.
 
 | Participant | Count | What counts toward the result |
 | --- | ---: | --- |
@@ -17,11 +17,29 @@ One local player and 23 computer-controlled opponents enter the same arena. The 
 | Officers and shadow doubles | Temporary | They have health, collision and attacks. They never earn a placement, drop loot, take objectives or contribute to the survivor count. |
 | Pets, Iggy's echoes and Dylan M's helpers | Attachments or effects | These belong to a fighter. Claude, Codex and their four temporary helpers can be knocked out without changing the survivor count or awarding an elimination. |
 
-Use `fighters[0]` for the local player. `kind` selects a character or rookie model, `number` identifies an actor in this round, and the persistent pool slot identifies the reusable body. The three values can differ. For example, a human Iggy has number 0 and kind 1. The live `fighters` array can grow beyond 24 when summons join. Count only living actors with an empty `summon_type` for standings.
+Use `player` for the local fighter. In solo play, this is `fighters[0]`. `kind` selects a character or rookie model, `number` identifies an actor in this round, and the persistent pool slot identifies the reusable body. The three values can differ. For example, a solo Iggy has number 0 and kind 1. The live `fighters` array can grow beyond 24 when summons join. Count only living actors with an empty `summon_type` for standings.
 
 Sources include [main.gd](../game/main.gd) (`start`, `tick`, `finalists`), [rival.gd](../game/rival.gd) (`setup`, `can_hit`, `die`) and [summons.gd](../game/summons.gd).
 
+## Four-player LAN
+
+[Launch and controls](../README.md#four-player-lan) cover nearby discovery and direct IP play. All four players need the same build. Local room discovery uses UDP 28405. **Join by Address** connects directly to the host’s IP over UDP 28404. Each guest needs a route to the host, including when playing across networks. The game has no relay. One computer hosts and plays. Its simulation resolves movement, powers, hits, health, the ring and the result. Guests send their controls and aim, then display the host’s updates. Every laptop keeps the same fighter order and uses `player == fighters[kind]` for its own view.
+
+1. **Lobby.** Exactly four players take one hero each. If a preferred hero is taken on arrival, the host assigns a free one. Players can swap unlocked picks. Ready locks a fighter. The fourth ready vote starts loading. Once all four players have loaded, the host runs a three-second countdown. A load wait over 18 seconds returns the group to the lobby.
+2. **Opening.** Dylan J starts at (0, 17), Iggy at (17, 0), Braeden at (0, −17) and Dylan M at (−17, 0), all facing the fountain. Each begins with 100 HP, 100 stamina, 30 ultimate charge and level 1 powers. Skip the solo timing challenge, lift, rookies, loot, check-ins and Registrar. The ordinary attack and defense rules still apply. Dylan M’s F has a separate upgrade rule below.
+3. **Ring.** The radius starts at 46 m, begins shrinking at 10 seconds and reaches 0.35 m at 150 seconds. The center moves from the fountain to (0, 7) between 35 and 120 seconds. All four views use the host’s clock to fade from daylight to sunset between 40 and 120 seconds. Outside fines start at 3 HP every 1.55 seconds, rise to 5 HP at 40 seconds and 8 HP at 80 seconds, then reach 13 HP every 1.30 seconds at 120 seconds. From 150 seconds onward, the ring holds and fines deal 24 HP every 1.30 seconds until the fight ends.
+4. **Survival.** Esc or losing focus releases local controls while the match continues. Eliminated players spectate and can switch survivors with Space or Tab. Even if the host is eliminated, its laptop runs the remaining fight. One survivor wins. Zero survivors after a simulation step means a draw. All four screens show the result, KOs and damage.
+5. **Rematch or exit.** Each player can cast or cancel a **Play Again** vote. Four votes reset the match with the same fighter assignments. The host can choose **Change Fighters** to reopen selection. A guest disconnect during play or results sends everyone else to the lobby and clears ready votes. Another player can join there. A host disconnect closes the room. There is no AI replacement.
+
+**Online duels.** [Denial of Service](CHARACTERS.md#denial-of-service) gives Dylan and his target separate controls for the same duel. The host resolves their inputs. The first game is random, then Typing Race and Pulse Rally alternate. A controller on either side selects Pulse Rally. Each duel allows up to four seconds of play. The two fighters are invulnerable inside coding cubes while the other players and the ring continue. The loser takes half their current HP in damage through shields. Their **HACKED** overlay fades over 5 s without restricting controls.
+
+With no chapter cards, Dylan earns one F level each time he wins a duel, up to level 3. A loss or miss gives no upgrade. All other powers stay at level 1. Each rematch resets F to level 1 too.
+
+See [duel synchronization](../game/service_net.gd), [session and votes](../game/lan_session.gd), [match simulation](../game/lan_match.gd), [controls](../game/lan_input.gd), [guest updates](../game/lan_replica.gd) and [results](../game/lan_overlay.gd).
+
 ## Round flow and clocks
+
+The remaining round, placement, objective, loot and bot rules describe **Play Solo**.
 
 1. **Roster.** Choose a hero. A normal start resets the round, assigns opponents, places all 24 fighters, deals loot and turns the camera toward the opening chest.
 2. **Dylan J's timing challenge.** His ordinary human start runs `late` before the lift. Three cuts within 0.10 of the midpoint complete it. The timer runs for up to 12 seconds. Skip shortens the remainder to at most 1.5 seconds. Rivals and the storm wait.
@@ -38,7 +56,7 @@ The exceptional modes have separate entry points in [main.gd](../game/main.gd). 
 | [Campus Tour](../game/locations/tour.gd) | Fifteen stops, three views each, optional dusk, no active match. |
 | Free walk | One player on the south walk of Plaza Park, first-person view initially, ordinary movement, doors and map, no normal encounter or match clock. |
 | [Swing Practice](../game/swing_practice.gd) | Dylan J starts on Chapman Grand. The Iggy training partner returns after at least 2.25 seconds once the player moves clear of the respawn point. Practice replenishes web starts between swings. |
-| [Combo Lab](../game/combo_practice.gd) | Two fighters, no storm or random loot. Dylan M starts with 100 charge and a single Protein Powder pickup for Seek. Press P or controller X to reset. A knockout restarts the trial after 2.3 seconds. Leaving restores Standard timing. |
+| [Combo Lab](../game/combo_practice.gd) | Two fighters, no storm or random loot. Dylan M starts with 100 charge and a single Protein Powder pickup for Seek. Keyboard F duels alternate from Typing Race to Pulse Rally. K cycles F levels. Press P or controller X to reset. A knockout restarts the trial after 2.3 seconds. Leaving restores Standard timing. |
 | `--verify` | Seeded autoplay cycles through the four heroes and skips the lift. It follows each round to the last survivor even if the selected fighter dies early. |
 | `--survey` | The capture harness steps the game explicitly. To test whether pause really stops the clock, exercise `_physics_process` as [loot_test.gd](../tools/loot_test.gd) does. |
 
@@ -165,7 +183,7 @@ Ordinary bots reevaluate goals every 0.115–0.205 s. They begin near their own 
 - Sight and distance influence target choice. Base search distances by phase are 8, 10, 12 and 19 m, plus the actor number modulo three. Storm urgency, low health, nearby loot and Iggy's decoy can change the goal. Bots close in during the final seconds.
 - Bots normally leave medicine until at or below 75% health and carry one healing stack at a time. They try a selected heal below 47% health. They replace equipped items only for a higher rarity and respect the player's inspection reservation.
 - Bots share one new path search per simulation step. They reuse paths, check both sides before cutting a corner and separate near other active fighters. The navigation grid expands scenery footprints by 0.64 m and disallows diagonals past obstructions.
-- Dylan M’s bot can use the attached Codex to interrupt a cast or close a gap. Only the human types laptop commands. The automated jobs during Night Shift also run for the bot.
+- Bots play their own side of Denial of Service. In Typing Race a bot waits 0.65–0.80 s for its first letter and 0.32–0.48 s per letter after that. Only the human types Prompt Engineering commands. The automated jobs during Night Shift also run for the bot.
 - Bot attacks against the live human use a 0.82 damage multiplier. Other bot attacks use 0.34, 0.40, 0.61 and 0.96 by phase. Autoplay uses phase scaling for everyone. Test a real human-versus-bot interaction before drawing balance conclusions from autoplay.
 - Officers pursue only the original marked rival until defeated or that rival dies. Other fighters can attack them except the summoner. A shadow and its original can attack one another. Summons bypass loot, check-ins, decoys, fines and the ordinary goal selection, while sharing rookie movement and combat.
 
@@ -179,6 +197,8 @@ godot --headless --path game --fixed-fps 60 --script ../tools/loot_test.gd
 ```
 
 Read the final check line for `failed []` and inspect the log for script errors. The individual scripts below follow the same invocation pattern. For a full simulation, use `godot --headless --path game --fixed-fps 60 --quit-after 95000 -- --verify` and look for `ALL FOUR MATCHES COMPLETE`.
+
+For multiplayer changes, run [the LAN test script](../tools/test-lan.sh) from the repository root on macOS. It checks [room discovery](../tools/lan_discovery_test.gd), [assignment, votes and disconnects](../tools/lan_session_test.gd), [camera and input handling](../tools/lan_input_test.gd) and [two rounds across four processes](../tools/lan_match_test.gd). Follow the [LAN regression guide](../README.md#lan-regression-checks) for packaged and physical laptop checks.
 
 | Changed behavior | Useful checks |
 | --- | --- |

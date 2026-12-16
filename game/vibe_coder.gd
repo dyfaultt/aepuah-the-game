@@ -1,10 +1,10 @@
 extends RefCounted
 ## A fighter owns this state. Helpers are targetable projections, never roster
-## entries. Typing is untimed. Deliveries and F holds use match time.
+## entries. Typing is untimed. Deliveries use match time.
 const POWERS=preload("res://vibe_powers.gd")
 const VISUALS=preload("res://vibe_fx.gd")
-const SWAP_TIME:=.35
 const LIFE:=25.
+const REGEN_PER_SECOND:=2.5
 const ARMOR_TIME:=12.
 const REBOOT:=5.
 const ATTACK_RANGE:=65.
@@ -37,8 +37,6 @@ var typed:=""
 var error:=""
 var notice:=""
 var notice_time:=0.
-var hold:=0.
-var holding:=false
 var _keys:={}
 var _carrying:=false
 var _box
@@ -94,8 +92,9 @@ func reset():
 
 func event(label:String,source:Vector3,dest:Vector3):
 	visuals.event(label,source,dest)
+	if label=="zap" and a.arena.lan_match and a.arena.lan.hosting:a.arena.lan_match.replica.vibe.zap(source,dest)
 	if a.human and not a.arena.autoplay:
-		if label in ["blink","swap","attach","quit","deploy","ult"]:
+		if label in ["blink","deploy","ult"]:
 			_cue(label)
 		elif label=="shield" and shield<=0.:_cue("parry")
 		elif label in ["ko","reboot"] and cue_age>.58 and a.ult<=0.:_cue(label)
@@ -110,7 +109,7 @@ func say(words:String,duration:=1.55):
 	notice_time=duration
 
 func can_start_ultimate()->bool:
-	return not a.gear.flight.on and _courier<0 and _enemy==null and p.flight<=0. and hp.min()>0.
+	return not a.gear.flight.on and _courier<0 and _enemy==null and not p.busy() and hp.min()>0.
 
 func available(i:int)->bool:
 	return hp[i]>0. and i!=_courier and (i!=1 or (_enemy==null and not p.busy()))
@@ -122,11 +121,11 @@ func remember(t):
 	_preferred=t
 	_priority=2.4
 
-func nearest(radius:float,basic:=false,prefer_recent:=true):
+func nearest(radius:float,basic:=false,prefer_recent:=true,fighters_only:=false):
 	var best=null
 	var distance:=radius*radius
 	for b in a.arena.fighters:
-		if not a.can_hit(b) or b.twister:continue
+		if not a.can_hit(b) or b.twister or (fighters_only and b.summon_type!=""):continue
 		var diff:Vector3=b.position-a.position
 		if basic and not a.in_height(diff.y):continue
 		var d:float=a.flat(diff).length_squared() if basic else diff.length_squared()
@@ -143,8 +142,6 @@ func cancel_input():
 	typing=false
 	typed=""
 	error=""
-	hold=0.
-	holding=false
 
 func interrupted():
 	if typing:say("Prompt interrupted")
@@ -162,10 +159,11 @@ func _open():
 	a.mantle.held=false
 	a.velocity.x=0.
 	a.velocity.z=0.
-	a.arena.mouse_attack=false
-	a.arena.trigger_r=false
-	a.arena.shift_pressed=false
-	a.arena.last_shift=-1000
+	if a==a.arena.player:
+		a.arena.mouse_attack=false
+		a.arena.trigger_r=false
+		a.arena.shift_pressed=false
+		a.arena.last_shift=-1000
 	typing=true
 	audio.play(self,"open")
 
@@ -174,12 +172,9 @@ func _open():
 func input(e:InputEvent)->bool:
 	if not a.active():return false
 	var key:=0
-	var rb:=false
 	if e is InputEventKey:
 		key=e.physical_keycode if e.physical_keycode else e.keycode
 		if not e.pressed:_keys.erase(key)
-		rb=key==KEY_F
-	elif e is InputEventJoypadButton:rb=e.button_index==JOY_BUTTON_RIGHT_SHOULDER
 	if typing:
 		if e is InputEventKey and e.pressed:
 			if e.is_echo() and key!=KEY_BACKSPACE:return true
@@ -205,24 +200,11 @@ func input(e:InputEvent)->bool:
 	if key==KEY_R and e.pressed and a.charge>=99.99 and not can_start_ultimate():
 		say("Land first" if a.gear.flight.on else "Waiting for agents",.9)
 		return true
-	if rb and not e.is_echo():
-		if e.is_pressed() and p.target!=null:
-			if can_recast():
-				hold=0.
-				holding=true
-			return true
-		if not e.is_pressed() and holding:
-			if can_recast():p.recast(false)
-			hold=0.
-			holding=false
-			return true
+
 	return false
 
 func masks(key:int)->bool:
 	return typing or _keys.has(key)
-
-func can_recast()->bool:
-	return not typing and a.active() and p.target!=null and not a.item_busy() and a.stun<=0. and a.silence<=0. and a.dodge<=0. and not a.guard
 
 # The next prompt can start immediately. Check the assignment both while
 # drawing the laptop and at submission, since an agent can return as we type.
@@ -455,6 +437,19 @@ func step_for(beat:int)->Array:
 	if free_agents()==0:return MELEE[beat]
 	return a.MOVES.STRINGS[3][beat]
 
+# The two primary agents heal even on assignment and in a coding cube.
+# An offline agent stays at zero until its full reboot completes.
+func recover_agents(dt:float):
+	for i in 2:
+		if respawn[i]<=0.:
+			if hp[i]>0.:hp[i]=minf(LIFE,hp[i]+REGEN_PER_SECOND*dt)
+			continue
+		respawn[i]=maxf(0.,respawn[i]-dt)
+		if respawn[i]<.00001:
+			hp[i]=LIFE
+			respawn[i]=0.
+			event("reboot",pos[i],pos[i])
+
 func update(dt:float):
 	cue_age+=dt
 	framing=move_toward(framing,1. if typing else 0.,dt*5.7)
@@ -462,20 +457,8 @@ func update(dt:float):
 	shield=maxf(0.,shield-dt)
 	_priority=maxf(0.,_priority-dt)
 	if typing and (a.item_busy() or a.silence>0. or a.stun>0.):interrupted()
-	if holding:
-		hold+=dt
-		if not can_recast() or hold>=SWAP_TIME:
-			if can_recast():p.recast(true)
-			holding=false
-			hold=0.
 	_home()
-	for i in 2:
-		if respawn[i]<=0.:continue
-		respawn[i]=maxf(0.,respawn[i]-dt)
-		if respawn[i]<.00001:
-			hp[i]=LIFE
-			respawn[i]=0.
-			event("reboot",pos[i],pos[i])
+	recover_agents(dt)
 	p.update(dt)
 	if _enemy!=null:_chase(dt)
 	if _courier>=0:_delivery(dt)
@@ -484,6 +467,7 @@ func update(dt:float):
 	audio.update(a)
 
 func damage(slot:int,amount:float):
+	if a.service:return
 	var life=hp if slot<2 else p.sub_hp
 	var index:=slot if slot<2 else slot-2
 	if life[index]<=0.:return
@@ -499,8 +483,7 @@ func damage(slot:int,amount:float):
 	p.knockout(slot)
 	event("ko",at,at)
 
-# Helpers use the same swept footprint and wall test as the attack. A fighter
-# can strike the attached Codex at arm's reach even though it sits on their back.
+# Helpers use the same swept footprint and wall test as the attack.
 func hit_helpers(src,center=null,radius:=0.,amount:=0.):
 	if not src.can_hit(a):return
 	for i in (6 if a.ult>0. else 2):
@@ -508,7 +491,7 @@ func hit_helpers(src,center=null,radius:=0.,amount:=0.):
 		var at:Vector3=pos[i] if i<2 else p.sub_pos[i-2]
 		var start:Vector3=src.position+Vector3.UP
 		if center==null:
-			if not (i==1 and p.target==src) and not src.covers(at-Vector3.UP,.27):continue
+			if not src.covers(at-Vector3.UP,.27):continue
 		else:
 			start=center+Vector3.UP
 			if start.distance_squared_to(at)>(radius+.27)*(radius+.27):continue

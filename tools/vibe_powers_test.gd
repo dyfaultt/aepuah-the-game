@@ -63,11 +63,11 @@ func key(down: bool, pad := false):
 	game._input(event)
 	game.survey = true
 
-func attach(pad := false):
+func challenge(pad := false):
 	key(true, pad)
 	key(false, pad)
 	step(roundi(.5 * hz))
-	expect(powers.target == iggy and powers.remaining > 4., "F locks without a reticle")
+	expect(powers.target == iggy and dylan.service != null and dylan.service == iggy.service, "F locks both fighters")
 	expect(not dylan.vibe.available(1) and dylan.cds[1] == 0., "Codex committed before cooldown")
 
 func physical(code: int, down: bool):
@@ -219,7 +219,7 @@ func ranges():
 		dylan.cast(1)
 		expect(not powers.busy() and dylan.stats.casts == 0, "F%d rejects outside %.0f m" % [level, reach])
 		iggy.position = dylan.position + line * (reach - .12)
-		attach()
+		challenge()
 	setup()
 	dylan.charge = 100.
 	iggy.position = dylan.position + line * 24.12
@@ -333,66 +333,64 @@ func night_seek():
 	box.used = true
 	other.used = true
 
-func remote():
-	setup()
-	iggy.facing = Vector3.BACK
-	iggy.position += Vector3.BACK * 3.
-	attach()
-	iggy.charge = 100.
-	iggy.cast(2)
-	expect(iggy.heel_cast != null, "opponent winds up")
-	key(true)
-	key(false)
-	expect(iggy.silence == 1.5 and not iggy.heel_cast and iggy.ult == 0., "tap interrupts ultimate windup")
-	expect(dylan.cds[1] == 12. and not powers.busy(), "tap starts cooldown")
-	iggy.cast(0)
-	expect(iggy.cds[0] == 0., "silence gates powers")
-	step(ceili(1.5 * hz) + 1)
-	iggy.cast(0)
-	expect(iggy.cds[0] > 0. and iggy.hp == 100., "silence expires and drops future ticks")
-	setup()
-	attach(true)
-	key(true, true)
-	step(ceili(.20 * hz))
-	expect(powers.target == iggy and dylan.vibe.holding, "short hold has not committed")
-	step(ceili(.2 * hz))
-	key(false, true)
-	var offset: Vector3 = dylan.position - iggy.position
-	expect(iggy.facing.dot(offset) < -1. and offset.length() < 1.5, "hold lands behind host")
-	expect(dylan.facing.dot(offset) < -1. and dylan.cds[0] == 0., "swap faces host and keeps Q")
-	expect(iggy.silence == 0. and not powers.busy(), "release after swap does not silence")
-	setup()
-	attach()
-	step(hz*5)
-	expect(iggy.hp == 80. and not powers.busy(), "five unextended infection ticks")
-	expect(iggy.hit_chain.hits == 0, "infection never starts a combo")
+func service_duel():
+	for loser in 2:
+		setup()
+		dylan.hp = 77.
+		iggy.hp = 57.
+		challenge(loser == 1)
+		if not dylan.service: continue
+		var match_state = dylan.service
+		var duel = match_state.duel
+		expect(duel.human_side == 0 and duel.winner == -1, "player controls Dylan's side")
+		if loser == 1: expect(duel.kind == duel.RALLY, "controller selects Pulse Rally")
+		var age: float = duel.age
+		step(hz)
+		expect(is_equal_approx(duel.age - age, 1.), "two actors advance only one duel clock")
+		dylan.take(iggy, 100., 30.)
+		iggy.take(dylan, 100., 30.)
+		expect(dylan.hp == 77. and iggy.hp == 57., "no ordinary damage during isolation")
+		duel.forfeit(loser)
+		step(ceili(duel.RESULT_TIME * hz)-1)
+		expect(dylan.service == match_state and dylan.cds[1] == 0., "result plays before settlement")
+		step(1)
+		expect(duel.done and not dylan.service and not iggy.service, "duel releases both fighters")
+		var punished = dylan if loser == 0 else iggy
+		var other = iggy if loser == 0 else dylan
+		expect(punished.hp == (38.5 if loser == 0 else 28.5) and punished.hacked > 4.9, "only half current HP is lost")
+		expect(other.hp == (57. if loser == 0 else 77.) and other.hacked == 0., "winner remains intact")
+		expect(punished.hit_chain.hits == 0 and punished.stun <= 0., "duel cannot start a combo")
+		expect(dylan.cds[1] == 45. and not powers.busy(), "settlement starts the 45 s cooldown")
+		step(5 * hz + 1)
+		expect(punished.hacked == 0. and punished.hp == (38.5 if loser == 0 else 28.5), "hacked indicator expires without damage")
 
 func cancellation():
 	setup()
 	dylan.cast(1)
 	iggy.evade(Vector3.RIGHT)
-	step(ceili(.45 * hz))
-	expect(not powers.busy() and dylan.cds[1] > 0., "dodge beats committed flight")
+	step(ceili(.2 * hz))
+	expect(not powers.busy() and not iggy.service and dylan.cds[1] == 45., "dodge beats flight and starts cooldown")
 	setup()
-	attach()
-	key(true)
-	game.set_mode("pause")
-	key(false)
-	game.set_mode("game")
-	step(ceili(.45 * hz))
-	expect(not dylan.vibe.holding and powers.target == iggy and iggy.silence == 0., "pause cancels held input only")
+	dylan.cast(1)
 	dylan.vibe.damage(1, 25.)
 	step(hz)
-	expect(iggy.hp == 100. and powers.target == null and dylan.cds[1] > 0., "knockout cancels infection")
+	expect(iggy.hp == 100. and not dylan.service and dylan.cds[1] > 43., "Codex knockout interrupts outbound challenge")
 	setup()
-	attach()
+	challenge()
+	game.set_mode("pause")
+	game.set_mode("game")
+	expect(powers.target == iggy and dylan.service != null, "pause keeps the duel")
+	if dylan.service: dylan.service.cancel()
+	expect(not powers.busy() and not iggy.service and iggy.hp == 100. and dylan.hp == 100., "cancellation resolves no penalty")
+	setup()
+	challenge()
 	iggy.die(null)
 	step(1)
-	expect(not powers.busy() and dylan.cds[1] > 0., "target death returns Codex")
+	expect(not powers.busy() and not dylan.service and dylan.cds[1] > 0., "target death returns Codex")
 	setup()
-	attach()
+	challenge()
 	dylan.die(null)
-	expect(not powers.busy() and not dylan.vibe.holding, "caster death clears F")
+	expect(not powers.busy() and not iggy.service and iggy.hp == 100., "caster death clears F")
 
 func run():
 	seed(433)
@@ -421,7 +419,7 @@ func run():
 		prompt_attack()
 		prompt_seek()
 		night_seek()
-		remote()
+		service_duel()
 		cancellation()
 	print("VIBE POWERS CHECKS ", checks, " failed ", failures)
 	game.queue_free()

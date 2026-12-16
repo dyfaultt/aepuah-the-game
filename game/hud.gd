@@ -8,6 +8,7 @@ const HEAL_ICONS=preload("res://art/healing.svg")
 const GEAR_ICONS=preload("res://art/loot.svg")
 var filter:=ColorRect.new()
 var guide:=false
+var service_hud:=preload("res://service_hud.gd").new()
 var vibe_hud:=preload("res://vibe_hud.gd").new()
 var vibe_titles:=preload("res://vibe_titles.gd").new()
 var cut_in:=preload("res://ultimate_cut_in.gd").new()
@@ -21,6 +22,16 @@ var data: Dictionary = {}:
 		if cut_in.visible:radar.hide()
 		if value.mode!="pause":guide=false
 		filter.visible=value.mode in ["game","upgrade"] and not value.big_map and (value.gear.trip>0. or value.gear.nightmare>0.)
+		self_modulate=Color.WHITE
+		if value.mode=="game" and value.gear.fighter.service:
+			var link=value.gear.fighter.service
+			var opacity:=smoothstep(0.,.12,link.view.age)*(1.-smoothstep(.54,link.duel.RESULT_TIME,link.view.result_age))
+			self_modulate=Color(1.,1.,1.,opacity)
+			radar.hide()
+			cut_in.hide()
+			vibe_titles.hide()
+			vibe_titles.screen.hide()
+			filter.hide()
 		if filter.visible:
 			var bad:bool=value.gear.nightmare>0.
 			var left:float=value.gear.nightmare if bad else value.gear.trip
@@ -46,7 +57,7 @@ const HINTS := [
 	["Hold to swing. Tap on a rival to grapple.","Uppercut on foot. Stomp in the air.","Chain leaps and recover stamina"],
 	["Knock them back with a note","Send out a singing decoy","Launch one rival across the map"],
 	["Surround yourself in toxic fog","Stun nearby rivals with a can","Spread a second cloud of flies"],
-	["Blink and burst at both ends","Infect. Tap to silence or hold to swap.","Hover and command six agents"]]
+	["Blink and burst at both ends","Duel for half HP. 45s cooldown.","Hover and command six agents"]]
 const FACES := [Rect2(159,108,206,206),Rect2(471,102,184,184),Rect2(789,119,213,213),Rect2(316,22,408,408)]
 const SKILLS := ["Q","F","R"]
 const PAD_SKILLS := ["LB","RB","LT"]
@@ -99,7 +110,7 @@ func _gui_input(event: InputEvent):
 				command.emit(str(key))
 				return
 
-func _draw():
+func _begin_draw():
 	hover = ""
 	for key in targets:
 		if targets[key].has_point(get_local_mouse_position()):
@@ -107,6 +118,9 @@ func _draw():
 			break
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if hover != "" else Control.CURSOR_ARROW
 	targets.clear()
+
+func _draw():
+	_begin_draw()
 	kind = clampi(data.get("kind",0),0,3)
 	pad = data.get("pad",false)
 	clock = Time.get_ticks_msec() * 0.001
@@ -114,6 +128,9 @@ func _draw():
 		_last_cuts = 0
 		_last_misses = 0
 		_snip_at = -10.0
+	if data.has("lan"):
+		data.lan.draw(self)
+		return
 	match data.get("mode",""):
 		"menu": _menu()
 		"tour": _tour()
@@ -162,11 +179,11 @@ func _keycap(key: String,x: float,y: float,w: float=40,col: Color=LIGHT):
 	_bar(x-w/2,y-13,w,26,col,6)
 	_copy(key,x,y,15,INK,true,w-10)
 
-func _button(key: String,title: String,x: float,y: float,w: float,h: float,hot: String="",hot_w: float=55,dark=false):
+func _button(key: String,title: String,x: float,y: float,w: float,h: float,hot: String="",hot_w: float=55,dark=false,accent: Color=LEMON):
 	targets[key] = Rect2(x,y,w,h)
 	var over := key == hover
 	var fg := INK if not dark else LIGHT
-	var bg := (LIGHT if over else LEMON) if not dark else (Color("#46548b") if over else NAVY)
+	var bg := (LIGHT if over else accent) if not dark else (Color("#46548b") if over else NAVY)
 	if over: y -= 3
 	_bar(x+1,y+6,w+2,h+2,INK,h*.28)
 	if not dark:
@@ -244,7 +261,8 @@ func _menu():
 		_type(MOVES[kind][i],122,y-10,19,LEMON if i==2 else LIGHT,330)
 		_copy(HINTS[kind][i],122,y+13,16,GHOST,false,335)
 		_keycap((PAD_SKILLS if pad else SKILLS)[i],483,y,43,col)
-	_button("play","PLAY SOLO",44,663,430,72,"A" if pad else "ENTER",50 if pad else 82)
+	_button("play","PLAY SOLO",44,666,232,65,"A" if pad else "ENTER",42 if pad else 65)
+	_button("lan","ONLINE / LAN",286,666,243,65,"L",36,false,MINT)
 	_copy("D-PAD   Select       •       Menu   Pause" if pad else "←  →   Select     /     Esc   Pause for controls",51,776,16,GHOST)
 	# Place player label below the 3D idle pose.
 	_bar(861,738,345,50,INK,17)
@@ -278,6 +296,14 @@ func _time(seconds: float) -> String:
 	return "%02d:%02d" % [floori(sec/60.0),sec%60]
 
 func _play():
+	var a=data.gear.fighter
+	if a.service:
+		service_hud.draw(self,a.service.duel,a.service.defender.stats.name,a.service.view)
+		return
+	_combat_hud()
+	if a.hacked>0.:service_hud.hacked(self,a.hacked)
+
+func _combat_hud():
 	if data.big_map and data.mode=="game":
 		_atlas()
 		return
@@ -322,10 +348,6 @@ func _play():
 		draw_circle(at-Vector2(0,10),4.,INK)
 	if kind==3 and data.mode=="game":vibe_hud.draw(self,data.gear.fighter)
 	var note:String=data.banner
-	# The local cast has a dedicated impact title. Keep the ordinary
-	# warning for the affected player and other fighters.
-	if kind==3 and note.begins_with("FORCE QUIT") and data.gear.fighter.vibe.cue=="quit" and data.gear.fighter.vibe.cue_age<.94:
-		note=""
 	if kind==3 and note=="NIGHT SHIFT" and data.gear.fighter.ult>0.:note=""
 	if data.fine:note="$50 FINE   /   "+data.fine.to_upper()
 	if note:
@@ -367,6 +389,9 @@ func _web_reticle(at:Vector2,held:bool):
 		draw_circle(at,4.6 if outline else 2.8,INK if outline else LIGHT,true,-1.,true)
 
 func _objective():
+	if data.has("lan"):
+		data.lan.objective(self)
+		return
 	if data.get("combo_lab"):
 		data.combo_lab.draw(self)
 		return

@@ -8,9 +8,11 @@
 
 ## The game in one round
 
-A player picks one of four brothers, lands somewhere on a familiar campus and tries to be the last of 24 fighters standing. A shrinking circle forces encounters. Check-ins, upgrades and loot give the player reasons to take risks before the circle forces a move. Better positioning can beat a stronger inventory.
+In **Play Solo**, a player picks one of four brothers, lands somewhere on a familiar campus and tries to be the last of 24 fighters standing. A shrinking circle forces encounters. Check-ins, upgrades and loot give the player reasons to take risks before the circle forces a move. Better positioning can beat a stronger inventory.
 
 An opening choice illustrates the intended trade-off. The player can spend a few seconds upgrading a power at the first chest, pursue a nearby rival, or sprint toward Bibber. The upgrade screen leaves the world running. Sprinting can cost the stamina needed for a roll. Fighting early can put a wounded rival between the player and the next safe route. Each choice has a consequence the player can see.
+
+In **[Online / LAN](README.md#four-player-lan)**, each of four friends takes a different brother and starts facing the fountain at Orange Circle. Everyone starts with level 1 powers and faces a shrinking ring. Dylan M can earn F upgrades by winning duels. There are no AI competitors or pickups. A player who spends stamina to close the gap may have little left to escape a second opponent.
 
 ### How to use these rules
 
@@ -23,10 +25,11 @@ Use **core rules** as the default for ordinary changes. A request to tune damage
 | Area | Preserve in ordinary work | A change that would redesign the system |
 | --- | --- | --- |
 | Playable character | Four ordered basic attacks on one input, two abilities and one ultimate. Dylan M also has a typed passive. | A fifth basic, another independent power slot or a second ultimate |
-| Encounter | One human against 23 AI competitors, including the three other named characters and twenty rookies | Teams, respawns in the normal match, network play or victory by kill count |
+| Solo encounter | One human against 23 AI competitors, including the three other named characters and twenty rookies | Teams, respawns or victory by kill count |
+| LAN encounter | Exactly four humans on separate laptops, one per named fighter. Elimination leads to spectating. | Duplicate fighters, AI substitutes, mid-round entry or a local menu that freezes other players |
 | Progress | Power levels, gear, consumables and temporary boosts belong to the current round | Permanent combat advantages or inventory carried into a rematch |
 | Counterplay | A visible threat, a bounded effect and a way to avoid, interrupt, block or outlast it | Indefinite hit lock, guaranteed looping launches or an invisible damaging area |
-| Space | A fixed, learnable town with fresh arrivals and pickup placements | Shuffling streets or moving a landmark between retries |
+| Space | A fixed, learnable town. Solo varies arrivals and pickups. LAN uses fixed starts around the fountain. | Shuffling streets or moving a landmark between retries |
 | Evidence | Combat resolves in the simulation. The map, effects, animation, audio and HUD explain the result. | An animation, screen overlay or camera angle that independently awards a hit |
 | Art direction | The current four playable rigs use Cast Atelier's Heroic set, with recognizable silhouettes and props | Silently replacing the selected cast with an earlier study or changing collision to fit a costume |
 
@@ -48,7 +51,7 @@ Use **core rules** as the default for ordinary changes. A request to tune damage
 ### What counts toward the limit
 
 - **Count the available actions.** A contextual branch belongs to the original slot when it shares that slot's input, identity and upgrade choice. Dylan J's tap grapple has its own short timer, while holding the same button spends web starts. Both are part of Web Swing.
-- **Dylan M trades safety for delegation.** He must stand still and type `shield`, `seek` or `attack` while the fight continues. Damage interrupts entry. Opponents can knock out either assistant. Each basic attack checks availability as it starts. One free assistant preserves each attack’s full reach (4.55 / 4.96 / 6.20 / 6.55 m) but deals 70% damage. With both busy or offline, the HUD shows **WEAK MELEE** and Dylan switches to 1.8–2.1 m laptop swings. Prompt Engineering has no chapter upgrade. The tap and hold follow-ups to Remote Access share the F slot and its cooldown.
+- **Dylan M trades safety for delegation.** He must stand still and type `shield`, `seek` or `attack` while the fight continues. Damage interrupts entry. Each active assistant recovers 2.5 HP per second up to 25 HP. A knockout takes the assistant offline for five seconds before a full reboot. Each basic attack checks availability as it starts. One free assistant preserves each attack’s full reach (4.55 / 4.96 / 6.20 / 6.55 m) but deals 70% damage. With both busy or offline, the HUD shows **WEAK MELEE** and Dylan switches to 1.8–2.1 m laptop swings. Prompt Engineering has no chapter upgrade. Both games in Denial of Service share the F slot, upgrade and cooldown.
 - **Count basic moves separately from impacts.** An area attack can hit several rivals. A pet can hit after its owner misses. An ability can land between beats. None creates a fifth basic attack.
 - **Keep ordinary movement and defense available to every playable character.** Walking, sprinting, jumping, mantling, rolling, air dashing, guarding and parrying are shared systems. A character may interact with them in a distinctive way.
 - **Keep equipment in the inventory.** A cape uses the shared active-item input. A pet, passive, heal, timed effect or summoned helper occupies its existing category. Giving a hero a permanent independent cast through an item key would change the kit even if the HUD still displayed three power cards.
@@ -61,7 +64,7 @@ Use **core rules** as the default for ordinary changes. A request to tune damage
 | Dylan J | Close a gap, turn a grounded hit into an aerial chase and use scenery to leave | Deny the approach with cover, contest the first strike, or save an air dash for the end of the link |
 | Iggy | Control spacing with a wave and decoy, then move one exposed opponent across the arena | Break sight, move under cover or time a dodge with the landing after three heel clicks |
 | Braeden | Make a chosen area expensive to occupy, then threaten two places at once | Step outside the visible clouds, change elevation or put cover between the fighter and the source |
-| Dylan M | Send Codex after a rival, choose when to silence or swap, then blink to chase or escape | Interrupt typing, dodge Codex as he arrives or knock out an assistant. Watch both ends of the blink. |
+| Dylan M | Assign jobs, blink to control distance and challenge a rival to a duel for half the loser’s current health | Interrupt the laptop prompt, dodge Codex on arrival or win the duel. A tie favors the defender. Watch both ends of the blink. |
 
 Use the [full character sheet](docs/CHARACTERS.md) when changing the roster. It contains all sixteen playable basics, the four rookie basics, the twelve named powers and their levels.
 
@@ -87,7 +90,11 @@ Use [rival.gd](game/rival.gd) for action state, [target_read.gd](game/target_rea
 
 An attacker owns an animation sequence. Each defender owns a separate [hit chain](game/hit_chain.gd). Only a qualifying contact can refresh the defender's response window. The current attacker can spend one manual damaging power extension. A third fighter can damage the defender without taking over that window. Automatic helpers, pets and repeated cloud ticks cannot keep the chain open.
 
-Cut & Paste can hit a rival at both ends of a short blink. Count at most one contact toward the chain for that rival. Remote Access, Prompt Engineering and Night Shift grant no extensions. Force Quit disables powers for 1.5 seconds and leaves ordinary movement, attacks and defense available.
+Cut & Paste can hit a rival at both ends of a short blink. Count at most one contact toward the chain for that rival. Denial of Service, Prompt Engineering and Night Shift grant no extensions.
+
+**Denial of Service makes a high-health target worth challenging.** Codex flies to the closest eligible visible opponent, excluding summons. A dodge or loss of sight at contact spends the cast. If Codex connects, both fighters become invulnerable inside coding cubes. A [Typing Race or Pulse Rally](docs/CHARACTERS.md#denial-of-service) gives both sides a chance to win. If play reaches four seconds, the higher score wins and ties go to the defender.
+
+The loser immediately loses half their **current** HP through shields. For example, a fighter at 80 HP falls to 40, while one at 20 falls to 10. **HACKED** fades over five seconds with no further damage or control penalty. The 45 s cooldown starts after the duel or a committed miss.
 
 The finisher closes the link. Release briefly protects the defender against being locked into another chain. The defender can still take damage during that protection. Airborne follow-ups require real contact and still respect floors, walls and ceilings.
 
@@ -125,6 +132,16 @@ Movement gives the player three ways to handle pressure. Close distance to conte
 
 **Win by being the last roster fighter alive.** Damage, assists, distance traveled, objectives and eliminations tell the story of a match. They never override survival order. A player can win without eliminating anyone. A surviving pet or summoned officer cannot keep a defeated player in contention.
 
+### Four-player LAN
+
+All four players use the same build. Guests discover nearby rooms or connect by IP to a host reachable over UDP 28404. No relay sits between them. Each computer has independent controls, aim, camera and feedback. The host plays and resolves combat, including both duel inputs and the result.
+
+Everyone uses Standard timing and starts with level 1 powers. With no chapter cards available, each Denial of Service win raises Dylan M’s F by one level, capped at 3 for the round. A rematch returns it to 1. An effect such as Iggy’s decoy can still fool a player, but it never adds a competitor.
+
+Once all four players are ready and loaded, the countdown begins. A single ring closes toward the path south of the fountain. The fight continues after the host’s elimination. If the last fighters fall on the same simulation step and nobody survives, the result is a draw. Four rematch votes start a fresh round with the same fighters. See [LAN match rules](docs/MATCH_RULES.md#four-player-lan) and [regression checks](README.md#lan-regression-checks).
+
+### Solo progression
+
 | Part of the round | Decision for the player | Design consequence |
 | --- | --- | --- |
 | Roster and opening | Pick a kit and learn the starting location | The normal match waits for GO. The lift and Dylan J's timing sequence cannot give opponents a head start. |
@@ -148,7 +165,7 @@ The [match reference](docs/MATCH_RULES.md#loot-upgrades-and-inventory) distingui
 
 ## 5. The world and opponents
 
-**The town stays familiar. The opening changes.** Orange Circle anchors the street plan. Buildings, doors, landmarks, web anchors and the map must agree. The game reshuffles starting positions and pickups on retry. Learnable shortcuts and sightlines give value to practice and exploration.
+**The town stays familiar.** Orange Circle anchors the street plan. Buildings, doors, landmarks, web anchors and the map must agree. Solo play reshuffles starting positions and pickups on retry. LAN keeps the four approaches to the fountain clear and repeatable. Learnable shortcuts and sightlines give value to practice and exploration.
 
 - Make a new destination reachable on foot with all four characters. An optional roof or swing route can give one character an advantage. Verify a route back to the street, overhead space and a path for rivals.
 - Check both the visible mesh and collision. Register a building's footprint for outdoor navigation and pickup exclusion. Place a door in a real opening, keep its approach clear and check every interior route from outside.
@@ -159,12 +176,13 @@ The [match reference](docs/MATCH_RULES.md#loot-upgrades-and-inventory) distingui
 
 | Context | What advances |
 | --- | --- |
-| Normal play, expanded map or upgrade choice | The active encounter, including the storm, enemies, pickups, hazards and effect timers |
-| Pause or focus-loss pause | Match simulation stops. The UI can remain responsive. |
+| Solo play, expanded map or upgrade choice | The active encounter, including the storm, enemies, pickups, hazards and effect timers |
+| Solo pause or focus loss | Match simulation stops. The UI can remain responsive. |
+| LAN options, focus loss or spectating | The host keeps advancing the fight. A local menu releases that player’s controls and the fighter remains vulnerable. |
 | Hit pause | The affected fighter pauses part of its action. The rest of the encounter continues. Gear timers can still run. |
 | Free walk | The player, rooms and camera update without a normal encounter. |
 | Campus Tour | The player moves between preset views and lighting states. No round runs. |
-| Combo Lab and Swing Practice | Both use live movement and combat without the ordinary round’s hazards or loot deck. Dylan M’s lab starts each attempt with full ultimate charge and one Protein Powder pickup for Seek. |
+| Combo Lab and Swing Practice | Both use live movement and combat without the ordinary round’s hazards or loot deck. Dylan M’s lab starts with full charge and one Protein Powder pickup for Seek. Keyboard duels alternate from Typing Race to Pulse Rally. K cycles F levels and P resets the attempt. |
 | Results | Match simulation ends. A victory presentation can continue. |
 
 ## 6. Communication and visual identity
@@ -189,7 +207,7 @@ The chosen **Heroic** cast makes each silhouette readable at chase-camera distan
 | Increase a basic's reach | Tune the source row, then check preview, grazing contacts, gear scaling, elevation, obstacles, bot use and escape timing. Changing only the decal would mislead the player. |
 | Let a player hold the upgrade screen to avoid the storm | Would change a live risk into a pause. Keep the encounter active under the current rules. |
 | Add a second manual combo reset, carry levels across rounds or award points for killing a double | Each changes a core rule. Handle it as a deliberate redesign with revised examples and tests. |
-| Add a fifth playable hero | The hero still needs four basics, two abilities and one ultimate. The roster, HUD, models, AI setup, indexing, podium and tests currently assume four named characters. Design the revised roster composition explicitly. |
+| Add a fifth playable hero | The hero still needs four basics, two abilities and one ultimate. The roster, HUD, models, AI setup, LAN assignments, spawn positions, podium and tests currently assume four named characters. Design the revised roster composition explicitly. |
 
 ### A short design note for a new move
 

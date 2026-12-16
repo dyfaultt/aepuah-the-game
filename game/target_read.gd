@@ -177,11 +177,9 @@ func _scan(fx,p):
 		mark.melee=read(p,mark.target,area,forward,beat) if committed or ready else ""
 		mark.pet=read_pet(buddy,mark.target) if buddy else ""
 		if mark.melee==CLEAR:can_land=true
-		elif p.vibe and p.vibe.p.target==mark.target and mark.melee=="OUT OF RANGE":
-			mark.melee="BASIC OUT OF RANGE"
 	# Keep the rival brackets and hit readout during pursuit. Projecting a
 	# second full-height ground corridor through the fighters hides the kick.
-	var pursuing:bool=p.kind==0 and p.duel.pursuit>0. and not p.is_on_floor()
+	var pursuing:bool=p.kind==0 and p.duel.pursuit>0. and not p.visual_grounded()
 	if ready and not pursuing:fx.preview(p,forward,area,HIT if can_land else MISS,beat)
 	if committed and is_instance_valid(p.cue):
 		p.cue.material_override.set_shader_parameter("tint",HIT if can_land else MISS)
@@ -204,7 +202,7 @@ func read(p,t,area:MOVES.Footprint,forward:Vector3,beat:int)->String:
 	if not MOVES.overlaps(flat,forward,area.shape,area.reach,area.width,area.half):
 		return "OUT OF RANGE" if flat.length()>area.reach+MOVES.BODY_RADIUS else "OFF AIM"
 	var dy:=diff.y
-	var down:float=MOVES.FLOOR_DOWN if p.is_on_floor() else MOVES.AIR_DOWN
+	var down:float=MOVES.FLOOR_DOWN if p.visual_grounded() else MOVES.AIR_DOWN
 	if p.kind==0 and beat==3:
 		var y:=TOSS.crossing_height(p,flat,forward,area)
 		if y==INF:return "BLOCKED"

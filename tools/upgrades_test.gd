@@ -3,6 +3,7 @@ extends SceneTree
 ## Run with --headless --path game --fixed-fps 60 --script ../tools/upgrades_test.gd.
 const LOOT=preload("res://loot.gd")
 const POWERS=preload("res://powers.gd")
+const SERVICE=preload("res://service_duel.gd")
 var game
 var hero
 var rival
@@ -254,6 +255,12 @@ func dylan_m():
 	hero.take(rival,10.,0.)
 	expect(hero.hp<100.,"transit ends")
 	var reach:=21.+5.*level
+	near(p._range(),reach,"service reach")
+	var typing=SERVICE.new(SERVICE.TYPING,level,0,81)
+	var rally=SERVICE.new(SERVICE.RALLY,level,0,81)
+	near(typing.score[0],hero.power(1,"Auto letters"),"typing head start matches the card")
+	near(rally.sizes[0]*100.,hero.power(1,"Paddle size"),"paddle height matches the card")
+	expect(typing.score[1]==0 and is_equal_approx(rally.sizes[1],.22),"upgrades affect only the caster")
 	position_target(reach+.1)
 	hero.cast(1)
 	expect(not p.busy() and hero.cds[1]==0.,"out of range leaves Codex available")
@@ -261,14 +268,16 @@ func dylan_m():
 	hero.cast(1)
 	expect(p.flight>0. and p.target==null,"Codex launches at outer edge")
 	step(ceili(p.flight*60.-.00001))
-	expect(p.target==rival and hero.cds[1]==0.,"infection attaches before cooldown")
-	step(60)
-	near(100.-rival.hp,3.+level,"first infection tick")
-	step(240)
-	near(100.-rival.hp,5.*(3.+level),"five infection ticks")
-	expect(not p.busy() and p.target==null,"infection retired")
-	near(hero.cds[1],13.-level,"cooldown starts when Codex returns")
-	expect(rival.hit_chain.hits==0,"damage over time never takes a combo")
+	expect(p.target==rival and hero.service!=null and hero.cds[1]==0.,"duel begins before cooldown")
+	if hero.service:
+		var d=hero.service.duel
+		expect(d.level==level,"live duel inherits F level")
+		d.forfeit(1)
+	step(ceili(SERVICE.RESULT_TIME*60.))
+	near(rival.hp,50.,"all levels remove half current health on loss")
+	expect(not p.busy() and p.target==null and not hero.service,"duel releases Codex")
+	near(hero.cds[1],45.,"cooldown begins when the result ends")
+	expect(rival.hit_chain.hits==0,"duel result never takes a combo")
 	position_target(8.)
 	ultimate(8.)
 	expect(p.sub_hp==[12.,12.,12.,12.],"four projections at full health")
