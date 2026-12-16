@@ -25,7 +25,7 @@ func draw(h):
 		h._type("FREE PRACTICE" if m.practice else "ORANGE CIRCLE",720,327,21,h.LEMON,380,true)
 		h._type("LOADING PLAYERS" if m.waiting else str(ceili(m.countdown)),720,378,54,h.LIGHT,422,true)
 		h._copy("Press Esc, then C to return to your room." if m.practice else "Stay inside the ring. Last one standing wins.",720,424,17,h.GHOST,true,405)
-	elif game.elapsed<2.:
+	elif game.elapsed<2. and not game.apocalypse.cinematic():
 		h._type("GO!",720,288,66,h.LEMON,240,true,10)
 	elif game.outside>0. and game.player.alive:
 		var y:=84 if h.data.banner else 62

@@ -5,6 +5,7 @@ const Controls=preload("res://lan_input.gd")
 var game
 var hosting:=false
 var render_images:=false
+var camera_review:=false
 var checks:=0
 var failures:Array=[]
 
@@ -33,6 +34,7 @@ func click():
 
 func photo(label:String):
 	if not render_images:return
+	if camera_review and label not in ["arrival","flood"]:return
 	var directory:=ProjectSettings.globalize_path("res://../build/lan-apocalypse-review")
 	DirAccess.make_dir_recursive_absolute(directory)
 	await RenderingServer.frame_post_draw
@@ -47,6 +49,7 @@ func timeout():
 func run():
 	hosting="--host" in OS.get_cmdline_user_args()
 	render_images="--render" in OS.get_cmdline_user_args()
+	camera_review="--camera-review" in OS.get_cmdline_user_args()
 	game=load("res://main.tscn").instantiate()
 	root.add_child(game)
 	game.test=false
@@ -101,6 +104,12 @@ func run():
 	expect(is_equal_approx(game.apocalypse.water_height,1.1),"same waist-high flood on each peer")
 	expect(actor.position.y>63. and game.apocalypse.caster==actor,"same airborne caster identity")
 	await photo("flood")
+	if camera_review:
+		print("LAN CAMERA REVIEW host=",hosting," checks=",checks," failed ",failures)
+		await create_timer(2. if hosting else .3).timeout
+		game.lan.leave()
+		quit(0 if failures.is_empty() else 1)
+		return
 	if not hosting:
 		game.apocalypse_view.focus=Vector3(enemy.position.x,0.,enemy.position.z)
 		game.apocalypse_view.cursor=Vector2(.5,.5)

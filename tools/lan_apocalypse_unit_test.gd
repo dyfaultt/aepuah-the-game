@@ -67,11 +67,16 @@ func run():
 	actor.charge=100.
 	m._drive(actor,d,0.)
 	expect(g.apocalypse.phase=="arrival" and g.apocalypse.caster==actor,"remote R begins host-owned arrival")
+	g.apocalypse_view.camera_step(0.)
+	g.fx.storm(Vector2.ZERO,46.)
+	expect(not g.fx.red_haze.visible and not g.fx.wall.visible and not g.fx.sheets.visible,"shared cinematic suppresses storm geometry despite small ring")
 	var elapsed:float=g.elapsed
 	var health:float=enemy.hp
 	for i in 6:m._host_step(.5)
 	expect(g.apocalypse.phase=="swarm" and is_equal_approx(g.elapsed,elapsed),"arrival freezes host round clock for3s")
 	expect(actor.ult==20. and enemy.hp==health,"arrival preserves ult duration and enemy health")
+	g.apocalypse_view.camera_step(0.)
+	expect(g.fx.red_haze.visible and g.fx.wall.visible and g.fx.sheets.visible,"normal camera restores storm visibility")
 	actor.casting=0.;actor.stun=0.;actor.hit_cool=0.
 	d.pressed=Controls.ULTIMATE
 	m._drive(actor,d,0.)
@@ -79,6 +84,14 @@ func run():
 	g.apocalypse.advance(2.)
 	expect(g.apocalypse.phase=="flood" and g.apocalypse.water_height==1.1,"host starts waist-high flood")
 	expect(actor.position.y==65. and actor.ult==20.,"controller lifts body without owning ult clock")
+	var original_player=g.player
+	g.player=actor
+	g.apocalypse_view.camera_step(0.)
+	g.fx.storm(Vector2.ZERO,46.,5.)
+	expect(not g.fx.red_haze.visible and not g.fx.wall.visible and not g.fx.sheets.visible,"local aerial command stays readable even outside ring")
+	g.player=original_player
+	g.apocalypse_view.camera_step(0.)
+	expect(g.fx.red_haze.visible and g.fx.wall.visible,"other ground player keeps normal storm visuals")
 	d.strike_cursor=Vector2(.5,.5)
 	d.strike_focus=Vector2(23.,15.)
 	d.strike_altitude=165.

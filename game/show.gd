@@ -12,6 +12,8 @@ var sky_material:ShaderMaterial
 var red_haze:MeshInstance3D
 var wall:MeshInstance3D
 var sheets:MultiMeshInstance3D
+var _storm_cutaway:=false
+var _storm_values:=Vector4(0.,0.,1000.,0.)
 var last_dusk=-1.0
 var sounds={}
 var music:AudioStreamPlayer
@@ -183,6 +185,7 @@ func quip(id:String):
 	voice.play()
 
 func reset():
+	_storm_cutaway=false
 	voice.stop()
 	quiet_web()
 	# Keep the effect tree and its rendering resources. A round returns all
@@ -307,17 +310,18 @@ func build_storm():
 	add_child(sheets)
 
 func storm(center:Vector2,r:float,player_depth=0.):
+	_storm_values=Vector4(center.x,center.y,r,player_depth)
 	# The full-screen depth pass has zero contribution inside a clear 154 m
 	# camera radius. The sheet particles extend outward from the storm wall.
 	var cam:=get_viewport().get_camera_3d()
 	var edge:=r
 	if cam:edge-=center.distance_to(Vector2(cam.position.x,cam.position.z))
-	red_haze.visible=edge<154.
+	red_haze.visible=edge<154. and not _storm_cutaway
 	red_haze.material_override.set_shader_parameter("center",center)
 	red_haze.material_override.set_shader_parameter("radius",r)
 	red_haze.material_override.set_shader_parameter("immersion",player_depth)
-	wall.visible=edge<320.
-	sheets.visible=edge<160.
+	wall.visible=edge<320. and not _storm_cutaway
+	sheets.visible=edge<160. and not _storm_cutaway
 	wall.position=Vector3(center.x,9.95,center.y)
 	wall.scale=Vector3(r,1,r)
 	sheets.position=Vector3(center.x,0,center.y)
@@ -325,6 +329,13 @@ func storm(center:Vector2,r:float,player_depth=0.):
 	if edge>90.:amount=roundi(amount*(1.-smoothstep(90.,160.,edge)))
 	if sheets.multimesh.visible_instance_count!=amount:sheets.multimesh.visible_instance_count=amount
 	sheets.material_override.set_shader_parameter("radius",r)
+
+func set_storm_cutaway(active:bool):
+	# An aerial story/command camera can sit outside a perfectly safe player.
+	# Hide only the three storm draw calls; damage and map radius stay live.
+	if active==_storm_cutaway:return
+	_storm_cutaway=active
+	storm(Vector2(_storm_values.x,_storm_values.y),_storm_values.z,_storm_values.w)
 
 func mat(c:Color,glow:float):
 	var k=Vector2i(c.to_rgba32(),int(glow*10))

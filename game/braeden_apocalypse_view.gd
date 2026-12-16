@@ -27,6 +27,7 @@ func commanding()->bool:
 
 func clear():
 	if not is_instance_valid(game):return
+	game.fx.set_storm_cutaway(false)
 	if _command:
 		game.yaw=_saved_yaw
 		game.pitch=_saved_pitch
@@ -51,6 +52,7 @@ func advance(dt:float):
 		return
 	if _phase=="idle":_saved_far=game.cam.far
 	var command:=commanding()
+	game.fx.set_storm_cutaway(state.cinematic() or command)
 	if command and not _command:
 		_saved_yaw=game.yaw
 		_saved_pitch=game.pitch
@@ -123,6 +125,7 @@ func ground_target()->Vector3:
 
 func camera_step(_dt:float)->bool:
 	if game.mode not in ["game","upgrade"]:return false
+	game.fx.set_storm_cutaway(state.cinematic() or commanding())
 	if state.cinematic():
 		var t:float=clampf(state.age/3.,0.,1.)
 		var center:Vector3=state.origin
