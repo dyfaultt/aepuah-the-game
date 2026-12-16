@@ -16,6 +16,7 @@ var feedback:=""
 var pulse:=0.
 var exit_time:=-1.
 var closed:=false
+var _attempt:=0
 
 func _ready():
 	add_child(cabin)
@@ -31,13 +32,14 @@ func start(controller:bool):
 	pulse=0.
 	exit_time=-1.
 	closed=false
+	_attempt=0
 	show()
 
 func _flush(fx,word:String):
 	held=0
 	exit_time=0.
 	feedback=word
-	fx.audio("outhouse_flush",-5.)
+	if fx:fx.audio("outhouse_flush",-5.)
 
 func in_zone()->bool:
 	var band:Vector2=TARGETS[mini(count,2)]
@@ -45,45 +47,72 @@ func in_zone()->bool:
 
 func _release(fx):
 	held=0
+	_attempt+=1
 	pulse=.43
 	if in_zone():
 		count+=1
 		feedback=["PFFT!","BRRRT!","BOOM!"][count-1]
-		fx.audio("outhouse_toot",-3.,1.18-count*.14)
+		if fx:fx.audio("outhouse_toot",-3.,1.18-count*.14)
 		if count==3:_flush(fx,"SWEET RELIEF!")
 	else:
 		feedback="TOO SOON!" if pressure<TARGETS[count].x else "TOO MUCH!"
-		fx.audio("outhouse_squeak",-5.,.88+.29*pressure)
+		if fx:fx.audio("outhouse_squeak",-5.,.88+.29*pressure)
+
+func pressure_button(e:InputEvent)->int:
+	if exit_time>=0. or e.is_echo():return 0
+	if e is InputEventKey and e.physical_keycode in [KEY_SPACE,KEY_ENTER,KEY_KP_ENTER]:
+		pad=false
+		return e.physical_keycode
+	if e is InputEventJoypadButton and e.button_index==JOY_BUTTON_A:
+		pad=true
+		return 1
+	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
+		pad=false
+		return 2
+	return 0
 
 func handle_input(e:InputEvent,fx)->bool:
 	if exit_time>=0. or e.is_echo():return false
-	var button:=0
-	var skip:=false
-	if e is InputEventKey:
-		if e.physical_keycode in [KEY_SPACE,KEY_ENTER,KEY_KP_ENTER]:button=e.physical_keycode
-		skip=e.physical_keycode in [KEY_ESCAPE,KEY_TAB]
-		pad=false
-	elif e is InputEventJoypadButton:
-		if e.button_index==JOY_BUTTON_A:button=1
-		skip=e.button_index in [JOY_BUTTON_B,JOY_BUTTON_START]
-		pad=true
-	elif e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
-		skip=SKIP.has_point(e.position)
-		button=2
-		pad=false
-	else:return false
+	var button:=pressure_button(e)
+	var skip:bool=(e is InputEventKey and e.physical_keycode in [KEY_ESCAPE,KEY_TAB]) or (
+		e is InputEventJoypadButton and e.button_index in [JOY_BUTTON_B,JOY_BUTTON_START]) or (
+		button==2 and SKIP.has_point(e.position))
 	if skip and e.is_pressed():
 		_flush(fx,"FLUSH!")
 		return true
 	if button==0:return false
-	if e.is_pressed():
+	push(button,e.is_pressed(),fx)
+	return true
+
+func push(button:int,down:bool,fx):
+	if exit_time>=0.:return
+	if down:
 		if held==0 and pulse<.24:
 			held=button
 			pressure=0.
 			pulse=0.
 			feedback=""
 	elif held==button:_release(fx)
-	return true
+
+# Only the host calls push and advance during LAN play. The attempt number
+# lets a guest play each sound once, including consecutive identical misses.
+func snapshot()->Dictionary:
+	return {"left":left,"count":count,"held":held,"pressure":pressure,"exit":exit_time,
+		"pulse":pulse,"feedback":feedback,"attempt":_attempt}
+
+func sync(state:Dictionary,fx):
+	if fx:
+		if state.count>count:fx.audio("outhouse_toot",-3.,1.18-state.count*.14)
+		elif state.attempt>_attempt:fx.audio("outhouse_squeak",-5.,.88+.29*state.pressure)
+		if exit_time<0. and state.exit>=0.:fx.audio("outhouse_flush",-5.)
+	left=state.left
+	count=state.count
+	held=state.held
+	pressure=state.pressure
+	exit_time=state.exit
+	pulse=state.pulse
+	feedback=state.feedback
+	_attempt=state.attempt
 
 func advance(dt:float,fx)->bool:
 	pulse=maxf(0.,pulse-dt)
@@ -112,12 +141,12 @@ func present(intro,dt:float):
 	var rise:=smoothstep(.09,.38,exit_time)
 	var step_out:=smoothstep(.30,.88,exit_time)
 	var door:=1.-smoothstep(1.81,2.19,t)+smoothstep(.04,.29,exit_time)
-	var cutaway:=playing and exit_time<.04
+	var cutaway:bool=intro.local_ride and playing and exit_time<.04
 	var force:=maxf(pressure,pulse*2.)
 	var rattle:=force*force+.62*sin(PI*smoothstep(2.16,2.56,t))
 	if t>=2.19 and not closed:
 		closed=true
-		if not playing:intro.host.fx.audio("outhouse_door",-3.)
+		if not playing and intro.local_ride:intro.host.fx.audio("outhouse_door",-3.)
 	# The booth rides the actual deck. Its walls spring upward clear of
 	# the player after he steps through the front door.
 	cabin.position=Vector3(.012*rattle*sin(clock*62.),8.*pow(smoothstep(.74,1.25,exit_time),2.),-.29)
@@ -136,6 +165,7 @@ func present(intro,dt:float):
 		mesh.step_vec=Vector3.FORWARD*pace
 		mesh.pose(dt,pace,true,"run",0.)
 	else:mesh.pose(dt,0.,true,"idle",0.)
+	if not intro.local_ride:return
 	# Keep the stall legible in wide and close shots, then slide it left
 	# to make room for the pressure dial without moving the aiming camera.
 	var eye:=Vector3.ZERO
@@ -220,5 +250,6 @@ func draw_game(h):
 	h._strip(Vector2(1054,616),516.,78.,h.INK)
 	h._strip(Vector2(1057,609),516.,78.,color)
 	h._word(prompt,Vector2(1057,609),43,452,h.INK)
+	if h.host.lan_match:return
 	h._strip(SKIP.get_center(),204.,46.,h.INK)
 	h._word("B   SKIP" if pad else "TAB   SKIP",SKIP.get_center(),24,168,h.PAPER)

@@ -67,7 +67,7 @@ func reset():
 
 func _bind(actor) -> Trail:
 	var trail: Trail
-	if actor.human:
+	if actor==game.player:
 		trail=slots[0]
 	else:
 		for i in range(1,slots.size()):
@@ -91,7 +91,7 @@ func _bind(actor) -> Trail:
 func sample(actor, dt: float) -> void:
 	var flip:bool=actor.gainer_time>0.
 	if (actor.dodge<=0. and not flip) or not actor.is_visible_in_tree() or game.mode=="pause":return
-	if not actor.human:
+	if actor!=game.player:
 		var camera := get_viewport().get_camera_3d()
 		if camera and (camera.global_position.distance_squared_to(actor.global_position)>18.*18.
 			or not camera.is_position_in_frustum(actor.global_position+Vector3.UP)):return
@@ -104,8 +104,8 @@ func sample(actor, dt: float) -> void:
 	trail.last_dodge = actor.dodge
 	trail.delay -= dt
 	if trail.delay > .00001: return
-	var air: bool = actor.air_dash or flip
-	trail.delay += (AIR_INTERVAL if air else ROLL_INTERVAL) * (1. if actor.human else 1.45)
+	var air:bool=actor.air_dash or flip
+	trail.delay += (AIR_INTERVAL if air else ROLL_INTERVAL) * (1. if actor==game.player else 1.45)
 	trail.last_stamp = clock
 	trail.ink.set_shader_parameter("clock", clock)
 	trail.count = mini(CAPACITY, trail.count + 1)

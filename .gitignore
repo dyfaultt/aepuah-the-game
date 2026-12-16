@@ -6,6 +6,7 @@ __pycache__/
 *.app/
 *.zip
 *.pck
+/AEPUAH-Four-Player-LAN.exe
 .env
 .env.*
 export_credentials.cfg

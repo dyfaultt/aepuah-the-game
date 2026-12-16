@@ -46,7 +46,7 @@ func push(target,amount:float):
 	b.age=0.
 	b.amount=amount
 	b.target=target
-	b.incoming=target.human
+	b.incoming=target==target.arena.player
 	b.heavy=amount>=20.
 	b.text="-%d"%roundi(amount) if is_equal_approx(amount,roundf(amount)) and amount>=1. else "-%.1f"%maxf(.1,amount)
 	b.origin=target.position+Vector3.UP*1.21

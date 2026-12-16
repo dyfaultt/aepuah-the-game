@@ -90,7 +90,7 @@ func _gui_input(event: InputEvent):
 				command.emit(str(key))
 				return
 
-func _draw():
+func _begin_draw():
 	hover = ""
 	for key in targets:
 		if targets[key].has_point(get_local_mouse_position()):
@@ -98,9 +98,15 @@ func _draw():
 			break
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if hover != "" else Control.CURSOR_ARROW
 	targets.clear()
+
+func _draw():
+	_begin_draw()
 	kind = clampi(data.get("kind",0),0,3)
 	pad = data.get("pad",false)
 	clock = Time.get_ticks_msec() * 0.001
+	if data.has("lan"):
+		data.lan.draw(self)
+		return
 	match data.get("mode",""):
 		"menu": _menu()
 		"tour": _tour()
@@ -148,11 +154,11 @@ func _keycap(key: String,x: float,y: float,w: float=40,col: Color=LIGHT):
 	_bar(x-w/2,y-13,w,26,col,6)
 	_copy(key,x,y,15,INK,true,w-10)
 
-func _button(key: String,title: String,x: float,y: float,w: float,h: float,hot: String="",hot_w: float=55,dark=false):
+func _button(key: String,title: String,x: float,y: float,w: float,h: float,hot: String="",hot_w: float=55,dark=false,accent: Color=LEMON):
 	targets[key] = Rect2(x,y,w,h)
 	var over := key == hover
 	var fg := INK if not dark else LIGHT
-	var bg := (LIGHT if over else LEMON) if not dark else (Color("#46548b") if over else NAVY)
+	var bg := (LIGHT if over else accent) if not dark else (Color("#46548b") if over else NAVY)
 	if over: y -= 3
 	_bar(x+1,y+6,w+2,h+2,INK,h*.28)
 	if not dark:
@@ -227,7 +233,8 @@ func _menu():
 	if kind==0:
 		_type("PASSIVE",51,641,16,accent,85)
 		_copy("Double Jump    /    Tap %s in midair"%("A" if pad else "Space"),142,641,16,LIGHT,false,315)
-	_button("play","PLAY SOLO",44,663,430,72,"A" if pad else "ENTER",50 if pad else 82)
+	_button("play","PLAY SOLO",44,666,232,65,"A" if pad else "ENTER",42 if pad else 65)
+	_button("lan","4-PLAYER LAN",286,666,243,65,"L",36,false,MINT)
 	_copy("D-PAD   Select       •       Menu   Pause" if pad else "←  →   Select     /     Esc   Pause for controls",51,776,16,GHOST)
 	# Place player label below the 3D idle pose.
 	_bar(861,738,345,50,INK,17)
@@ -345,6 +352,9 @@ func _web_reticle(at:Vector2,held:bool):
 		draw_circle(at,4.6 if outline else 2.8,INK if outline else LIGHT,true,-1.,true)
 
 func _objective():
+	if data.has("lan"):
+		data.lan.objective(self)
+		return
 	if data.get("combo_lab"):
 		data.combo_lab.draw(self)
 		return
