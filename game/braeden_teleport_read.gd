@@ -53,18 +53,26 @@ func draw(canvas:Node2D,camera:Camera3D):
 	var tint:Color=MINT if usable else AMBER
 	var alpha:=minf(1.,left/FADE)
 	var line:=Color(tint,.68*alpha)
-	for i in 32:
+	var ring:=PackedVector2Array()
+	var extent:=0.
+	for i in 33:
 		var a:float=TAU*float(i)/32.
-		var b:float=TAU*float(i+1)/32.
-		_line(canvas,camera,point+Vector3(cos(a),0.,sin(a))*.38,point+Vector3(cos(b),0.,sin(b))*.38,line)
+		var world:Vector3=point+Vector3(cos(a),0.,sin(a))*.38
+		if camera.is_position_behind(world):
+			ring.clear()
+			break
+		var screen:=camera.unproject_position(world)
+		ring.append(screen)
+		extent=maxf(extent,center.distance_to(screen))
+	# A blocked point can be right at the feet. Preserve the projected ground
+	# ellipse but cap its size so that a close destination stays restrained.
+	var shrink:=minf(1.,20./maxf(.001,extent))
+	if shrink<1.:
+		for i in ring.size():ring[i]=center+(ring[i]-center)*shrink
+	if ring.size()>1:
+		canvas.draw_polyline(ring,Color(INK,line.a*.45),2.2,true)
+		canvas.draw_polyline(ring,line,1.2,true)
 	# A restrained center mark stays readable when the ground ring foreshortens.
 	for direction:Vector2 in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
 		canvas.draw_line(center+direction*3.,center+direction*6.,Color(INK,.36*alpha),2.5,true)
 		canvas.draw_line(center+direction*3.,center+direction*6.,Color(tint,.82*alpha),1.2,true)
-
-func _line(canvas:Node2D,camera:Camera3D,a:Vector3,b:Vector3,tint:Color):
-	if camera.is_position_behind(a) or camera.is_position_behind(b):return
-	var from:=camera.unproject_position(a)
-	var to:=camera.unproject_position(b)
-	canvas.draw_line(from,to,Color(INK,tint.a*.45),2.2,true)
-	canvas.draw_line(from,to,tint,1.2,true)
