@@ -5,10 +5,18 @@ const DIAL = preload("res://vibe_portal.gdshader")
 const TRACES = preload("res://vibe_traces.gdshader")
 const THRONE = preload("res://vibe_throne.gdshader")
 enum { AMBER, CYAN, NIGHT, STOP, SHIELD }
+const SEEK_VIEW := 104.
 static var plane: QuadMesh
 static var ribbons: ArrayMesh
 static var drive: CylinderMesh
 static var hologram: QuadMesh
+static var sling: QuadMesh
+var cargo: MeshInstance3D
+var wake: MeshInstance3D
+var handoff: MeshInstance3D
+var handoff_age := 1.
+var handoff_style := AMBER
+var trailing := Vector3.ZERO
 var gates: Array[MeshInstance3D]
 var bridge: MeshInstance3D
 var orbit: MeshInstance3D
@@ -45,6 +53,55 @@ static func _paths() -> ArrayMesh:
 	st.set_material(mat)
 	return st.commit()
 
+# The two illuminated slings and chamfered cargo frame share one billboard.
+# Keep the central opening clear for the actual pickup's icon. The top end
+# follows the courier in camera space, even at a steep viewing angle.
+static func _sling() -> QuadMesh:
+	var shape := QuadMesh.new()
+	shape.size = Vector2(2., 2.4)
+	var mat := ShaderMaterial.new()
+	mat.shader = Shader.new()
+	mat.shader.code = """shader_type spatial;
+	render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
+	instance uniform vec4 phase; // clock, courier style, projected anchor xy
+	void fragment() {
+		vec2 p = (UV - .5) * vec2(2., -2.4);
+		float t = phase.x;
+		vec3 hue = phase.y < .5 ? vec3(3.15,.38,.016) : vec3(.007,1.35,2.8);
+		float aa = clamp(fwidth(p.x)*.68,.001,.045);
+		vec2 q = abs(p);
+		float rim = max(max(q.x,q.y), dot(q,vec2(.7071)) + .033) - .376;
+		float d = abs(rim);
+		float cut = smoothstep(.055,.075,min(q.x,q.y));
+		float trim = (1.-smoothstep(.017,.017+aa,d))*cut;
+		float glow = .49*exp(-d*23.);
+		float light = trim * smoothstep(.3,.96,cos(14.*(p.x+p.y)-t*9.));
+		// A lit packet climbs each cable toward the agent.
+		for (int i=0; i<2; i++) {
+			vec2 base = vec2(i==0 ? -.25 : .25,.235);
+			vec2 span = phase.zw - base;
+			float u = clamp(dot(p-base,span)/max(.0001,dot(span,span)),0.,1.);
+			float cable = length(p-base-span*u);
+			float weight = smoothstep(.32,.63,phase.w);
+			float wire = (1.-smoothstep(.014,.014+aa,cable))*weight;
+			light += wire*smoothstep(.13,.89,cos(11.*u-17.*t));
+			trim += wire;
+			glow += .56*exp(-cable*29.)*weight;
+		}
+		float path = p.y + .61 - q.x*.56 + .035*sin(t*11.);
+		float arrow = abs(abs(path)-.076);
+		float tips = (1.-smoothstep(.031,.031+aa,arrow))*(1.-smoothstep(.16,.16+aa,q.x));
+		light += tips*(.32+.28*sin(11.*t+path*16.));
+		trim += tips;
+		vec3 color = mix(hue, vec3(1.9,2.,2.25), clamp(light,0.,1.));
+		float ink = (1.-smoothstep(.041,.041+aa,d));
+		ALBEDO = mix(vec3(.004,.011,.047), color, clamp(trim+glow,0.,1.));
+		ALPHA = max(ink*.91,clamp(glow+trim,0.,1.))*smoothstep(.75,1.7,-VERTEX.z);
+	}"""
+	mat.render_priority = 2
+	shape.material = mat
+	return shape
+
 func _init(drawer):
 	if not plane:
 		plane = QuadMesh.new()
@@ -52,6 +109,7 @@ func _init(drawer):
 		plane.material = ShaderMaterial.new()
 		plane.material.shader = DIAL
 		ribbons = _paths()
+		sling = _sling()
 		hologram = QuadMesh.new()
 		hologram.size = Vector2(2., 2.)
 		hologram.material = ShaderMaterial.new()
@@ -78,8 +136,14 @@ func _init(drawer):
 		pulses.append(drawer._mesh(hologram, "Lift%d" % i))
 	shield = drawer._mesh(plane, "Cache")
 	stop = drawer._mesh(plane, "ForceQuit")
+	cargo = drawer._mesh(sling, "SeekCargo")
+	cargo.visibility_range_end = SEEK_VIEW
+	wake = drawer._mesh(ribbons, "SeekWake")
+	handoff = drawer._mesh(plane, "SeekLanding")
 
 func reset():
+	handoff_age = 1.
+	trailing = Vector3.ZERO
 	gate_age = 1.
 	shield_age = 1.
 	stop_age = 1.
@@ -123,6 +187,43 @@ func _transfer(view: Basis):
 		var length := bridge.custom_aabb.size.z
 		bridge.set_instance_shader_parameter(&"phase", Vector4(gate_age, style,
 				1. - smoothstep(.11, .43, gate_age), length))
+
+func delivered(at: Vector3, role: int):
+	handoff_age = 0.
+	handoff_style = role
+	handoff.position = at + Vector3.UP * .04
+	release_cargo()
+
+func release_cargo():
+	cargo.hide()
+	wake.hide()
+
+func _carry(v, view: Basis, clock: float, eye: Vector3, dt: float):
+	var at: Vector3 = v._box.node.global_position
+	var distance := eye.distance_to(at)
+	if distance > SEEK_VIEW or (at-eye).dot(view.z) > 1.:
+		release_cargo()
+		return
+	var size := 1. + .46 * smoothstep(10., 34., distance)
+	var anchor: Vector3 = view.transposed() * (v._route - at) / size
+	var role := CYAN if v._courier == 1 else AMBER
+	if not cargo.visible: trailing = at
+	cargo.transform = Transform3D(view.scaled(Vector3.ONE * size), at)
+	cargo.set_instance_shader_parameter(&"phase", Vector4(clock, role, anchor.x, anchor.y))
+	cargo.show()
+	# Frame-rate independent lag shortens the wake as the parcel slows to
+	# a stop. Reuse the portal's four luminous threads in a narrow bundle.
+	trailing = trailing.lerp(at, 1. - exp(-dt * 7.))
+	var delta := (trailing - at).limit_length(2.45)
+	var length := delta.length()
+	wake.visible = length > .10 and distance < 52.
+	if not wake.visible: return
+	var pole := Vector3.RIGHT if absf(delta.y) > length*.99 else Vector3.UP
+	var width := .21 * size
+	var frame := Basis.looking_at(delta, pole) * Basis.from_scale(Vector3(width,width,1.))
+	wake.transform = Transform3D(frame, at)
+	wake.custom_aabb = AABB(Vector3(-1.2,-1.2,-length), Vector3(2.4,2.4,length))
+	wake.set_instance_shader_parameter(&"phase", Vector4(clock,role,.88*smoothstep(.1,.56,length)*(1.-smoothstep(32.,52.,distance)),length))
 
 func _hover(a, view: Basis, t: float, glow: float):
 	# The diadem follows the reclining head through the swivel. Keep its
@@ -182,8 +283,17 @@ func _night(a, jobs, view: Basis):
 	orbit.set_instance_shader_parameter(&"phase", Vector4(t, NIGHT, glow * rise, 0.))
 	orbit.set_instance_shader_parameter(&"jobs", active)
 
-func update(v, view: Basis, dt: float):
+func update(v, view: Basis, dt: float, clock: float, eye: Vector3):
 	var a = v.a
+	if v._carrying:
+		_carry(v, view, clock, eye, dt)
+	elif cargo.visible:
+		release_cargo()
+	if handoff_age < .44:
+		handoff_age += dt
+		var flare := smoothstep(.0, .31, handoff_age)
+		_dial(handoff, Basis(Vector3.RIGHT,-PI*.5), .42 + 1.04 * flare,
+				Vector4(handoff_age, handoff_style, 1.-smoothstep(.13,.44,handoff_age), -1.))
 	if gate_age < .78:
 		gate_age += dt
 		_transfer(view)

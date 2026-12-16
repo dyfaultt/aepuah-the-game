@@ -29,7 +29,7 @@ The numbered roster choices 1–4 map to `kind` values 0–3. Keep the same orde
 
 ## Basic attacks
 
-These are the base player values in [`melee.gd`](../game/melee.gd). Duration covers a full beat. Reach measures to the **far edge**. Arc angles are half-angles, line widths are half-widths and circle sizes are radii. A circle’s center sits `reach − radius` meters forward. For example, Output centers 4.5 m ahead of Dylan M and Deploy centers 6 m ahead, while Curtain Call centers on Iggy.
+These are the base player values in [`melee.gd`](../game/melee.gd). Duration covers a full beat. Reach measures to the **far edge**. Arc angles are half-angles, line widths are half-widths and circle sizes are radii. A circle’s center sits `reach − radius` meters forward. For example, Deploy centers 3.63 m ahead, while Curtain Call centers on Iggy.
 
 | Fighter | Beat | Move | Duration (s) | Damage | Reach (m) | Shape |
 | --- | ---: | --- | ---: | ---: | ---: | --- |
@@ -45,10 +45,10 @@ These are the base player values in [`melee.gd`](../game/melee.gd). Duration cov
 | Braeden | 2 | Funk Cloud | 0.41 | 12 | 2.53 | Circle 2.53 m |
 | Braeden | 3 | Tilt Kick | 0.49 | 15 | 2.94 | Line 0.80 m |
 | Braeden | 4 | Rage Quit | 0.68 | 25 | 4.75 | Circle 2.20 m |
-| Dylan M | 1 | Input | 0.36 | 10 | 8.00 | Line 0.95 m |
-| Dylan M | 2 | Output | 0.40 | 11 | 9.00 | Circle 4.50 m |
-| Dylan M | 3 | Recompile | 0.46 | 15 | 11.00 | Line 1.30 m |
-| Dylan M | 4 | Deploy | 0.63 | 22 | 12.00 | Circle 6.00 m |
+| Dylan M | 1 | Input | 0.36 | 10 | 4.55 | Line 0.58 m |
+| Dylan M | 2 | Output | 0.40 | 11 | 4.96 | Circle 2.03 m |
+| Dylan M | 3 | Recompile | 0.46 | 15 | 6.20 | Line 0.81 m |
+| Dylan M | 4 | Deploy | 0.63 | 22 | 6.55 | Circle 2.92 m |
 | Rookie | 1 | Jab | 0.42 | 10 | 1.84 | Arc 37° |
 | Rookie | 2 | Cross | 0.46 | 12 | 2.10 | Line 0.66 m |
 | Rookie | 3 | Hook | 0.51 | 14 | 2.09 | Arc 54° |
@@ -112,8 +112,8 @@ Cloud ticks require clear sight and a height difference of at most 1.24 m. They 
 
 | Free assistants | Attack | Maximum reach by beat | Base damage by beat |
 | --- | --- | --- | --- |
-| Both | Input → Output → Recompile → Deploy | 8 / 9 / 11 / 12 m | 10 / 11 / 15 / 22 |
-| One | The same four attacks at 70% damage | 8 / 9 / 11 / 12 m | 7 / 7.7 / 10.5 / 15.4 |
+| Both | Input → Output → Recompile → Deploy | 4.55 / 4.96 / 6.20 / 6.55 m | 10 / 11 / 15 / 22 |
+| One | The same four attacks at 70% damage | 4.55 / 4.96 / 6.20 / 6.55 m | 7 / 7.7 / 10.5 / 15.4 |
 | Neither | Tap → Clack → Crack → Close Lid | 1.8 / 1.9 / 2 / 2.1 m | 6 / 7 / 8 / 12 |
 
 Outside Night Shift, the HUD shows **100% DMG** with two free assistants and **70% DMG** with one. If both are busy or offline, **WEAK MELEE** shows the laptop opener’s reach. The weaker swings keep the same timing and stamina costs. A Q or F cooldown alone leaves the assistant available for basics.
@@ -124,9 +124,9 @@ Press **X** during combat to open the laptop. Dylan stands still while you type.
 
 | Command | Assistant | Result |
 | --- | --- | --- |
-| `shield` | Claude | Block one hit for up to 6 s, including its damage, knockback and stun. It can stop Triple Twister at pickup. It cannot stack or prevent fines. |
-| `seek` | Either free assistant, Claude first | Fetch the nearest eligible, visible pickup within 34 m. Press **E** to claim it on delivery. See [claim rules](MATCH_RULES.md#how-a-claim-works). |
-| `attack` | Codex | Pursue a visible opponent within 26 m for up to 3 s. Each of three contacts deals 6 damage. Losing sight or losing the target ends the pursuit. |
+| `shield` | Claude | The shield lasts up to 12 s and breaks on the first hit, blocking damage, knockback and stun. It can stop Triple Twister at pickup. It cannot stack or prevent fines. |
+| `seek` | Either free assistant, Claude first | Fetch the nearest eligible, visible pickup within 90 m. The assistant flies out at up to 36 m/s and carries the loot back at up to 14 m/s. Press **E** to claim it on delivery. See [claim rules](MATCH_RULES.md#how-a-claim-works). |
+| `attack` | Codex | Codex travels at 45 m/s toward a visible opponent within 65 m. On arrival, he strikes up to six times, 0.6 s apart, for 7 damage each (42 total). The 6 s limit includes travel. Losing sight or losing the target ends the pursuit. |
 
 #### Combat powers
 

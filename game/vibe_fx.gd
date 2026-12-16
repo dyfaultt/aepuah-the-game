@@ -105,6 +105,9 @@ func _agent(i: int, at: Vector3, hp: float, dt: float, attached := false):
 		n.hide()
 		return
 	var tint: Color = SYMBOL.COLORS[ROLE[i]]
+	# A manual Seek can cross the normal 72 m symbol cutoff.
+	var limit := CIRCUITS.SEEK_VIEW if i==a.vibe._courier and a.human else 72.
+	if n.visibility_range_end != limit: n.visibility_range_end = limit
 	var distance: float = fx.eye.distance_to(at)
 	var drift := at - n.position
 	var moved := drift.length()
@@ -147,7 +150,7 @@ func update(v, dt: float):
 	a.model.vibe_typing = v.typing
 	a.model.vibe_chair = a.ult > 0. and a.ult_age >= .42
 	_throne(dt)
-	circuits.update(v, view, dt)
+	circuits.update(v, view, dt, clock, fx.eye)
 	_light(v)
 	for i in 2:
 		_agent(i, v.pos[i], v.hp[i] / v.LIFE, dt, i == 1 and v.p.target != null)
@@ -233,6 +236,12 @@ func event(label: String, from: Vector3, to: Vector3):
 			fx.streak(from, to, tint, .123, .19)
 			fx.streak(from, to, Color.WHITE, .037, .12)
 			if label != "attack": _bits(to, tint, 6)
+		"delivered":
+			var role := 1 if a.vibe._courier == 1 else 0
+			var tint: Color = SYMBOL.COLORS[role]
+			circuits.delivered(to, role)
+			if from.distance_squared_to(to) < 16.: fx.streak(from, to, tint, .21, .14)
+			_bits(to + Vector3.UP * .23, tint, 12)
 		"quit":
 			circuits.force_quit(to)
 			for i in 7:
@@ -242,7 +251,9 @@ func event(label: String, from: Vector3, to: Vector3):
 		"ult":
 			for i in 2: _bits(from + Vector3.UP + a.basis.x * (i - .5), SYMBOL.COLORS[i], 14)
 		"shield": _bits(to + Vector3.UP * .22, AMBER, 11)
-		"ko": _bits(to, Color("ff415f"), 13)
+		"ko":
+			if not a.vibe._carrying: circuits.release_cargo()
+			_bits(to, Color("ff415f"), 13)
 		"reboot": _bits(to, Color("88ffcb"), 10)
 
 func _bits(at: Vector3, tint: Color, count: int):

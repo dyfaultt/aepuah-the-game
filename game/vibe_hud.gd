@@ -94,6 +94,7 @@ func draw(h,a):
 	else:
 		_opened=-1.
 		_status(h,a)
+		if v._carrying and v._courier<2:_incoming(h,a)
 	if a.ult<=0.:_basic_readout(h,a)
 	if a.ult>0.:
 		_ultimate(h,a)
@@ -146,7 +147,16 @@ func _status(h,a):
 		_icon(h,0,Vector2(60,y),ORANGE)
 		h._copy("Shield   %.1fs"%v.shield,85,y,16,ORANGE)
 		y-=39.
-	if v.notice_time>0. and v.notice and v.notice!="Shield online":
+	if v._enemy!=null:
+		h._bar(35,y-17,241,34,Color(INK,.94),8)
+		_icon(h,2,Vector2(59,y),CYAN)
+		h._type("CODEX",78,y,16,CYAN,59.)
+		for i in v.ATTACK_TICKS:
+			var color:=CYAN if i<v._hits else Color("384c66")
+			if i==v._hits:color=color.lerp(WHITE,1.-smoothstep(0.,.27,v._next_hit-v._elapsed))
+			h._bar(148.+19.*i,y-6.,16.,12.,color,4.)
+		y-=39.
+	if v.notice_time>0. and v.notice and v.notice not in ["Shield online","Codex dispatched"] and not (v.notice=="Retrieving loot" and v._carrying):
 		var w:=clampf(h.body.get_string_size(v.notice,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+43,165.,390.)
 		h._bar(35,y-18,w,36,Color(INK,.94),8)
 		h._copy(v.notice,55,y,16,WHITE,false,w-38)
@@ -267,9 +277,9 @@ func _terminal(h,v,age:float):
 				h._bar(dx+19.+(1.-beat)*335.,at-18,30,36,Color(WHITE,.35*beat),9.)
 		_icon(h,i,Vector2(dx+36,at),INK if selected else c)
 		_text(h,COMMANDS[i],dx+59,at,19,INK if selected else c)
-		var help:="Block the next hit"
+		var help:="Block 1 hit · up to %d s"%v.ARMOR_TIME
 		if i==1:help="Fetch nearest loot · %d m"%v.SEEK_RANGE
-		if i==2:help="Hit nearest rival · %d m"%v.ATTACK_RANGE
+		if i==2:help="Nearest · %d × %d dmg · %d m"%[v.ATTACK_TICKS,v.ATTACK_DAMAGE,v.ATTACK_RANGE]
 		h._copy(help if ok else "Agent unavailable",dx+159,at,16,INK if selected else WHITE if ok else DIM,false,222)
 	if boot<1.:return
 	h.draw_line(Vector2(x+13,y+251),Vector2(x+397,y+251),Color("364962"),1.)
@@ -284,6 +294,37 @@ func _terminal(h,v,age:float):
 		var scan:=y+43.+smoothstep(.13,.46,age)*263.
 		h.draw_rect(Rect2(x+4,scan-18,401,18),Color(tint,.055))
 		h.draw_rect(Rect2(x+4,scan,401,1),Color(tint,.29))
+
+# Attach a name and distance to the actual moving reward. Keep the tag
+# on screen even when the nearest pickup starts behind the player.
+func _incoming(h,a):
+	var v=a.vibe
+	var camera:Camera3D=a.arena.cam
+	var item:Vector3=v._box.node.global_position
+	var local:=camera.to_local(item)
+	var spot:Vector2
+	if camera.is_position_behind(item):
+		spot=Vector2(-500. if local.x<0. else 1940.,395.)
+	else:spot=camera.unproject_position(item)
+	if not spot.is_finite():return
+	var side:float=-1. if spot.x>1050. or spot.x<80. else 1.
+	var clearance:=clampf(520./maxf(1.,-local.z),26.,88.)
+	var center:Vector2=(spot+Vector2(side*(127.+clearance),-17.)).clamp(Vector2(146,202),Vector2(1294,460))
+	var attach:=center-Vector2(side*91.,0.)
+	var arrow:=attach.direction_to(spot)
+	var tint:=GOLD
+	if attach.distance_to(spot)>25.:
+		var tip:=attach+arrow*minf(attach.distance_to(spot)*.52,33.)
+		h.draw_line(attach,tip,INK,6.,true)
+		h.draw_line(attach,tip,tint,2.,true)
+		h.draw_circle(tip,4.,tint)
+	var x:=center.x-93.
+	var y:=center.y
+	h._bar(x,y-21.,186.,45.,Color(INK,.93),9.)
+	h._bar(x+3.,y-25.,108.,21.,tint,6.)
+	h._type("INBOUND",x+14.,y-15.,15,INK,85.)
+	h._type("%d m"%ceili(a.position.distance_to(item)),x+147.,y-11.,16,tint,53.,true)
+	h._type(a.arena.LOOT.title(v._box.id),x+12.,y+8.,17,WHITE,158.)
 
 func _remote(h,v):
 	var key:="RB" if h.pad else "F"

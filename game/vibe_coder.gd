@@ -5,10 +5,19 @@ const POWERS=preload("res://vibe_powers.gd")
 const VISUALS=preload("res://vibe_fx.gd")
 const SWAP_TIME:=.35
 const LIFE:=25.
-const ARMOR_TIME:=6.
+const ARMOR_TIME:=12.
 const REBOOT:=5.
-const ATTACK_RANGE:=26.
-const SEEK_RANGE:=34.
+const ATTACK_RANGE:=65.
+const ATTACK_SPEED:=45.
+const ATTACK_TICKS:=6
+const ATTACK_DAMAGE:=7.
+const ATTACK_INTERVAL:=.6
+const SEEK_RANGE:=90.
+const NIGHT_SEEK_RANGE:=34.
+const SEEK_SPEED:=36.
+const RETURN_SPEED:=14.
+const RETURN_MIN:=1.15
+const CARRY_HEIGHT:=.90
 const SOLO_SCALE:=.7
 const MELEE=[
 	["TAP",.36,1.8,"arc",56.,6.,"hand_l"],
@@ -37,9 +46,19 @@ var _box
 var _courier:=-1
 var _route:=Vector3.ZERO
 var _travel:=0.
+var _return_age:=0.
+var _base:=Vector3.ZERO
+var _lift:=0.
+var _rest_height:=0.
+var _ground_mesh:Mesh
+var _beacon_pose:=Transform3D.IDENTITY
+var _emblem_y:=0.
+var _emblem_range:=0.
+var _beacon_range:=0.
 var _enemy
 var _elapsed:=0.
 var _hits:=0
+var _next_hit:=0.
 var _pursuit:=Vector3.ZERO
 var _preferred
 var _priority:=0.
@@ -105,7 +124,7 @@ func remember(t):
 	_preferred=t
 	_priority=2.4
 
-func nearest(radius:float,basic:=false):
+func nearest(radius:float,basic:=false,prefer_recent:=true):
 	var best=null
 	var distance:=radius*radius
 	for b in a.arena.fighters:
@@ -113,9 +132,10 @@ func nearest(radius:float,basic:=false):
 		var diff:Vector3=b.position-a.position
 		if basic and not a.in_height(diff.y):continue
 		var d:float=a.flat(diff).length_squared() if basic else diff.length_squared()
-		if d>radius*radius or (d>distance and (b!=_preferred or _priority<=0.)):continue
+		var focused:bool=prefer_recent and b==_preferred and _priority>0.
+		if d>radius*radius or (d>distance and not focused):continue
 		if not a.arena.sees(a,b):continue
-		if b==_preferred and _priority>0.:return b
+		if focused:return b
 		distance=d
 		best=b
 	return best
@@ -223,7 +243,8 @@ func submit():
 				shield=ARMOR_TIME
 				say("Shield online")
 		"seek":
-			if not available(0) and not available(1):error="Both agents busy"
+			if _courier>=0:error="Delivery in progress"
+			elif not available(0) and not available(1):error="Both agents busy"
 			elif not seek(0 if available(0) else 1):error="No visible loot within %d m"%SEEK_RANGE
 			else:say("Retrieving loot")
 		"attack":
@@ -251,35 +272,42 @@ func absorb()->bool:
 
 func attack()->bool:
 	if not available(1):return false
-	_enemy=nearest(ATTACK_RANGE)
+	_enemy=nearest(ATTACK_RANGE,false,false)
 	if _enemy==null:return false
 	_elapsed=0.
 	_hits=0
+	_next_hit=.20
 	_pursuit=pos[1]
 	event("attack",_pursuit,_enemy.position+Vector3.UP)
 	return true
 
 func _chase(dt:float):
 	_elapsed+=dt
-	if not is_instance_valid(_enemy) or not a.can_hit(_enemy) or _elapsed>3. or not a.arena.sees(a,_enemy):
+	if not is_instance_valid(_enemy) or not a.can_hit(_enemy) or _elapsed>6. or not a.arena.sees(a,_enemy):
 		_enemy=null
 		return
 	var aim:Vector3=_enemy.position+Vector3.UP*1.2
 	var side:Vector3=_enemy.basis.x*(.44 if _hits%2 else -.44)
-	_pursuit=_pursuit.move_toward(aim+side,dt*22.)
+	# Pull back between pulses and dive in again at contact. Time the
+	# next strike from actual contact, even if the first flight was long.
+	var windup:=sin(PI*clampf((_next_hit-_elapsed)/ATTACK_INTERVAL,0.,1.)) if _hits>0 else 0.
+	var offset:=side*(1.+windup)+Vector3.UP*.68*windup
+	_pursuit=_pursuit.move_toward(aim+offset,dt*ATTACK_SPEED)
 	pos[1]=_pursuit
-	if aim.distance_to(_pursuit)>.62 or _elapsed<.2+.36*_hits:return
-	_enemy.take(a,6.,.32,false,_pursuit)
-	a.fx.burst(aim,Color("48bcff"),6)
+	if aim.distance_to(_pursuit)>.62 or _elapsed+.00001<_next_hit:return
+	_enemy.take(a,ATTACK_DAMAGE,.32,false,_pursuit)
+	event("zap",_pursuit,aim)
 	_hits+=1
-	if _hits>=3:_enemy=null
+	_next_hit=_elapsed+ATTACK_INTERVAL
+	if _hits>=ATTACK_TICKS:_enemy=null
 
 # A pickup keeps its inventory identity, quantity and fresh bonus. It stays
 # contestable until the helper actually arrives. On KO, release the item.
 func seek(slot:int)->bool:
 	if _courier>=0:return false
 	var g=a.arena
-	var limit:=SEEK_RANGE*SEEK_RANGE
+	var reach:=NIGHT_SEEK_RANGE if slot==3 else SEEK_RANGE
+	var limit:=reach*reach
 	for box in g.pickups:
 		if box.used or box.reserved>g.elapsed or box.get("moving",false) or box==g.upgrade_box:continue
 		var d:float=box.at.distance_squared_to(a.position)
@@ -293,56 +321,112 @@ func seek(slot:int)->bool:
 	_route=pos[slot] if slot<2 else a.position+Vector3.UP
 	return true
 
+func _pick_up():
+	var node=_box.node
+	var pad:bool=_box.id in a.arena.LOOT.HEALS
+	if not _box.revealed:
+		_box.revealed=true
+		a.stats.chests+=1
+	if not pad and not _box.loose:
+		a.fx.reveal(node,_box.tier,_box.id,true)
+		node.mesh=null
+		node.lid.hide()
+		node.beacon.position.y=.64
+		_box.loose=true
+	# Move the actual reward, leaving the ground pad and floating UI off
+	# the cargo. Restore pooled meshes and marker offsets on every exit.
+	_ground_mesh=node.mesh
+	_beacon_pose=node.beacon.transform
+	_emblem_y=node.emblem.position.y
+	_emblem_range=node.emblem.visibility_range_end
+	_beacon_range=node.beacon.visibility_range_end
+	node.mesh=null
+	node.beacon.position=Vector3.ZERO
+	node.beacon.visibility_range_end=0.
+	node.emblem.position.y=0.
+	node.emblem.visibility_range_end=0.
+	node.emblem.visible=not pad
+	_base=_box.at
+	_rest_height=clampf(_beacon_pose.origin.y,.5,1.)
+	_lift=_rest_height
+	node.position=_base+Vector3.UP*_lift
+	_route=node.position+Vector3.UP*CARRY_HEIGHT
+	_carrying=true
+	_return_age=0.
+	_box.moving=true
+	a.arena.loot_dirty=true
+	if a.human:a.fx.audio("vc_link",-10.,1.28)
+
 func _drop():
 	if _carrying:
-		_box.node.position=_box.at
+		var node=_box.node
+		node.position=_box.at
+		node.mesh=_ground_mesh
+		node.beacon.transform=_beacon_pose
+		node.beacon.visibility_range_end=_beacon_range
+		node.emblem.position.y=_emblem_y
+		node.emblem.visibility_range_end=_emblem_range
+		node.emblem.show()
+		_ground_mesh=null
 		_box.moving=false
 		_carrying=false
 		a.arena.loot_dirty=true
 	_box=null
 	_courier=-1
 
-func _delivery(dt:float):
+func _landing_spot()->Vector3:
 	var g=a.arena
-	_travel+=dt
-	if _box.used or _box==g.upgrade_box or _travel>5. or (_courier==3 and (a.ult<=0. or p.sub_hp[1]<=0.)):
-		_drop()
-		return
-	var target:Vector3=a.position+Vector3.UP if _carrying else _box.at+Vector3.UP*.85
-	var next:=_route.move_toward(target,dt*24.)
-	if not g.ray(_route,next).is_empty() and next.distance_to(_route)>.001:
-		_drop()
-		say("Route blocked")
-		return
-	_route=next
-	if _courier<2:pos[_courier]=_route
-	else:p.sub_pos[1]=_route
-	if _carrying:_box.node.position=_route-Vector3.UP*.82
-	if _route.distance_to(target)>.25:return
-	if not _carrying:
-		if _box.reserved>g.elapsed:
-			_drop()
-			return
-		if not _box.revealed:
-			_box.revealed=true
-			a.stats.chests+=1
-			a.fx.reveal(_box.node,_box.tier,_box.id,true)
-			_box.node.mesh=null
-			_box.node.lid.hide()
-			_box.node.beacon.position.y=.64
-			_box.loose=true
-		_carrying=true
-		_box.moving=true
-		return
-	# Land beside the player, out of the chair and the camera's sightline.
 	var spot:Vector3=a.position+a.facing*1.22+a.basis.x*.47
 	if g.ray(a.position+Vector3.UP,spot+Vector3.UP):spot=a.position
 	var floor_hit=g.ray(spot+Vector3.UP*.25,spot-Vector3.UP*120.)
 	if a.is_on_floor() and (not floor_hit or absf(floor_hit.position.y-a.position.y)>.55):
 		spot=a.position
 		floor_hit=g.ray(spot+Vector3.UP*.25,spot-Vector3.UP*120.)
-	_box.at=Vector3(spot.x,(floor_hit.position.y if floor_hit else 0.)+.11,spot.z)
+	return Vector3(spot.x,(floor_hit.position.y if floor_hit else 0.)+.11,spot.z)
+
+func _return_step(landing:Vector3,dt:float)->Vector3:
+	# Track the player without snapping the item when they teleport.
+	# Short deliveries get a minimum amount of screen time.
+	var left:=maxf(RETURN_MIN-_return_age,dt)
+	var speed:=minf(RETURN_SPEED,_base.distance_to(landing)/left)
+	_base=_base.move_toward(landing,dt*speed)
+	_return_age+=dt
+	var eta:=maxf(RETURN_MIN-_return_age,_base.distance_to(landing)/RETURN_SPEED)
+	var lift:=lerpf(_rest_height,1.85,smoothstep(0.,.48,_return_age)*smoothstep(0.,.52,eta))
+	var low:=_base+Vector3.UP*CARRY_HEIGHT
+	var ceiling=a.arena.ray(low,low+Vector3.UP*(lift+.22))
+	if ceiling:lift=minf(lift,maxf(0.,ceiling.position.y-low.y-.21))
+	_lift=move_toward(_lift,lift,dt*6.)
+	return low+Vector3.UP*_lift
+
+func _delivery(dt:float):
+	var g=a.arena
+	_travel+=dt
+	if _box.used or _box==g.upgrade_box or _travel>18. or (_courier==3 and (a.ult<=0. or p.sub_hp[1]<=0.)):
+		_drop()
+		return
+	var target:Vector3=_landing_spot() if _carrying else _box.at+Vector3.UP*(CARRY_HEIGHT+clampf(_box.node.beacon.position.y,.5,1.))
+	var next:=_return_step(target,dt) if _carrying else _route.move_toward(target,dt*SEEK_SPEED)
+	if _route.distance_squared_to(next)>.000001 and g.ray(_route,next):
+		_drop()
+		say("Route blocked")
+		return
+	_route=next
+	if _courier<2:pos[_courier]=_route
+	else:p.sub_pos[1]=_route
+	if not _carrying:
+		if _route.distance_to(target)>.01:return
+		if _box.reserved>g.elapsed:_drop()
+		else:_pick_up()
+		return
+	var node=_box.node
+	node.position=_route-Vector3.UP*CARRY_HEIGHT
+	node.beacon.rotation.y+=dt*2.6
+	node.beacon.scale=Vector3.ONE*(1.+smoothstep(2.,18.,_base.distance_to(target))*.85)
+	if _return_age<RETURN_MIN or _base.distance_to(target)>.01 or _lift>_rest_height+.02:return
+	_box.at=target
 	_box.reserved=g.elapsed+3.
+	event("delivered",_route,target)
 	say("Delivered   /   "+g.LOOT.title(_box.id))
 	if a.human:a.fx.audio("loot",-5.,1.22)
 	_drop()

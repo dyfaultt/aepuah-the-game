@@ -18,10 +18,10 @@ const STRINGS=[
 		["TILT KICK",.49,2.94,"line",.80,15.,"foot_r"],
 		["RAGE QUIT",.68,4.75,"circle",2.20,25.,"hand_r"]
 	],[
-		["INPUT",.36,8.,"line",.95,10.,"hand_l"],
-		["OUTPUT",.4,9.,"circle",4.5,11.,"hand_r"],
-		["RECOMPILE",.46,11.,"line",1.3,15.,"hand_l"],
-		["DEPLOY",.63,12.,"circle",6.,22.,"hand_r"]
+		["INPUT",.36,4.55,"line",.58,10.,"hand_l"],
+		["OUTPUT",.4,4.96,"circle",2.03,11.,"hand_r"],
+		["RECOMPILE",.46,6.20,"line",.81,15.,"hand_l"],
+		["DEPLOY",.63,6.55,"circle",2.92,22.,"hand_r"]
 	],[
 		["JAB",.42,1.84,"arc",37.,10.,"hand_l"],
 		["CROSS",.46,2.10,"line",.66,12.,"hand_r"],

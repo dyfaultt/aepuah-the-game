@@ -1290,7 +1290,7 @@ func events(dt):
 		fx.lighting(light)
 		campus.set_dusk(light)
 	for c in pickups:
-		if c.used or c.at.distance_squared_to(player.position)>4900.:continue
+		if c.used or c.get("moving",false) or c.at.distance_squared_to(player.position)>4900.:continue
 		var n=c.node.beacon
 		n.rotation.y=elapsed*1.9
 		n.position.y=(.64 if c.loose else .85 if c.id in LOOT.HEALS else 1.42)+sin(elapsed*3.1+c.at.x)*.13
@@ -1422,10 +1422,10 @@ func update_hud():
 		if loot_dirty:
 			heal_marks.clear()
 			for c in med_pads:
-				if not c.used:heal_marks.append(map_pos(c.at))
+				if not c.used and not c.get("moving",false):heal_marks.append(map_pos(c.at))
 			loot_marks.clear()
 			for c in crates:
-				if not c.used:loot_marks.append(map_pos(c.at))
+				if not c.used and not c.get("moving",false):loot_marks.append(map_pos(c.at))
 			loot_dirty=false
 		var box=upgrade_box if mode=="upgrade" else nearby(player)
 		if left_box and left_box!=box:left_box=null

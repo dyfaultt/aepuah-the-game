@@ -210,7 +210,6 @@ func blink():
 	expect(dylan.cds[0] == 10., "reboot restores Q")
 
 func ranges():
-	# The diagonal keeps the rival and pickup on the deck at maximum range.
 	var line := Vector3(1., 0., -1.).normalized()
 	for level in range(1, 4):
 		setup()
@@ -222,24 +221,6 @@ func ranges():
 		iggy.position = dylan.position + line * (reach - .12)
 		attach()
 	setup()
-	iggy.position = dylan.position + line * 26.12
-	expect(not dylan.vibe.attack(), "attack rejects targets beyond 26 m")
-	iggy.position = dylan.position + line * 25.88
-	expect(dylan.vibe.attack(), "attack accepts targets just inside 26 m")
-	step(hz * 3)
-	expect(is_equal_approx(iggy.hp, 82.), "Codex reaches a distant opponent and completes all three hits")
-	setup()
-	var box: Dictionary = game.place_pickup(BASE, "protein", 1)
-	box.at = dylan.position + line * 34.12
-	box.node.position = box.at
-	expect(not dylan.vibe.seek(0), "seek ignores loot beyond 34 m")
-	box.at = dylan.position + line * 33.88
-	box.node.position = box.at
-	expect(dylan.vibe.seek(0), "seek accepts loot just inside 34 m")
-	step(hz * 5)
-	expect(game.nearby(dylan) == box and dylan.vibe.available(0), "distant pickup returns before timeout")
-	box.used = true
-	setup()
 	dylan.charge = 100.
 	iggy.position = dylan.position + line * 24.12
 	dylan.cast(2)
@@ -248,6 +229,109 @@ func ranges():
 	iggy.position = dylan.position + line * 23.88
 	step(hz)
 	expect(iggy.hp < 100., "Night Shift reacquires a rival entering 24 m")
+
+func prompt_attack():
+	for distance in [7., 64.88]:
+		setup()
+		var v = dylan.vibe
+		iggy.position = dylan.position + Vector3.FORWARD * 65.12
+		expect(not v.attack(), "attack rejects targets beyond 65 m")
+		iggy.position = dylan.position + Vector3.FORWARD * distance
+		var start: Vector3 = v.pos[1]
+		expect(v.attack(), "attack accepts a rival %.2f m away" % distance)
+		var contacts: Array[int] = []
+		for frame in range(1, 5 * hz + 1):
+			var hp: float = iggy.hp
+			step(1)
+			if distance > 60. and frame == hz:
+				expect(absf(start.distance_to(v.pos[1]) - 45.) < .05 and iggy.hp == 100.,
+						"Codex travels 45 m in one second before reaching a distant rival")
+			if iggy.hp == hp: continue
+			expect(is_equal_approx(hp - iggy.hp, 7.) and iggy.hit_chain.left <= 0., "seven damage without stun")
+			if contacts.is_empty():
+				expect(v.pos[1].distance_to(iggy.position + Vector3.UP * 1.2) < .8,
+						"first hit waits for physical contact")
+			else:
+				var gap: int = frame - contacts.back()
+				expect(gap >= roundi(hz * .6) and gap <= roundi(hz * .6) + 1,
+						"contacts remain 0.6 s apart after arrival at %.2f m" % distance)
+			contacts.append(frame)
+		expect(contacts.size() == 6 and is_equal_approx(iggy.hp, 58.) and v.available(1),
+				"six hits deal 42 total and release Codex at %.2f m" % distance)
+	setup()
+	# Alternate sides without breaking line of sight so no contact is possible.
+	iggy.position = dylan.position + Vector3.FORWARD * 60.
+	expect(dylan.vibe.attack(), "start a prolonged chase")
+	for i in 12:
+		iggy.position = dylan.position + Vector3.FORWARD * (60. if i % 2 == 0 else -60.)
+		step(hz / 2 - (1 if i == 11 else 0))
+	expect(not dylan.vibe.available(1) and iggy.hp == 100., "an evasive rival can occupy Codex for six seconds")
+	step(3)
+	expect(dylan.vibe.available(1) and iggy.hp == 100., "chase times out without phantom damage")
+
+func place_loot(box: Dictionary, distance: float):
+	box.at = dylan.position + Vector3.FORWARD * distance
+	box.node.position = box.at
+
+func prompt_seek():
+	setup()
+	var v = dylan.vibe
+	var box: Dictionary = game.place_pickup(BASE, "protein", 1)
+	place_loot(box, 90.12)
+	expect(not v.seek(0), "seek ignores loot beyond 90 m")
+	place_loot(box, 89.88)
+	var start: Vector3 = v.pos[0]
+	expect(v.seek(0), "seek dispatches a courier just inside 90 m")
+	step(hz)
+	expect(absf(start.distance_to(v.pos[0]) - 36.) < .05 and game.available(dylan, box, false),
+			"outbound courier covers 36 m/s while loot stays contestable")
+	step(3 * hz)
+	var cargo: Vector3 = box.node.position
+	expect(box.get("moving", false) and not game.available(dylan, box, false), "cargo is unavailable during return")
+	step(hz)
+	expect(absf(cargo.distance_to(box.node.position) - 14.) < .15, "cargo cruises at 14 m/s on a long return")
+	step(3 * hz)
+	expect(box.get("moving", false) and not v.available(0), "distant loot survives the old timeout")
+	step(2 * hz)
+	expect(game.nearby(dylan) == box and game.available(dylan, box, false) and v.available(0),
+			"same pickup arrives at Dylan's feet from nearly 90 m away")
+	box.used = true
+	setup()
+	box = game.place_pickup(BASE, "protein", 1)
+	place_loot(box, 24.)
+	var origin: Vector3 = box.at
+	expect(v.seek(0), "dispatch before the route is obstructed")
+	step(hz)
+	expect(box.get("moving", false), "route is clear on pickup")
+	wall.position = BASE + Vector3(0., 1., -11.)
+	wall.force_update_transform()
+	step(2 * hz)
+	expect(v.available(0) and box.at == origin and box.node.position == origin and game.available(dylan, box, false),
+			"a blocked return releases the item at its original location")
+	box.used = true
+
+func night_seek():
+	setup()
+	var box: Dictionary = game.place_pickup(BASE, "protein", 1)
+	place_loot(box, 34.12)
+	dylan.charge = 100.
+	dylan.cast(2)
+	step(hz)
+	expect(dylan.ult > 0. and powers.sub_pos[1].distance_to(dylan.position) < 3.,
+			"Night Shift's courier ignores loot beyond 34 m")
+	place_loot(box, 33.88)
+	var origin: Vector3 = box.at
+	step(2 * hz)
+	expect(box.get("moving", false) and box.node.position != origin, "Night Shift fetches just inside 34 m")
+	var other: Dictionary = game.place_pickup(BASE, "protein", 1)
+	place_loot(other, 6.)
+	expect(not dylan.vibe.seek(0), "one courier per fighter even when a second pickup is available")
+	dylan.vibe.damage(3, 12.)
+	step(1)
+	expect(box.at == origin and box.node.position == origin and game.available(dylan, box, false),
+			"fetch subagent knockout restores the original pickup")
+	box.used = true
+	other.used = true
 
 func remote():
 	setup()
@@ -315,7 +399,7 @@ func run():
 	game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	game.survey = true
-	block(Vector3(60.,1.,60.), BASE - Vector3.UP*.5)
+	block(Vector3(60.,1.,200.), BASE - Vector3.UP*.5)
 	wall = block(Vector3(7.,4.,.3), BASE + Vector3.UP*40.)
 	await physics_frame
 	game.kind = 3
@@ -334,6 +418,9 @@ func run():
 		burst()
 		blink()
 		ranges()
+		prompt_attack()
+		prompt_seek()
+		night_seek()
 		remote()
 		cancellation()
 	print("VIBE POWERS CHECKS ", checks, " failed ", failures)

@@ -16,7 +16,7 @@ Open **AEPUAH! The Vibe Coder.app** or [run this checkout](#run-the-source). The
 
 Press **4** on the roster, then **C** for Combo Lab. Each attempt starts with a full ultimate meter and one Protein Powder pickup. **P** resets the attempt. For a normal match, press **Enter** on the roster instead.
 
-1. Press **X**, type `shield`, `seek` or `attack`, then press **Enter**. You stand still while typing. Damage interrupts you, and **Esc** cancels. Try `seek` to fetch a visible pickup within 34 m, then press **E** to claim it. Use `attack` to send Codex after a rival within 26 m.
+1. Press **X**, type `shield`, `seek` or `attack`, then press **Enter**. You stand still while typing. Damage interrupts you, and **Esc** cancels. Use `shield` to block one hit within 12 s. Try `seek` to fetch a visible pickup within 90 m. Watch the assistant carry it back, then press **E** to claim it. Use `attack` to send Codex after a visible rival within 65 m for up to six hits (42 base damage).
 2. At level 1, **F** sends Codex to a visible rival up to 26 m away. Once the symbol attaches, wait for damage, tap **F** again to silence powers or hold **F** again to appear behind the rival.
 3. Hold attack, then press **Q** while moving. A queued blink keeps the direction you held when you pressed **Q**. Try **W** to close a gap or **S + D** to escape diagonally. With no movement input you blink backward. At level 1, the blink covers up to 14 m and deals damage within 4 m of both ends.
 4. Reset with **P**, then press **R** to start Night Shift. Steer the hovering throne with **WASD** while Codex targets rivals within 24 m. It follows the ground, so you cannot jump or fly during Night Shift. You can still blink with **Q**.
@@ -138,7 +138,7 @@ These bindings are contextual. Controller X resets a practice session, picks up 
 - **Dylan J** can grapple a marked rival with a tap or swing from an anchor with a hold. On foot F launches, in the air F stomps. A successful pursuit can earn a reduced-damage follow-up during cooldown.
 - **Iggy** needs a marked target in the open before committing Triple Twister. The same target can escape by dodging at touchdown. The three heel clicks are a timing cue.
 - **Braeden** can place Review Bomb away from himself and use the ultimate to threaten both positions. Overlapping clouds give coverage without doubling the tick on one target.
-- **Dylan M** automatically targets visible rivals. His two symbols each have 25 HP and reboot five seconds after a knockout. His four basics reach 8, 9, 11 and 12 m. With one free assistant, they deal 70% damage. When both are busy or offline, **WEAK MELEE** signals that Dylan’s laptop swings reach only 1.8–2.1 m. See [Dylan M’s kit](docs/CHARACTERS.md#dylan-m--kind-3) for agent availability, cooldowns and counters.
+- **Dylan M** automatically targets visible rivals. His two symbols each have 25 HP and reboot five seconds after a knockout. His four basics reach 4.55, 4.96, 6.20 and 6.55 m. With one free assistant, they deal 70% damage. When both are busy or offline, **WEAK MELEE** signals that Dylan’s laptop swings reach only 1.8–2.1 m. See [Dylan M’s kit](docs/CHARACTERS.md#dylan-m--kind-3) for agent availability, cooldowns and counters.
 
 The [character reference](docs/CHARACTERS.md) lists damage, duration, reach, shape, resource costs, all three power levels and the difference between a manual and automatic hit. The [match reference](docs/MATCH_RULES.md) covers the ring, bot behavior, gear, healing, summons, scoring and resets.
 

@@ -9,10 +9,13 @@ Pick any fighter on the roster and press **C** or **D-pad up**. The lab puts a s
 These drills use the [Vibe Coder build](README.md#mac-export-and-release). The 0.15.0 comparisons below record the earlier kits.
 
 1. Choose **4**, then **C**. Press **P** between drills to restore the agents, full ultimate meter and one Protein Powder pickup.
-2. Press **X**, type `seek` and press **Enter** to fetch a visible pickup within 34 m. Press **E** when it arrives. Reset and try `attack` to send Codex after a rival within 26 m.
+2. Press **X**, type a command and press **Enter**. Try each command in a fresh attempt.
+   - `seek` searches up to 90 m. Watch the assistant fly out and return more slowly with the Protein Powder. Press **E** to claim it.
+   - For `attack`, press **B** until the partner is set to **Stand**. Codex can reach a visible rival within 65 m and land six hits for 42 base damage.
+   - Select **Counter** and **Close**, use `shield`, then tap attack once. The shield blocks the first reply and expires after 12 s if unused.
 3. With **Close** selected and no movement keys held, tap attack and press **Q** during the first hit to blink backward. Reset and queue **Q** with **W** held, then try **W + D**. Release movement before the blink fires. Dylan keeps the direction you held when you pressed **Q**. At level 1 he travels up to 14 m. Both 4 m bursts can damage a rival, but only one can extend the chain.
 4. Select **Far** with **T**. Press **F** to reach a visible rival up to 26 m away at level 1. Once Codex attaches, tap **F** again to silence the opponent or hold it again to land behind them. Switch the partner to **Dodge** with **B** and watch the initial attachment miss.
-5. Switch to **Stand** with **B** and **Close** with **T**. Attach Codex with **F**. Look for **70% DMG**. With Claude alone, your four basics still reach 8, 9, 11 and 12 m. While Codex is attached, use `seek` to send Claude away. Watch for **WEAK MELEE** and tap attack before Claude returns. These swings reach only 1.8–2.1 m.
+5. Switch to **Stand** with **B** and **Close** with **T**. Attach Codex with **F**. Look for **70% DMG**. With Claude alone, your four basics still reach 4.55, 4.96, 6.20 and 6.55 m. While Codex is attached, use `seek` to send Claude away. Watch for **WEAK MELEE** and tap attack before Claude returns. These swings reach only 1.8–2.1 m.
 6. Reset with **P**, send Codex with **F**, then press **R** once Codex attaches. Steer the throne with **WASD** and press **Q** to blink. The turret can target rivals within 24 m. A helper intercepts rivals within 5 m. Infection and automated hits never extend the combo.
 
 ## Try Dylan J
