@@ -14,6 +14,7 @@ var data: Dictionary = {}:
 	set(value):
 		data = value
 		radar.sync(value)
+		if value.get("exploring",false) and not value.big_map:radar.hide()
 		cut_in.sync(value)
 		if cut_in.visible:radar.hide()
 		if value.mode!="pause":guide=false
@@ -42,7 +43,7 @@ const MOVES=POWERS.NAMES
 const HINTS := [
 	["Hold to swing. Tap on a rival to grapple.","Uppercut on foot. Stomp in the air.","Chain leaps and recover stamina"],
 	["Knock them back with a note","Send out a singing decoy","Launch one rival across the map"],
-	["Damage around you and your double","Place a cloud. Recast to swap positions.","20s swarm form: new moves and lifesteal"],
+	["Damage around you and your double","Place a cloud. Recast to swap positions.","20s Reaper form. R again: flood and strikes."],
 	["Summon an amber guard","Send a spirit to contest a spot","Deploy both assistants at once"]]
 const FACES := [Rect2(159,108,206,206),Rect2(471,102,184,184),Rect2(789,119,213,213),Rect2(1183,181,209,209)]
 const SKILLS := ["Q","F","R"]
@@ -59,11 +60,6 @@ var kind := 0
 var pad := false
 var clock := 0.0
 var dot_tile: Texture2D
-var _last_cuts := 0
-var _last_misses := 0
-var _snip_at := -10.0
-var _clean := false
-
 func _ready():
 	add_child(filter)
 	filter.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -94,7 +90,7 @@ func _gui_input(event: InputEvent):
 				command.emit(str(key))
 				return
 
-func _draw():
+func _begin_draw():
 	hover = ""
 	for key in targets:
 		if targets[key].has_point(get_local_mouse_position()):
@@ -102,18 +98,19 @@ func _draw():
 			break
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if hover != "" else Control.CURSOR_ARROW
 	targets.clear()
+
+func _draw():
+	_begin_draw()
 	kind = clampi(data.get("kind",0),0,3)
 	pad = data.get("pad",false)
 	clock = Time.get_ticks_msec() * 0.001
-	if data.get("mode","") != "late":
-		_last_cuts = 0
-		_last_misses = 0
-		_snip_at = -10.0
+	if data.has("lan"):
+		data.lan.draw(self)
+		return
 	match data.get("mode",""):
 		"menu": _menu()
 		"tour": _tour()
 		"game","upgrade": _play()
-		"late": _late()
 		"pause":
 			if guide:_guide()
 			else:_pause()
@@ -157,11 +154,11 @@ func _keycap(key: String,x: float,y: float,w: float=40,col: Color=LIGHT):
 	_bar(x-w/2,y-13,w,26,col,6)
 	_copy(key,x,y,15,INK,true,w-10)
 
-func _button(key: String,title: String,x: float,y: float,w: float,h: float,hot: String="",hot_w: float=55,dark=false):
+func _button(key: String,title: String,x: float,y: float,w: float,h: float,hot: String="",hot_w: float=55,dark=false,accent: Color=LEMON):
 	targets[key] = Rect2(x,y,w,h)
 	var over := key == hover
 	var fg := INK if not dark else LIGHT
-	var bg := (LIGHT if over else LEMON) if not dark else (Color("#46548b") if over else NAVY)
+	var bg := (LIGHT if over else accent) if not dark else (Color("#46548b") if over else NAVY)
 	if over: y -= 3
 	_bar(x+1,y+6,w+2,h+2,INK,h*.28)
 	if not dark:
@@ -258,7 +255,11 @@ func _menu():
 		_copy(HINTS[kind][i],122,y+13,16,GHOST,false,335)
 		_keycap((PAD_SKILLS if pad else SKILLS)[i],483,y,43,col)
 	if kind==2:_copy("PASSIVE: 3 FUNK  /  NEXT BASIC +18",122,646,14,accent,false,360)
-	_button("play","PLAY SOLO",44,663,430,72,"A" if pad else "ENTER",50 if pad else 82)
+	if kind==0:
+		_type("PASSIVE",51,641,16,accent,85)
+		_copy("Double Jump    /    Tap %s in midair"%("A" if pad else "Space"),142,641,16,LIGHT,false,315)
+	_button("play","PLAY SOLO",44,666,232,65,"A" if pad else "ENTER",42 if pad else 65)
+	_button("lan","LAN  1–4",286,666,243,65,"L",36,false,MINT)
 	_copy("D-PAD   Select       •       Menu   Pause" if pad else "←  →   Select     /     Esc   Pause for controls",51,776,16,GHOST)
 	# Place player label below the 3D idle pose.
 	_bar(861,738,345,50,INK,17)
@@ -295,6 +296,8 @@ func _play():
 	if data.big_map and data.mode=="game":
 		_atlas()
 		return
+	if data.has("quip"):preload("res://dylan_callout.gd").draw(self,data.quip)
+	if data.get("exploring",false):return
 	var flash:=clampf(data.flash,0.,1.)
 	if flash>0.:
 		for j in 4:
@@ -374,6 +377,9 @@ func _web_reticle(at:Vector2,held:bool):
 		draw_circle(at,4.6 if outline else 2.8,INK if outline else LIGHT,true,-1.,true)
 
 func _objective():
+	if data.has("lan"):
+		data.lan.objective(self)
+		return
 	if data.get("combo_lab"):
 		data.combo_lab.draw(self)
 		return
@@ -643,6 +649,7 @@ func _abilities():
 				_type(prompt,x+38,684,16,LEMON,92,true,4)
 				if data.pursuit>0.:_bar(x+4,695,65.*data.pursuit/1.65,3,LEMON,0)
 			_keycap(key,x+30,774,39,tint)
+		elif kind==2 and i==2 and data.get("reaper_recast",false):_keycap(key+" AGAIN",x+30,774,72,LEMON)
 		else:_keycap(key,x+30,774,39,tint)
 	x=1111.
 	for id in [g.active,g.selected_heal]:
@@ -676,54 +683,6 @@ func _backdrop(title: String,tint: Color):
 	draw_texture_rect(dot_tile,Rect2(416,124,648,150),true,Color(1,1,1,.08))
 	_bar(449,169,577,54,INK,38)
 	_type(title,720,173,71,tint,625,true,9,.25,-.027)
-
-func _late():
-	_backdrop("CUT IT SHORT!",LEMON)
-	var n := int(data.get("cuts",0))
-	var misses := int(data.get("misses",0))
-	if n>_last_cuts or misses>_last_misses:
-		_clean = n>_last_cuts
-		_snip_at = clock
-		_last_cuts = n
-		_last_misses = misses
-	var seconds := maxf(0.0,data.get("late",12))
-	var cursor := clampf(data.get("cursor",.5),0,1)
-	if clock - _snip_at < .57:
-		_stamp("SNIP!" if _clean else "MISSED!",620,238,192,MINT if _clean else PINK)
-	else:
-		_stamp("OCCUPIED",620,238,192,PINK)
-	_copy("The lift is waiting. Dylan J is still on the toilet.",720,310,22,LIGHT,true,623)
-	_copy("Snip three yellow seams as they cross the dotted line.",720,344,19,GHOST,true)
-	_type("%.1f s"%seconds,966,400,34,PINK if seconds<=3 else LIGHT,95,true)
-	for i in 3:
-		_bar(413+52*i,389,48,21,MINT if i<n else Color("#5a607a"),6)
-	var track := Rect2(410,438,620,90)
-	draw_rect(track.grow(5),LIGHT)
-	draw_rect(track,INK)
-	draw_rect(Rect2(410,457,620,52),Color("#8b432d"))
-	draw_rect(Rect2(410,457,620,29),Color("#c47346"))
-	var offset := fmod(clock*137,55)
-	for i in 11:
-		draw_line(Vector2(415+i*55+offset,464),Vector2(426+i*55+offset,464),Color("#ffac70"),6)
-	var seam := Rect2(410+620*cursor-62,447,124,72).intersection(track)
-	draw_rect(seam,LEMON)
-	draw_rect(seam,INK,false,3)
-	for i in 9:
-		draw_line(Vector2(720,432+i*12),Vector2(720,439+i*12),INK,7)
-		draw_line(Vector2(720,432+i*12),Vector2(720,439+i*12),LIGHT,4)
-	var in_zone := absf(cursor-.5)<=.1
-	if in_zone:
-		draw_rect(track.grow(4),MINT,false,5)
-	var spread := 6.0 if clock-_snip_at < .14 else 20.0
-	for i in [-1,1]:
-		var ring := Vector2(720+spread*i,392)
-		draw_line(ring,Vector2(720-spread*i,450),INK,13,true)
-		draw_line(ring,Vector2(720-spread*i,450),LIGHT,8,true)
-		draw_circle(ring,11,PINK,false,6,true)
-	draw_circle(Vector2(720,421),6,INK)
-	_button("snip","SNIP!",486,565,288,65,"A" if pad else "SPACE",65)
-	_button("skip","SKIP",786,571,152,53,"B" if pad else "TAB",45,true)
-	_copy("Auto-flush at zero. You keep all your health.",706,677,18,GHOST,true)
 
 func _pause():
 	_backdrop("PAUSED",LEMON)

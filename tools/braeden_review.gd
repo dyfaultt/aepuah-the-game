@@ -61,7 +61,7 @@ func photo(label:String,center:Vector3,offset:=Vector3(4.3,2.7,-5.4)):
 func swarm():
 	p.charge=100.
 	p.cast(2)
-	step(65)
+	step(245)
 
 func reticle_photos():
 	reset()

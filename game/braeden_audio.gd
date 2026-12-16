@@ -29,7 +29,7 @@ static func cue(actor,id:String):
 	sound.play()
 
 func _process(_dt:float):
-	if not is_instance_valid(fighter) or not fighter.active() or not fighter.is_swarm() or fighter.fx.silenced:
+	if not is_instance_valid(fighter) or not fighter.active() or not fighter.is_swarm() or fighter.fx.silenced or fighter.arena.mode not in ["game","upgrade","pause"]:
 		stop()
 		return
 	stream_paused=fighter.arena.mode=="pause"

@@ -1,8 +1,8 @@
 extends Node3D
-## An articulated alternate body made of actual insect instances. Surface
-## samples belong to the existing rigid parts, retaining Braeden's silhouette.
-## No generated actor asset is altered and no per-fly CPU update is required.
-const COUNTS:=[920,440,260,260,340,340,260,260,220,220,140,140]
+## Solid hooded Reaper, articulated on Braeden's original animation rig.
+## The surrounding insect storm remains instanced and shell-compatible.
+const REAPER=preload("res://braeden_reaper.gd")
+const COUNTS:=[45,12,12,12,12,12,8,8,6,6,5,5]
 static var _fly_mesh:ArrayMesh
 static var _samples:Array[PackedVector3Array]=[]
 static var _normals:Array[PackedVector3Array]=[]
@@ -13,6 +13,11 @@ var _headphones:Node3D
 var _headphone_material:StandardMaterial3D
 var _eyes:Node3D
 var _presence:Node3D
+var _reaper_parts:Array[Node3D]=[]
+var _solid_meshes:Array[MeshInstance3D]=[]
+var _last_disperse:=-1.
+var _scythe:Node3D
+var _cape:MeshInstance3D
 var _arrival:=1.
 
 static func insect_mesh()->ArrayMesh:
@@ -28,6 +33,11 @@ func bind_rig(bones:Array[MeshInstance3D]):
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=208914
 	for part in bones.size():
+		var solid:=REAPER.part(part)
+		add_child(solid)
+		_reaper_parts.append(solid)
+		if part==5:_scythe=solid.get_node("Scythe")
+		for piece in solid.find_children("*","MeshInstance3D",true,false):_solid_meshes.append(piece)
 		var batch:=MultiMesh.new()
 		batch.transform_format=MultiMesh.TRANSFORM_3D
 		batch.use_custom_data=true
@@ -37,8 +47,8 @@ func bind_rig(bones:Array[MeshInstance3D]):
 			var n:=_normals[part][i]
 			var along:=n.cross(Vector3.RIGHT if absf(n.y)>.9 else Vector3.UP).normalized()
 			var axis:=Basis(along,n,n.cross(along)).rotated(n,rng.randf()*TAU)
-			var size:=rng.randf_range(1.23,1.93)
-			var plating:=.017+rng.randf()*(.027 if part in [2,3,4,5] else .012)
+			var size:=rng.randf_range(.8,1.3)
+			var plating:=.25+rng.randf()*.35
 			batch.set_instance_transform(i,Transform3D(axis.scaled(Vector3.ONE*size),_samples[part][i]+n*plating))
 			batch.set_instance_custom_data(i,Color(rng.randf(),rng.randf(),rng.randf(),1.))
 		var cloud:=MultiMeshInstance3D.new()
@@ -49,8 +59,12 @@ func bind_rig(bones:Array[MeshInstance3D]):
 		cloud.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		add_child(cloud)
 		_parts.append(cloud)
-	_make_headphones()
-	_make_eyes()
+	_cape=preload("res://braeden_cape.gd").new()
+	add_child(_cape)
+	_headphones=Node3D.new()
+	add_child(_headphones)
+	_eyes=Node3D.new()
+	add_child(_eyes)
 	_presence=preload("res://braeden_presence.gd").new()
 	add_child(_presence)
 	_presence.bind_mesh(_fly_mesh)
@@ -161,6 +175,7 @@ func _make_headphones():
 func reset():
 	hide()
 	_arrival=1.
+	if _cape:_cape.reset()
 	if _presence:_presence.reset()
 	if _paint:
 		_paint.set_shader_parameter(&"scatter",0.)
@@ -198,9 +213,22 @@ func follow(rig,mode:String,p:float,dt:=0.):
 	if not is_inside_tree():return
 	_arrival+=dt
 	var inverse:=global_transform.affine_inverse()
-	for part in _parts.size():_parts[part].transform=inverse*_bones[part].global_transform
+	for part in _parts.size():
+		_parts[part].transform=inverse*_bones[part].global_transform
+		_reaper_parts[part].transform=_parts[part].transform
 	_headphones.transform=inverse*_bones[0].global_transform
 	_eyes.transform=inverse*_bones[1].global_transform
+	if _cape:_cape.follow(_bones[0].global_transform,dt)
+	# The shaft stays gripped at the animated wrist while its broad blade
+	# faces the action instead of turning edge-on with every forearm roll.
+	if _scythe:
+		var sweep:=Vector3(-.08,0.,-.15)
+		if mode=="hit":
+			var wind:=smoothstep(.04,.27,p)*(1.-smoothstep(.32,.46,p))
+			var cut:=smoothstep(.30,.48,p)*(1.-smoothstep(.66,.96,p))
+			sweep=Vector3(-.25*wind+.45*cut,(-.8*wind+1.7*cut) if rig.combo_stage==1 else -.35*cut,-.15-.5*wind+.75*cut)
+		elif mode in ["dodge","airdash"]:sweep.x=-.65*sin(p*PI)
+		_scythe.global_transform=Transform3D(rig.global_basis*Basis.from_euler(sweep),rig.limb_global("hand_r"))
 	var scatter:=.025
 	var wake:=Vector3.ZERO
 	var fury:=.15
@@ -221,6 +249,10 @@ func follow(rig,mode:String,p:float,dt:=0.):
 		fury=1.
 	_headphones.scale*=1.-.62*disperse
 	_eyes.visible=disperse<.70
+	if not is_equal_approx(disperse,_last_disperse):
+		for piece in _solid_meshes:piece.transparency=.72*disperse
+		if _cape:_cape.transparency=.72*disperse
+		_last_disperse=disperse
 	_paint.set_shader_parameter(&"scatter",scatter)
 	_paint.set_shader_parameter(&"world_wake",wake)
 	_paint.set_shader_parameter(&"fury",fury)

@@ -74,6 +74,7 @@ var _flight_side := 0
 var _web_hand := 1
 const DYLAN_POSE=preload("res://dylan_pose.gd")
 var _dylan:DYLAN_POSE
+var _cube:Node3D
 var _bar:MeshInstance3D
 var _bells:Array[MeshInstance3D]=[]
 var _bell_pop:=0.
@@ -89,6 +90,7 @@ var _motion:=preload("res://pose_blend.gd").new()
 var _pad:MeshInstance3D
 var _pad_amount:=0.
 var _blink_time:=0.
+var _winking:=false
 var glove_open:=0.
 var _expression:=Vector4.ZERO
 var _fabric_motion:=preload("res://fabric_motion.gd").new()
@@ -169,6 +171,8 @@ func _load_rig(index:int):
 	if is_instance_valid(body):body.queue_free()
 	if is_instance_valid(rope):rope.queue_free()
 	rope=null
+	if is_instance_valid(_cube):_cube.queue_free()
+	_cube=null
 	if is_instance_valid(_pad):_pad.queue_free()
 	_pad=null
 	if is_instance_valid(_aura):_aura.queue_free()
@@ -237,6 +241,7 @@ func _load_rig(index:int):
 		_bar=GYM.weight(self,true)
 		for i in 2:_bells.append(GYM.weight(self,false))
 		rope=PROPS.cable(self)
+		_cube=DYLAN_POSE.TRICKS.make_cube(self)
 	_flash=StandardMaterial3D.new()
 	_flash.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 	_flash.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -999,6 +1004,7 @@ func _gaming():
 
 func _held_props(dt:float,mode:String):
 	if not is_inside_tree():return
+	if _cube:DYLAN_POSE.TRICKS.update_cube(self,_cube,_dylan.trick,_dylan.trick_progress)
 	if rope:
 		if mode=="swing":_cable_age=0.
 		_cable_age=move_toward(_cable_age,1. if mode=="hang" and rope.visible else 0.,dt*9. if dt>0 else 1.)
@@ -1087,6 +1093,14 @@ func _glance(dt:float,mode:String):
 		gaze+=.16*tanh(5.*cos(41.*t))
 	elif mode=="show":
 		raise=.52+.29*cos(39.*t)
+	elif mode=="gainer":
+		focus=0.
+		gaze=0.
+		raise=_dylan.peace
+	elif mode=="strain":
+		focus=1.
+	elif mode=="jump" and _dylan and _dylan.trick>=0:
+		raise=.8
 	elif mode in ["hit","cast","landing","impact"]:
 		focus=.95
 	if _ouch>0.:focus=1.
@@ -1103,6 +1117,10 @@ func _glance(dt:float,mode:String):
 			3:closed=.64-.38*raise
 	elif mode=="show":
 		closed=.08+.08*sin(39.*t)
+	elif mode=="gainer":
+		closed=1.-_dylan.peace
+	elif mode=="jump" and _dylan and _dylan.trick>=0:
+		closed=.23+.21*cos(_dylan.trick_progress*24.)
 	if _ouch>0.:closed=1.
 	var rate:=16. if closed > -_expression.w else 9.
 	target.w=lerpf(_expression.w,-closed,1.-exp(-rate*dt)) if dt>0. else -closed
@@ -1112,7 +1130,15 @@ func _glance(dt:float,mode:String):
 	_bones[HEAD].set_instance_shader_parameter(&"pressure",_expression)
 
 func _blink(dt:float):
-	var was_blinking:=_blink_time<.19
+	if _dylan and _dylan.wink>0.:
+		# Negative closure drives a single eyelid. Keep a natural blink
+		# from closing the other eye or leaving the wink on after a cancel.
+		_blink_time=2.8
+		_winking=true
+		_bones[HEAD].set_instance_shader_parameter(&"blink",-_dylan.wink)
+		return
+	var was_blinking:=_blink_time<.19 or _winking
+	_winking=false
 	_blink_time-=dt
 	if _blink_time<0.:
 		_blink_time=3.4+sin(breath*2.+kind)
@@ -1144,6 +1170,11 @@ func _fingers(dt:float,mode:String):
 		if side==1 and kind==1:continue
 		var fore:=_bones[FORE+side]
 		if fore.get_blend_shape_count()==0:continue
+		if side==1 and _dylan:
+			# Peace and Grip are both relative to the open hand.
+			var peace:=_dylan.peace
+			if fore.get_blend_shape_value(1)!=peace:fore.set_blend_shape_value(1,peace)
+			curl[side]*=1.-peace
 		var old:=fore.get_blend_shape_value(0)
 		var amount:=move_toward(old,curl[side],dt*12.) if dt>0. else curl[side]
 		if old!=amount:fore.set_blend_shape_value(0,amount)
@@ -1338,6 +1369,7 @@ func pose(dt:float,speed:float,grounded:bool,action:String,progress:float)->void
 		preload("res://garment_fit.gd").apply(_bones)
 		_glance(dt,mode)
 		_blink(dt)
+		if mode=="strain":_bones[HEAD].set_instance_shader_parameter(&"blink",smoothstep(.25,.76,p))
 		_fingers(dt,mode)
 	var center:=CENTRE*_height
 	var base:=_motion.root

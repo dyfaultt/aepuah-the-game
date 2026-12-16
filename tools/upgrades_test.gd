@@ -229,7 +229,7 @@ func braeden():
 	expect(rival.hp==100. and not hero.halo,"outside cloud and expired")
 	ultimate(20.)
 	expect(hero.is_swarm() and hero.basic_step(0)[0]=="FLY CLAW","ultimate replaces the basic chain")
-	step(34)
+	step(214)
 	position_target(7.)
 	hero.hp=40.
 	hero.cast(0)

@@ -22,6 +22,7 @@ func _ready():
 func sync(value:Dictionary):
 	var t:=float(value.get("ult_age",99.))
 	visible=value.get("mode","")=="game" and not value.get("big_map",false) and t>=0. and t<1.
+	if value.get("braeden_apocalypse",false):visible=false
 	if not visible or not is_inside_tree():return
 	var k:=clampi(value.get("kind",0),0,3)
 	if k!=hero:

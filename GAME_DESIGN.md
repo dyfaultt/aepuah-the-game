@@ -1,6 +1,6 @@
 # AEPUAH! The Game · Game design document
 
-**Playable baseline · v0.16.1 · Orange Circle · Heroic cast**
+**Solo baseline · v0.16.1 · LAN for 1–4 players · Orange Circle · Heroic cast**
 
 [Project guide](README.md) · [Move and power tables](docs/CHARACTERS.md) · [Match, loot and AI rules](docs/MATCH_RULES.md) · [Working instructions](AGENTS.md)
 
@@ -8,9 +8,11 @@
 
 ## The game in one round
 
-A player picks one of four brothers, lands somewhere on a familiar campus and tries to be the last of 24 fighters standing. A shrinking circle forces encounters. Check-ins, upgrades and loot give the player reasons to take risks before the circle forces a move. Better positioning can beat a stronger inventory.
+In **Play Solo**, a player picks one of four brothers, lands somewhere on a familiar campus and tries to be the last of 24 fighters standing. A shrinking circle forces encounters. Check-ins, upgrades and loot give the player reasons to take risks before the circle forces a move. Better positioning can beat a stronger inventory.
 
 An opening choice illustrates the intended trade-off. The player can spend a few seconds upgrading a power at the first chest, pursue a nearby rival, or sprint toward Bibber. The upgrade screen leaves the world running. Sprinting can cost the stamina needed for a roll. Fighting early can put a wounded rival between the player and the next safe route. Each choice has a consequence the player can see.
+
+In **[LAN play](README.md#lan-play)**, two to four friends each pick a different brother. Only their chosen fighters spawn around the Orange Circle fountain. Base kits and a shrinking ring decide the fight. There are no AI competitors or pickups. A host alone can practice moves without the ring.
 
 ### How to use these rules
 
@@ -23,10 +25,11 @@ Use **core rules** as the default for ordinary changes. A request to tune damage
 | Area | Preserve in ordinary work | A change that would redesign the system |
 | --- | --- | --- |
 | Playable character | Four ordered basic attacks on one input, two abilities and one ultimate; a temporary form can replace those moves on the same inputs | A fifth simultaneous basic, third independent ability, second ultimate or extra always-available skill button |
-| Encounter | One human against 23 AI competitors, including the three other named characters and twenty rookies | Teams, respawns in the normal match, network play or victory by kill count |
+| Solo encounter | One human against 23 AI competitors, including the three other named characters and twenty rookies | Teams, respawns or victory by kill count |
+| LAN encounter | One host can practice. Two to four humans fight on separate computers, one per chosen hero. Empty slots stay empty. | Duplicate fighters, AI substitutes, mid-round entry or a local menu that freezes other players |
 | Progress | Power levels, gear, consumables and temporary boosts belong to the current round | Permanent combat advantages or inventory carried into a rematch |
 | Counterplay | A visible threat, a bounded effect and a way to avoid, interrupt, block or outlast it | Indefinite hit lock, guaranteed looping launches or an invisible damaging area |
-| Space | A fixed, learnable town with fresh arrivals and pickup placements | Shuffling streets or moving a landmark between retries |
+| Space | A fixed, learnable town. Solo varies arrivals and pickups. LAN uses fixed starts around the fountain. | Shuffling streets or moving a landmark between retries |
 | Evidence | Combat resolves in the simulation. The map, effects, animation, audio and HUD explain the result. | An animation, screen overlay or camera angle that independently awards a hit |
 | Art direction | The current four playable rigs use Cast Atelier's Heroic set, with recognizable silhouettes and props | Silently replacing the selected cast with an earlier study or changing collision to fit a costume |
 
@@ -34,7 +37,7 @@ Use **core rules** as the default for ordinary changes. A request to tune damage
 
 **Four basic attacks + two abilities + one ultimate.** This is the rule for every playable character, including a proposed new one. The four basics form one ordered sequence. The first three establish the attack pattern. The fourth is the finisher with a distinct payoff and recovery.
 
-Braeden's **Lord of the Flies** is a 20-second transformation. It replaces all four basics and both ability slots while active, then restores the normal kit. A form does not add simultaneous attack slots or change the defender's escape rules. A character passive has no extra input: Braeden builds and consumes Funk in normal form and heals from actual direct damage in swarm form.
+Braeden's **Lord of the Flies** opens with a three-second shared Reaper arrival, then grants a twenty-second form using the swarm basics and Q/F. One R recast within that duration calls the flood and replaces ground controls with aerial strike commands. This is a contextual branch of the same ultimate; it never refills the duration. Bounded grabs and weak temporary fly copies preserve the opponent's character and ability to escape. A character passive has no extra input: Braeden builds and consumes Funk in normal form and heals from actual direct damage in the transformed form.
 
 | Part | Player action | What belongs here |
 | --- | --- | --- |
@@ -49,9 +52,9 @@ Braeden's **Lord of the Flies** is a 20-second transformation. It replaces all f
 ### What counts toward the limit
 
 - **Count the available actions.** A contextual branch belongs to the original slot when it shares that slot's input, identity and upgrade choice. Dylan J's tap grapple has its own short timer, while holding the same button spends web starts. Both are part of Web Swing.
-- **Keep temporary forms bounded.** Braeden's Q/F upgrade levels serve both forms, but each form has its own cooldowns. Normal cooldowns continue counting down while the swarm form is active. Entry removes the normal cloud and swap anchor; exit removes residual swarms and pending swarm actions. The new body remains vulnerable to ordinary combat.
+- **Keep temporary forms bounded.** Braeden's Q/F upgrade levels serve both forms, but each form has its own cooldowns. The arrival freezes simulation for everyone; normal cooldowns resume after it. Entry removes the normal cloud and swap anchor. Exit removes residual swarms, flood water, commanded strikes, grabs and fly echoes and returns the caster from the aerial view. Echoes copy victims without removing them from play and never become contestants.
 - **Count basic moves separately from impacts.** An area attack can hit several rivals. A pet can hit after its owner misses. An ability can land between beats. None creates a fifth basic attack.
-- **Keep ordinary movement and defense available to every playable character.** Walking, sprinting, jumping, mantling, rolling, air dashing, guarding and parrying are shared systems. A character may interact with them in a distinctive way.
+- **Keep ordinary movement and defense available to every playable character.** Walking, sprinting, jumping, mantling, rolling, air dashing, guarding and parrying are shared systems. Dylan J’s Double Jump passive extends the shared jump input without taking a power or equipment slot.
 - **Keep equipment in the inventory.** A cape uses the shared active-item input. A pet, passive, heal, timed effect or summoned helper occupies its existing category. Giving a hero a permanent independent cast through an item key would change the kit even if the HUD still displayed three power cards.
 - **Separate competitors from effects.** AI rivals have the same named kits, but use a subset of the player's options. For example, bot Dylan J can use Leg Day and Beast Mode. His decision routine never requests a swing or grapple. Rookies share a four-beat basic sequence and cannot buy or cast named powers. Pets, decoys, assistants, officers and doubles never become extra contestants.
 
@@ -61,7 +64,7 @@ Braeden's **Lord of the Flies** is a 20-second transformation. It replaces all f
 | --- | --- | --- |
 | Dylan J | Close a gap, turn a grounded hit into an aerial chase and use scenery to leave | Deny the approach with cover, contest the first strike, or save an air dash for the end of the link |
 | Iggy | Control spacing with a wave and decoy, then move one exposed opponent across the arena | Break sight, move under cover or time a dodge with the landing after three heel clicks |
-| Braeden | Build Funk with basics and clouds, swap positions, then transform to pursue and heal through direct hits | Leave clouds before the next Funk stack, deny the empowered basic, use cover against Hive Spear and avoid Cyclone Shift's arrival |
+| Braeden | Build Funk, swap clouds, become the Reaper, then choose ground combat or flood commands | Leave clouds, deny the empowered basic, avoid spear/blink impacts, reach high ground during the flood warning and leave or defend against marked giant strikes |
 | Dylan M | Block from the front and pressure a point with delayed helper attacks | Flank the protected direction, leave the projected impact area or force movement during the ultimate |
 
 Use the [full character sheet](docs/CHARACTERS.md) when changing the roster. It contains the sixteen normal playable basics, Braeden's four swarm basics, the four rookie basics, each normal power and the swarm replacements with their levels.
@@ -112,8 +115,10 @@ Quick and Long are comparison settings in Combo Lab. Returning to an ordinary ma
 Movement gives the player three ways to handle pressure. Close distance to contest a move, change height to alter the angle, or leave and recover. Ground movement, aerial actions and defense draw on the same stamina economy. A dash cannot become an unlimited source of airtime.
 
 - A normal roll costs 22 stamina. An air dash costs 18 and has one use before a grounded reset. A normal jump costs 9. The first avoided hit during a dodge pays a reward once.
+- **Double Jump** gives Dylan J one free midair jump between landings, independent of his air dash. A fresh press of Jump triggers the flip unless Dylan can mantle. The flip deals no damage and grants no invulnerability.
 - Only manually controlled players initiate mantles. A mantle needs a reachable lip, headroom and a clear path for the fighter's actual capsule. Test the top and both sides of an obstruction. A pose that clears the edge while the body clips the roof is a failed route.
 - Web Swing attaches to a valid point on scenery. A grapple tracks a qualified rival. Keep target selection, camera marks, line of sight and release behavior consistent. Releasing the button during pause or an upgrade must not leave a pending cast.
+- Dylan J can perform a trick on a high web release. The pose and speech bubble leave his trajectory, resources and controls unchanged. His next action interrupts the trick.
 - A hit or interruption can occur during a traversal action. Exercise cancellation, landing and an immediate second input. Check a low ceiling, a sloped surface and an open street.
 - Camera and effects can change to improve visibility. Keep the player, threat, intended target and escape direction legible. Compare first-person, chase camera, close interiors and the ordinary fighting distance.
 
@@ -123,9 +128,19 @@ Movement gives the player three ways to handle pressure. Close distance to conte
 
 **Win by being the last roster fighter alive.** Damage, assists, distance traveled, objectives and eliminations tell the story of a match. They never override survival order. A player can win without eliminating anyone. A surviving pet or summoned officer cannot keep a defeated player in contention.
 
+### LAN play
+
+The host plays and resolves combat for the group. Each computer has independent controls, aim, camera and feedback. The same Standard timing, defensive options and level 1 powers apply to everyone. An effect such as Iggy’s decoy can still fool a player, but it never adds a competitor.
+
+When all connected players are ready and loaded, a three-second countdown starts. If selected, Dylan J rides up inside the outhouse. **GO** starts the fight for every other participant. Only Dylan J is protected while he plays The Big Push. Three releases in the green or a 12-second timeout start his 1.28-second exit. The challenge also runs when practicing as Dylan J. If nobody chose him, the outhouse never appears.
+
+In a match, a single ring closes toward the path south of the fountain. The fight continues after the host’s elimination if multiple players remain. A simultaneous elimination with no survivors is a draw. Everyone must vote to restart. Practice has no winner or closing ring. See [LAN match rules](docs/MATCH_RULES.md#lan-play) and [regression checks](README.md#lan-regression-checks).
+
+### Solo progression
+
 | Part of the round | Decision for the player | Design consequence |
 | --- | --- | --- |
-| Roster and opening | Pick a kit and learn the starting location | The normal match waits for GO. The lift and Dylan J's timing sequence cannot give opponents a head start. |
+| Roster and opening | Pick a kit and learn the starting location | Dylan J’s match starts at street level while he’s still in the outhouse. Rivals can take loot while he plays The Big Push. Finishing or skipping early gets him into the fight sooner. |
 | First chest | Spend time upgrading now or move immediately | The chest the camera initially faces contains a chapter item. It gets a brief reservation on inspection. |
 | Early routes | Look for equipment, check in or contest the Cambridge party | The event creates a reason to cross the map. Ordinary movement must still reach objectives. |
 | Contraction | Fight, detour for healing or rotate inside the circle | Gold objectives reward a check-in. The circle and the Registrar apply different kinds of pressure. |
@@ -146,7 +161,7 @@ The [match reference](docs/MATCH_RULES.md#loot-upgrades-and-inventory) distingui
 
 ## 5. The world and opponents
 
-**The town stays familiar. The opening changes.** Orange Circle anchors the street plan. Buildings, doors, landmarks, web anchors and the map must agree. The game reshuffles starting positions and pickups on retry. Learnable shortcuts and sightlines give value to practice and exploration.
+**The town stays familiar.** Orange Circle anchors the street plan. Buildings, doors, landmarks, web anchors and the map must agree. Solo play reshuffles starting positions and pickups on retry. LAN keeps the four approaches to the fountain clear and repeatable. Learnable shortcuts and sightlines give value to practice and exploration.
 
 - Make a new destination reachable on foot with all four characters. An optional roof or swing route can give one character an advantage. Verify a route back to the street, overhead space and a path for rivals.
 - Check both the visible mesh and collision. Register a building's footprint for outdoor navigation and pickup exclusion. Place a door in a real opening, keep its approach clear and check every interior route from outside.
@@ -157,8 +172,11 @@ The [match reference](docs/MATCH_RULES.md#loot-upgrades-and-inventory) distingui
 
 | Context | What advances |
 | --- | --- |
-| Normal play, expanded map or upgrade choice | The active encounter, including the storm, enemies, pickups, hazards and effect timers |
-| Pause or focus-loss pause | Match simulation stops. The UI can remain responsive. |
+| The Big Push and Dylan J’s exit | The match runs from GO. Dylan counts as alive and stays untargetable until the exit ends. In solo, bots can take loot. In LAN, the other selected players can fight. |
+| Solo play, expanded map or upgrade choice | The active encounter, including the storm, enemies, pickups, hazards and effect timers |
+| Solo pause or focus loss | Pause stops match simulation. If focus is lost during The Big Push, pause takes effect after Dylan exits if the app is still in the background. |
+| Reaper arrival | All fighters and match/form clocks freeze for the shared three-second arrival. Solo pause also freezes this scene. In LAN the host owns the shared arrival clock. |
+| LAN options, focus loss or spectating | The host keeps advancing the fight. Opening a local menu releases controls and grants no protection. |
 | Hit pause | The affected fighter pauses part of its action. The rest of the encounter continues. Gear timers can still run. |
 | Free walk | The player, rooms and camera update without a normal encounter. |
 | Campus Tour | The player moves between preset views and lighting states. No round runs. |
@@ -188,7 +206,7 @@ The chosen **Heroic** cast makes each silhouette readable at chase-camera distan
 | Increase a basic's reach | Tune the source row, then check preview, grazing contacts, gear scaling, elevation, obstacles, bot use and escape timing. Changing only the decal would mislead the player. |
 | Let a player hold the upgrade screen to avoid the storm | Would change a live risk into a pause. Keep the encounter active under the current rules. |
 | Add a second manual combo reset, carry levels across rounds or award points for killing a double | Each changes a core rule. Handle it as a deliberate redesign with revised examples and tests. |
-| Add a fifth playable hero | The hero still needs four basics, two abilities and one ultimate. The roster, HUD, models, AI setup, indexing, podium and tests currently assume four named characters. Design the revised roster composition explicitly. |
+| Add a fifth playable hero | The hero still needs four basics, two abilities and one ultimate. The roster, HUD, models, AI setup, LAN assignments, spawn positions, podium and tests currently assume four named characters. Design the revised roster composition explicitly. |
 
 ### A short design note for a new move
 

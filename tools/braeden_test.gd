@@ -60,7 +60,7 @@ func transform(level:=1):
 	p.cast(2)
 	near(p.ult,20.,"ultimate starts at twenty seconds")
 	near(p.charge,0.,"ultimate spends its meter")
-	step(34)
+	step(214)
 	expect(p.is_swarm(),"transformation changes combat form")
 
 func normal_clouds():

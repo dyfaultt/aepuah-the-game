@@ -12,6 +12,8 @@ var model
 var kind=0
 var number=0
 var human=false
+var pose_action:="idle"
+var pose_fraction:=0.
 var alive=true
 var hp=100.
 var stamina=100.
@@ -102,13 +104,15 @@ var renew_at:=0.
 var sees_player:=false
 var spare_toss
 var bar_height:=0.
-func setup(game,index:int,who:int,p:Vector3):
+func setup(game,index:int,who:int,p:Vector3,controlled:=false):
 	arena=game
 	fx=arena.fx
 	kind=who
 	style=mini(4,kind)
 	number=index
-	human=index==0
+	human=index==0 or controlled
+	pose_action="idle"
+	pose_fraction=0.
 	transform=Transform3D(Basis.IDENTITY,p)
 	if not model:
 		floor_snap_length=.3
@@ -224,7 +228,7 @@ func _reset_state():
 	lunge=0.
 	airtime=0.
 	air_dash=false
-	spent_dash=false
+	reset_air_actions()
 	attack_buffer=false
 	parry_time=0.
 	parry_end=0.
@@ -261,7 +265,17 @@ func _reset_state():
 func xz()->Vector2:return Vector2(position.x,position.z)
 func is_swarm()->bool:return kind==2 and ult>0.
 func basic_step(index:int)->Array:return MOVES.BRAEDEN_SWARM[index] if is_swarm() else MOVES.STRINGS[style][index]
-func active()->bool:return alive and spawn_delay<=0 and not (human and arena.mode=="late")
+func active()->bool:
+	if not alive or spawn_delay>0:return false
+	if arena.lan_match:return kind!=0 or not arena.lan_match.occupied()
+	return not (human and arena.mode=="stall")
+
+
+# Guest bodies follow snapshots and never run move_and_slide locally. Use
+# the host's floor bit for presentation while keeping collision authoritative.
+func visual_grounded()->bool:
+	return arena.lan_match.replica.grounded(self) if arena.lan_match else is_on_floor()
+
 func can_hit(other)->bool:
 	if other==self or not other.active():return false
 	if summon_type!="":return other==quarry
@@ -270,7 +284,7 @@ func can_hit(other)->bool:
 	return true
 
 func item_busy()->bool:
-	return twister!=null or mantle.active or gear.frozen>0. or gear.flight.slamming or (gear.flight.on and gear.active=="flag")
+	return twister!=null or mantle.active or gear.frozen>0. or gear.flight.slamming or (gear.flight.on and gear.active=="flag") or arena.apocalypse.busy(self) or arena.apocalypse.held(self)
 
 func ready_to_act()->bool:return active() and not item_busy() and stun<=0 and dodge<=0 and casting<=0 and hitting<=0 and swing<=0 and not guard
 func gain(q:float):
@@ -330,6 +344,11 @@ var lunge=0.
 var airtime=0.
 var air_dash=false
 var spent_dash=false
+const GAINER_DURATION:=.89
+const AIR_JUMP_SPEED:=11.4
+var spent_jump:=false
+var air_jump_requested:=false
+var gainer_time:=0.
 var attack_buffer=false
 var parry_time=0.
 var parry_end=0.
@@ -395,6 +414,12 @@ func evade(direction:Vector3):
 	dodge=dodge_duration
 	if human:fx.audio("miss",-6,1.75 if airborne else 1.4)
 
+func reset_air_actions():
+	spent_dash=false
+	spent_jump=false
+	air_jump_requested=false
+	gainer_time=0.
+
 func jump():
 	if item_busy() or gear.flight.on:return
 	if swing>0:return
@@ -403,12 +428,25 @@ func jump():
 		return
 	if human and not is_on_floor() and ready_to_act() and not landing:
 		mantle.buffered=.22
+		# The next physics step checks the ledge with the latest movement
+		# direction. Holding Jump can still mantle, but never spends a jump.
+		air_jump_requested=kind==0 and not spent_jump and not duel.active
 		return
-	if not active() or guard or landing or casting>0 or stun>0 or dodge>0 or stamina<9 or not is_on_floor():return
+	if not active() or guard or landing or casting>0 or stun>0 or dodge>0 or stamina<9 or not is_on_floor() or velocity.y>1.:return
 	stamina-=9.
 	fx.dust(position,velocity,"jump")
 	velocity.y=duel.jump_speed() if kind==0 else 8.4
 	if human:fx.audio("jump",-4)
+
+func _try_air_jump():
+	air_jump_requested=false
+	if is_on_floor() or not ready_to_act() or landing or gear.flight.on or duel.active or duel.uppercut>0.:return
+	spent_jump=true
+	mantle.buffered=0.
+	velocity.y=AIR_JUMP_SPEED
+	gainer_time=GAINER_DURATION
+	fx.burst(position+Vector3.UP*.17,color,9)
+	if self==arena.player:fx.audio("drive_up",-6,1.21)
 
 func opener_range():return basic_step(0)[2]*gear.reach()
 func action_fraction():return clampf(1.-hitting/hit_length,0.,1.)
@@ -504,23 +542,21 @@ func begin_beat(i):
 		lunge=clampf(flat(aim_target.position-position).length()-1.35,0.,.32)
 	previous_limb=Vector3.ZERO
 	cue=fx.tell(position,attack_dir,attack_range,attack_half,color,hit_length*MOVES.RELEASE,self,attack_shape,attack_width)
-	if kind==3:
-		for j in (2 if i>=2 else 1):
-			var assistant=fx.ghost(fx.props,fx.MINT if (j+i)%2 else fx.ORANGE)
-			assistants.append(assistant)
-		move_assistants()
+	if kind==3:move_assistants(action_fraction())
 	if human:fx.audio("miss",-8,[1.22,1.06,1.15,.77][combo])
 
-func move_assistants():
-	var progress=action_fraction()
+func move_assistants(progress:float):
+	if assistants.is_empty():
+		for j in (2 if combo>=2 else 1):
+			assistants.append(fx.ghost(fx.props,fx.MINT if (j+combo)%2 else fx.ORANGE))
 	var out=smoothstep(.12,MOVES.RELEASE,progress)
-	var center=attack_range-attack_width if attack_shape=="circle" else attack_range
+	var center=footprint.reach-footprint.width if footprint.shape=="circle" else footprint.reach
 	var casting_pos=position+Vector3.UP*1.22
 	for i in assistants.size():
 		var ghost=assistants[i]
 		var side=-1. if (i+combo)%2 else 1.
 		var lateral=attack_dir.cross(Vector3.UP)*side
-		var lane=attack_width*(.54 if assistants.size()==2 else 0.)
+		var lane=footprint.width*(.54 if assistants.size()==2 else 0.)
 		ghost.position=casting_pos+attack_dir*lerpf(.24,center,out)+lateral*lerpf(.66,lane,out)
 		ghost.position.y+=sin(out*PI)*.32-.42*out
 		ghost.scale=Vector3.ONE*maxf(.01,.68*(1.-smoothstep(.49,.76,progress)))
@@ -530,11 +566,17 @@ func move_assistants():
 			var head=ghost.position
 			fx.limb_trail(head-attack_dir*.19,head,fx.MINT if side>0 else fx.ORANGE)
 
-func clear_move():
+func clear_cue():
 	if is_instance_valid(cue):fx.release(cue)
 	cue=null
+
+func clear_assistants():
 	for ghost in assistants:fx.release(ghost)
 	assistants.clear()
+
+func clear_move():
+	clear_cue()
+	clear_assistants()
 
 func cancel_chain():
 	if gear.buddy:gear.buddy.cancel()
@@ -576,11 +618,10 @@ func melee_step(dt):
 		return
 	hitting=maxf(0.,hitting-dt)
 	if not contact_done:aim()
-	if not assistants.is_empty():move_assistants()
+	if not assistants.is_empty():move_assistants(action_fraction())
 	if not contact_done and action_fraction()>=MOVES.RELEASE:
 		contact_done=true
-		if is_instance_valid(cue):fx.release(cue)
-		cue=null
+		clear_cue()
 		smack()
 		if stun>.25:return
 	# Finishers complete their whole recovery, including the barbell release.
@@ -671,7 +712,7 @@ func confirm_hit():
 	landed+=1
 	if human:
 		impact_pause=.052 if combo==3 else .022
-		arena.kick=.097 if combo==3 else .033
+		if self==arena.player:arena.kick=.097 if combo==3 else .033
 		if combo==3 and landed==4:arena.announce(move_title+"!",.69)
 
 func parried(away:Vector3):
@@ -772,7 +813,7 @@ func take(src,damage:float,push:float,no_guard=false,origin=null,hit_type:=0,mov
 	fx.burst(position+Vector3.UP*1.2,src.color,6)
 	src.gain(damage*.82)
 	gain(damage*.35)
-	if human:arena.flash=.55
+	if self==arena.player:arena.flash=.55
 	if hp<=0:die(src)
 
 func restore(amount:float):
@@ -789,7 +830,7 @@ func fined(dmg:float):
 	hp=maxf(0.,hp-dmg)
 	model.hurt_dir=basis.inverse()*Vector3.FORWARD.rotated(Vector3.UP,arena.elapsed*3.4)
 	model.hurt()
-	if human:
+	if self==arena.player:
 		fx.audio("fine")
 		arena.fined()
 	if hp<=0:die(null)
@@ -843,6 +884,7 @@ func die(src):
 	if is_instance_valid(rope):fx.release(rope)
 
 func _power_ready(slot:int,wait:=0.)->bool:
+	if kind==2 and slot==2 and is_swarm():return arena.apocalypse.can_recast(self)
 	if gear.flight.on and kind==0 and slot!=2:return false
 	if kind==0 and slot==1:
 		# The six-frame cooldown edge can round just above .01 seconds.
@@ -911,6 +953,9 @@ func cast(slot:int):
 	_activate(slot)
 
 func _activate(slot:int):
+	if kind==2 and slot==2 and is_swarm():
+		if arena.apocalypse.recast(self):stats.casts+=1
+		return
 	if slot==2:
 		charge=0.
 		ult_age=0.
@@ -1125,7 +1170,21 @@ func advance(dt:float):
 			fined([3.,5.,8.,13.][arena.phase] if arena.time>0. else 24.)
 			if not alive:return
 	else:fine_tick=.25
+	if arena.apocalypse.busy(self) or arena.apocalypse.held(self):
+		walk=Vector3.ZERO
+		velocity=Vector3.ZERO
+		shove=Vector3.ZERO
+		guard=false
+		model.swarm_form=is_swarm()
+		model.local_player=self==arena.player and not arena.autoplay
+		model.funk_stacks=braeden.max_funk()
+		pose_action="cast" if arena.apocalypse.busy(self) else "stun"
+		pose_fraction=.65
+		model.pose(dt,0.,false,pose_action,pose_fraction)
+		return
 	if twister:
+		air_jump_requested=false
+		gainer_time=0.
 		twister.step(dt)
 		return
 	if not heel_cast and gear.frozen<=0. and (not human or arena.autoplay):arena.think(self,dt)
@@ -1137,7 +1196,9 @@ func advance(dt:float):
 				dash_buffer=0.
 				evade(requested_dir)
 		if not mantle.active:mantle.try_start(self,dt)
+		if air_jump_requested:_try_air_jump()
 		if mantle.active:
+			gainer_time=0.
 			mantle.step(self,dt)
 			if gear.active in gear.LOOT.CAPES:gear.flight.after_move(dt)
 			return
@@ -1257,7 +1318,7 @@ func advance(dt:float):
 			hit_chain.linked=false
 	if is_on_floor() and air:
 		if landing_speed>5.:fx.duel_event(self,"land",position)
-		spent_dash=false
+		reset_air_actions()
 		if airtime>.16:fx.dust(position,velocity,"land")
 		airtime=0.
 		if kind==0 and ult>0:refresh_webs();stamina=gear.max_hp()
@@ -1314,26 +1375,33 @@ func advance(dt:float):
 	if heel_cast or (kind==1 and model.skill==2 and casting>0. and ult_age<TWISTER.HEELS.DURATION):
 		act="heels"
 		pct=clampf(ult_age/TWISTER.HEELS.DURATION,0.,1.)
+	if gainer_time>0.:
+		# Attacks, evasions and hits take over immediately. The flip is
+		# presentation only and never locks input or grants invulnerability.
+		if act in ["idle","run"] and stun<=0. and not is_on_floor():
+			# Lead with the first syllable so the accent lands on the wink.
+			if self==arena.player and gainer_time>GAINER_DURATION*.79 and gainer_time-dt<=GAINER_DURATION*.79:
+				fx.quip("booyah")
+			gainer_time=maxf(0.,gainer_time-dt)
+			act="gainer"
+			pct=1.-gainer_time/GAINER_DURATION
+		else:gainer_time=0.
 	model.step_vec=basis.inverse()*flat(velocity)
 	model.vertical_speed=velocity.y
-	var camera_d2=0. if human else arena.cam.global_position.distance_squared_to(position)
-	model.set_distance(camera_d2)
+	var camera_d2=0. if self==arena.player else arena.cam.global_position.distance_squared_to(position)
+	# LAN host simulates every human with a full rig, even off camera.
+	model.set_distance(0. if human else camera_d2)
+	pose_action=act
+	pose_fraction=pct
+	var previous_trick:int=model._dylan.trick if self==arena.player and kind==0 else -1
 	model.swarm_form=is_swarm()
-	model.local_player=human and not arena.autoplay
+	model.local_player=self==arena.player and not arena.autoplay
 	model.funk_stacks=braeden.max_funk()
 	model.pose(dt,speed,is_on_floor(),act,pct)
+	if self==arena.player and kind==0 and model._dylan.trick>=0 and previous_trick<0:
+		fx.quip(fx.RELEASE_LINES[model._dylan.trick])
 	if heel_cast:heel_cast.after_pose()
-	# The sound and dirt follow the shoe making contact, including when
-	# accelerating or changing pace. The evasion skid has its own timing.
-	if model.gait.plant>=0 and speed>.66 and is_on_floor() and act in ["run","block"] and model._landing<=0.:
-		var side:int=model.gait.plant
-		if human:
-			var force:=smoothstep(1.,8.8,speed)
-			fx.audio("step",-15.+6.*force,(.962 if side==0 else 1.029)+.046*force)
-		if speed>2. and camera_d2<324. and not (human and (arena.first_person or arena.campus.rooms.active_site!="")):
-			var contact:Vector3=model.limb_global("foot_l" if side==0 else "foot_r")
-			contact.y=position.y
-			fx.dust(contact,velocity,"step")
+	if camera_d2<900.:pose_effects(speed,is_on_floor(),camera_d2)
 	if swing>0. or duel.active:
 		var hand:Vector3=model.hand_global()
 		var tip:Vector3=duel.tip(self,hand) if duel.active else web.tip(self,hand)
@@ -1343,17 +1411,32 @@ func advance(dt:float):
 		rope.material_override.set_shader_parameter("sag",slack)
 		rope.material_override.set_shader_parameter("stress",load)
 	if gear.active in gear.LOOT.CAPES:gear.flight.after_move(dt)
-	if dodge>0.:fx.afterimages.sample(self,dt)
-	if camera_d2<900. and act=="hit" and pct>.15 and pct<.73:
-		var pt=model.limb_global(limb)
-		if previous_limb!=Vector3.ZERO and previous_limb.distance_to(pt)>.014:
-			fx.limb_trail(previous_limb,pt,color)
-		previous_limb=pt
+	if dodge>0. or (act=="gainer" and (pct<.25 or pct>.68)):
+		fx.afterimages.sample(self,dt)
 	if kind<4 and camera_d2<1600.:fx.thrusters(self,dt)
-	if not human:
+	if self!=arena.player:
 		var d2=arena.player.position.distance_squared_to(position)
 		if d2>441.:sees_player=false
 		elif (arena.frame_index+number)%4==0:sees_player=arena.sees(self,arena.player)
 		backing.visible=d2<324. and sees_player
 		if backing.visible:
 			backing.display(hp,gear.max_hp(),health,arena.cam.global_position)
+
+# Sample the displayed rig after posing. On guests, only the snapshot knows
+# whether the fighter is grounded. Local footsteps follow the planted shoe.
+func pose_effects(speed:float,grounded:bool,camera_d2:float):
+	if model.gait.plant>=0 and speed>.66 and grounded and pose_action in ["run","block"] and model._landing<=0.:
+		var side:int=model.gait.plant
+		var local:bool=self==arena.player
+		if local:
+			var force:=smoothstep(1.,8.8,speed)
+			fx.audio("step",-15.+6.*force,(.962 if side==0 else 1.029)+.046*force)
+		if speed>2. and camera_d2<324. and not (local and (arena.first_person or arena.campus.rooms.active_site!="")):
+			var contact:Vector3=model.limb_global("foot_l" if side==0 else "foot_r")
+			contact.y=position.y
+			fx.dust(contact,velocity,"step")
+	if pose_action=="hit" and hitting>0. and pose_fraction>.15 and pose_fraction<.73:
+		var pt=model.limb_global(limb)
+		if previous_limb!=Vector3.ZERO and previous_limb.distance_to(pt)>.014:
+			fx.limb_trail(previous_limb,pt,color)
+		previous_limb=pt

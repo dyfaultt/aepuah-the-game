@@ -111,7 +111,7 @@ func _rank(a,b,release:bool,best:=INF)->float:
 	var delta:Vector3=b.position-a.position
 	var distance:=delta.length()
 	if distance<NEAR or (release and distance>RANGE*a.gear.reach()):return INF
-	var cam:Camera3D=a.arena.cam
+	var cam:Camera3D=a.arena.aim_camera(a)
 	var at:=point(b)
 	if cam.is_position_behind(at) or -cam.global_basis.z.dot(delta)<.15*distance:return INF
 	var center:=cam.get_viewport().get_visible_rect().size*.5

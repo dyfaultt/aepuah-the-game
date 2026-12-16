@@ -49,6 +49,10 @@ var fighters=[]
 const LOOT=preload("res://loot.gd")
 const PICKUP_DISTANCE_SQ=2.72*2.72
 var summons=preload("res://summons.gd").new()
+var apocalypse=preload("res://braeden_apocalypse.gd").new()
+var apocalypse_fx
+var apocalypse_view
+var apocalypse_audio
 var ego_death:=false
 var crates=[]
 var med_pads=[]
@@ -60,6 +64,9 @@ var left_box
 var heal_marks:Array[Vector2]=[]
 var echoes=[]
 var player
+var lan
+var lan_lobby
+var lan_match
 var grid=AStarGrid2D.new()
 var mode="menu"
 var kind=0
@@ -70,11 +77,6 @@ var time=0.
 var phase=0
 var zone=Vector2.ZERO
 var radius=100.
-var late=0.
-var cut_timer=0.
-var cuts=0
-var misses=0
-var cursor=0.
 var kills=0
 var alive=ROSTER
 var banner=""
@@ -107,6 +109,7 @@ var test=false
 var survey=false
 var room_tone:=preload("res://world/air.gd").new()
 var exploring:=false
+var in_background:=false
 var swing_practice
 var combo_practice
 var combo_preset:int=1
@@ -143,6 +146,13 @@ func _ready():
 	cam.near=.07
 	cam.far=410
 	cam.current=true
+	apocalypse.setup(self)
+	apocalypse_fx=preload("res://braeden_apocalypse_fx.gd").new()
+	add_child(apocalypse_fx)
+	apocalypse_fx.bind(self,apocalypse)
+	apocalypse_audio=preload("res://braeden_apocalypse_audio.gd").new()
+	add_child(apocalypse_audio)
+	apocalypse_audio.bind(self,apocalypse)
 	var canvas=CanvasLayer.new()
 	add_child(canvas)
 	summons.setup(self)
@@ -155,8 +165,26 @@ func _ready():
 	podium=load("res://podium.gd").new()
 	canvas.add_child(podium)
 	podium.hide()
+	apocalypse_view=preload("res://braeden_apocalypse_view.gd").new()
+	canvas.add_child(apocalypse_view)
+	apocalypse_view.bind(self,apocalypse)
+	lan=preload("res://lan_session.gd").new()
+	lan.name="LanSession"
+	add_child(lan)
+	lan_lobby=preload("res://lan_lobby.gd").new()
+	lan_lobby.hide()
+	canvas.add_child(lan_lobby)
+	lan_lobby.setup(lan)
+	lan_lobby.back.connect(leave_lan)
+	lan.started.connect(begin_lan)
+	lan.lobby_returned.connect(open_lan)
+	lan.controls_received.connect(func(hero,packet):
+		if lan_match:lan_match.controls(hero,packet))
+	lan.snapshot_received.connect(func(packet):
+		if lan_match:lan_match.receive(packet))
 	menu()
-	if "--braeden" in args:select_hero(2)
+	if (OS.has_feature("lan_lobby") or "--lan" in args) and not (survey or test):open_lan()
+	if "--braeden" in args and lan.state=="offline":select_hero(2)
 	if test:
 		autoplay=true
 		start()
@@ -202,6 +230,10 @@ func ground(p:Vector2)->Vector3:return Vector3(p.x,.12,p.y)
 func map_pos(p:Vector3)->Vector2:return Vector2(p.x,p.z)
 
 func clear_round():
+	apocalypse.clear()
+	if is_instance_valid(apocalypse_audio):apocalypse_audio.clear()
+	if is_instance_valid(apocalypse_fx):apocalypse_fx.clear()
+	if is_instance_valid(apocalypse_view):apocalypse_view.clear()
 	if dylan_view.travel>0.:campus.paint["crown"].set_shader_parameter("swing_clearance",Vector4.ZERO)
 	swing_practice=null
 	if combo_practice:
@@ -263,6 +295,7 @@ func set_mode(m:String):
 		last_shift=-SHIFT_WINDOW_MS-1
 		if player:
 			player.dash_buffer=0.
+			player.air_jump_requested=false
 			player.mantle.held=false
 			player.mantle.buffered=0.
 	if m!="game":
@@ -274,14 +307,22 @@ func set_mode(m:String):
 		upgrade_box.reserved=0.
 		upgrade_box=null
 	mode=m
+	if m in ["menu","result"]:
+		apocalypse.clear()
+		if is_instance_valid(apocalypse_fx):apocalypse_fx.clear()
+		if is_instance_valid(apocalypse_view):apocalypse_view.clear()
+	elif m=="pause" and is_instance_valid(apocalypse_view):apocalypse_view.hide()
+	# Only the opaque room browser can skip drawing the entire 3D campus.
+	get_viewport().disable_3d=m=="lan_lobby"
 	if mode!="game":fx.quiet_web()
 	summons.set_mode(m)
 	if m=="result" and player:player.gear.flight.reset()
 	if fx.music:fx.music.stream_paused=not musicon or m=="pause"
 	# Retain the full geometry in close-up tour and roster shots.
-	get_viewport().mesh_lod_threshold=1.6 if m in ["game","late","pause","upgrade","result"] else 1.
-	hud.visible=m!="intro" and not (exploring and m=="game")
+	get_viewport().mesh_lod_threshold=1.6 if m in ["game","pause","upgrade","result"] else 1.
+	hud.visible=m not in ["intro","stall"] and not (exploring and m=="game")
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if m=="game" and not (test or survey) else Input.MOUSE_MODE_VISIBLE
+	if m=="game" and is_instance_valid(apocalypse_view) and apocalypse_view.commanding():Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	mouse_ready=false
 	mouse_attack=false
 	if fx.music:fx.music.volume_db=-13 if mode=="menu" else -21
@@ -298,6 +339,36 @@ func menu():
 	cam.rotation=Vector3(-.063,0,0)
 	select_hero(kind)
 	update_hud()
+
+func open_lan():
+	if lan_match:
+		lan_match.close()
+		lan_match=null
+		menu()
+	set_mode("lan_lobby")
+	hud.hide()
+	lan_lobby.preferred=kind
+	lan_lobby.show()
+
+func leave_lan():
+	lan.leave()
+	lan_lobby.hide()
+	if lan_match:
+		lan_match.close()
+		lan_match=null
+	menu()
+
+func begin_lan():
+	lan_lobby.hide()
+	if lan_match:lan_match.close()
+	kind=lan.players[lan.local_id].hero
+	lan_match=preload("res://lan_match.gd").new()
+	start()
+
+func aim_camera(actor)->Camera3D:
+	if lan_match and lan.hosting and actor!=player:
+		return lan_match.cameras[actor.number]
+	return cam
 
 func select_hero(k:int):
 	kind=posmod(k,4)
@@ -340,10 +411,6 @@ func start(roam:=false,practice:=false,lab:=false):
 	arrived=false
 	won=false
 	place=ROSTER
-	late=12.
-	cuts=0
-	cut_timer=0.
-	misses=0
 	party=false
 	fine_time=0.
 	banner_time=0.
@@ -357,6 +424,9 @@ func start(roam:=false,practice:=false,lab:=false):
 	fx.lighting(0.)
 	outside=0.
 	campus.set_dusk(0.)
+	if lan_match:
+		lan_match.begin(self)
+		return
 	var types=[0,1,2,3]
 	types.erase(kind)
 	types.shuffle()
@@ -425,11 +495,6 @@ func start(roam:=false,practice:=false,lab:=false):
 	for i in layout.pads.size():medical_pad(layout.pads[i],medicine[i])
 	if test:
 		begin_match()
-	elif kind==0 and not survey and not autoplay:
-		set_mode("late")
-		player.hide()
-		camera_step(0.)
-		update_hud()
 	else:begin_intro()
 
 func begin_intro():
@@ -439,12 +504,21 @@ func begin_intro():
 	intro.begin(self)
 
 func finish_intro():
-	if mode!="intro":return
+	if mode not in ["intro","stall"]:return
 	intro.finish()
-	begin_match()
+	if mode=="stall":
+		# The round has been live since the deck locked. Only hand back
+		# Dylan and the camera, preserving the actual time and world state.
+		set_mode("pause" if in_background else "game")
+		camera_step(0.)
+		update_hud()
+	else:begin_match()
 
-func begin_match():
+func begin_match(in_stall:=false):
 	fx.storm(zone,radius)
+	if in_stall:
+		set_mode("stall")
+		return
 	set_mode("game")
 	camera_step(0.)
 	update_hud()
@@ -626,6 +700,12 @@ func claim(a,box):
 		fx.audio("loot",-2,1.+.12*tier)
 
 func command(key:String):
+	if lan_match:
+		lan_match.command(key)
+		return
+	if key=="lan" and mode=="menu":
+		open_lan()
+		return
 	if mode=="upgrade":
 		if key=="leave":leave_loot()
 		elif key.begins_with("level"):choose(int(key.right(1)))
@@ -655,18 +735,24 @@ func command(key:String):
 		"left":select_hero(kind-1)
 		"right":select_hero(kind+1)
 		"resume":set_mode("game")
-		"skip":
-			if mode=="late":late=minf(late,1.5)
-		"snip":cut()
 		_:
 			if key.begins_with("pick"):select_hero(int(key.right(1)))
 
 func _notification(what):
+	if what==NOTIFICATION_APPLICATION_FOCUS_IN:in_background=false
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and not (survey or test):
+		in_background=true
+		if lan_match:
+			lan_match.release_controls()
+			return
 		end_web_hold()
+		if mode=="stall":intro.stall.held=0
 		if mode in ["game","upgrade"]:set_mode("pause")
 
 func end_web_hold():
+	if lan_match:
+		lan_match.cancel_web()
+		return
 	web_buttons=0
 	web_seeking=false
 	tap_target=null
@@ -729,10 +815,20 @@ func _shift(pressed:bool,now:int):
 
 func _input(e):
 	if test or survey:return
+	if mode=="lan_lobby":return
+	if lan_match:
+		lan_match.input(e)
+		return
+	if is_instance_valid(apocalypse_view) and apocalypse_view.handle_input(e):
+		get_viewport().set_input_as_handled()
+		return
 	# Key-up must also work during hit-stop, while paused and over loot cards.
 	if web_buttons and not e.is_pressed() and web_button(e):
 		web_buttons&=~web_button(e)
 		if not web_buttons:finish_web_press()
+		return
+	if mode=="stall":
+		if intro.stall.handle_input(e,fx):get_viewport().set_input_as_handled()
 		return
 	if mode=="intro":
 		if not e.is_pressed() or e.is_echo():return
@@ -813,15 +909,13 @@ func _input(e):
 			if k==KEY_T or b==JOY_BUTTON_Y:command("tour")
 			if k==KEY_P or b==JOY_BUTTON_X:command("practice")
 			if k==KEY_C or b==JOY_BUTTON_DPAD_UP:command("combo_lab")
+			if k==KEY_L:command("lan")
 		"tour":
 			if k in [KEY_A,KEY_LEFT] or b==JOY_BUTTON_DPAD_LEFT:command("prev_site")
 			if k in [KEY_D,KEY_RIGHT] or b==JOY_BUTTON_DPAD_RIGHT:command("next_site")
 			if k==KEY_SPACE or accept:command("angle")
 			if k==KEY_L or b==JOY_BUTTON_X:command("lighting")
 			if back or k==KEY_T or b==JOY_BUTTON_B:command("menu")
-		"late":
-			if k==KEY_SPACE or accept:cut()
-			elif k==KEY_TAB or back or b==JOY_BUTTON_B:command("skip")
 		"upgrade":
 			if k in [KEY_ESCAPE,KEY_Z] or b==JOY_BUTTON_X:leave_loot()
 			elif b==JOY_BUTTON_START:set_mode("pause")
@@ -871,6 +965,12 @@ func _movement()->Vector3:
 	return Vector3(key(KEY_D)-key(KEY_A)+joy(JOY_AXIS_LEFT_X),0,key(KEY_S)-key(KEY_W)+joy(JOY_AXIS_LEFT_Y)).limit_length().rotated(Vector3.UP,yaw)
 
 func drive(dt):
+	if apocalypse_view.input_locked():
+		player.walk=Vector3.ZERO
+		player.want_run=false
+		mouse_attack=false
+		trigger_r=false
+		return
 	if (trigger_r or mouse_attack) and (player.combo>0 or player.walk_age>=.25):
 		player.buffer_follow()
 	var turn=0. if mode=="upgrade" else (key(KEY_RIGHT)-key(KEY_LEFT))*1.8
@@ -888,6 +988,7 @@ func camera_height()->float:
 	return CAMERA_HEIGHT+.64*(player.model._height-1.)
 
 func camera_step(dt):
+	if apocalypse_view.camera_step(dt):return
 	var dj:bool=player.kind==0 and not player.gear.flight.on
 	var combat:bool=player.hitting>0. or (player.casting>0. and player.swing<=0.)
 	combat_view=lerpf(combat_view,1. if combat else 0.,1.-exp(-dt*8.))
@@ -896,7 +997,8 @@ func camera_step(dt):
 	var flow:=dylan_view.travel if dj else 0.
 	var rush:=dylan_view.speed if dj else 0.
 	swing_view=lerpf(swing_view,1. if player.swing>0. or player.web_coast else 0.,1.-exp(-dt*5.5))
-	var aerial=player.twister!=null or (not player.is_on_floor() and player.swing<=0. and not player.gear.flight.on)
+	var grounded:bool=player.visual_grounded()
+	var aerial=player.twister!=null or (not grounded and player.swing<=0. and not player.gear.flight.on)
 	# Leave room above the opponent as the funnel opens. Never turn the
 	# player's aim with the spinning character.
 	var wind:=0.
@@ -957,6 +1059,7 @@ func camera_step(dt):
 		campus.paint["crown"].set_shader_parameter("swing_clearance",cut)
 	if player.kind==0 and mode=="game" and not autoplay and not exploring:
 		update_web_aim()
+	apocalypse_view.impact_camera()
 
 func update_web_aim():
 	grapple_mark=player.duel.target if player.duel.active else player.duel.acquire(player)
@@ -981,7 +1084,7 @@ func sees(a,b)->bool:
 	return ray(a.position+Vector3.UP,b.position+Vector3.UP).is_empty()
 func aimed_rival(fighter,reach:float,tolerance:float):
 	if not fighter.active():return null
-	var camera:Camera3D = cam
+	var camera:Camera3D = aim_camera(fighter)
 	var use_camera:bool = fighter.human and not autoplay
 	var best = null
 	var score := INF
@@ -1051,21 +1154,6 @@ func fined():
 	fine=TICKETS.pick_random()
 	fine_time=.91
 	flash=1.
-func cut():
-	if mode!="late" or cut_timer<0:return
-	if absf(cursor-.5)<=.10:
-		cuts+=1
-		fx.audio("cut",-2,1.+cuts*.12)
-	else:misses+=1;fx.audio("step",0,.6)
-	cut_timer=-.24
-	cursor=0.
-func late_game(dt):
-	late-=dt
-	cut_timer+=dt
-	cursor=maxf(0.,cut_timer)*(.42+.09*cuts)
-	if cursor>=1.:misses+=1;cut_timer=-.1
-	if late<=0 or cuts>=3:begin_intro()
-
 # Each fighter explores a small patch, then shifts along a separate bearing
 # as the ring closes. Only nearby skirmishes interrupt the patrol.
 func patrol(a)->Vector2:
@@ -1251,10 +1339,7 @@ func events(dt):
 		player.restore(15.)
 		fx.audio("loot")
 		announce("CHECKED IN!   +28 ULT")
-	var light=smoothstep(80.,248.,elapsed)
-	if absf(fx.last_dusk-light)>.024:
-		fx.lighting(light)
-		campus.set_dusk(light)
+	match_lighting(smoothstep(80.,248.,elapsed))
 	for c in pickups:
 		if c.used or c.at.distance_squared_to(player.position)>4900.:continue
 		var n=c.node.beacon
@@ -1267,7 +1352,20 @@ func events(dt):
 			echoes.remove_at(i)
 		else:e.node.pose(dt,0.,true,"cast",.6)
 
+func match_lighting(light:float):
+	if absf(fx.last_dusk-light)>.024:
+		fx.lighting(light)
+		campus.set_dusk(light)
+
 func tick(dt):
+	if lan_match:return
+	if mode not in ["game","upgrade","stall"]:return
+	if apocalypse.cinematic():
+		apocalypse.advance(dt)
+		apocalypse_fx.advance(dt)
+		apocalypse_view.advance(dt)
+		camera_step(dt)
+		return
 	campus.rooms.update(player,dt)
 	if not survey and not test and not fx.silenced and mode=="game":room_tone.update(self,dt)
 	if exploring:
@@ -1290,26 +1388,30 @@ func tick(dt):
 	if mode in ["game","upgrade"] and not autoplay and not survey:drive(dt)
 	if combo_practice:
 		combo_practice.advance(self,dt)
+		advance_apocalypse(dt)
 		camera_step(dt)
 		return
 	if swing_practice:
 		swing_practice.advance(self,dt)
+		advance_apocalypse(dt)
 		camera_step(dt)
 		return
 	events(dt)
 	office_hours(dt)
 	alive=0
 	for a in fighters:
-		if not a.alive:continue
+		if not a.alive or (mode=="stall" and a==player):continue
 		var before=a.xz()
 		a.advance(dt)
 		a.stats.distance+=a.xz().distance_to(before)
 	summons.advance(dt)
+	advance_apocalypse(dt)
 	for a in fighters:
 		if a.alive and a.summon_type=="":alive+=1
 	if mode=="upgrade" and player.alive and not can_choose():leave_loot()
 	if mode in ["game","upgrade"]:camera_step(dt)
 	if (not player.alive and not test) or alive<=1:
+		if mode=="stall":intro.finish()
 		place=alive+1 if not player.alive else 1
 		won=player.alive and alive<=1
 		set_mode("result")
@@ -1336,6 +1438,12 @@ func tick(dt):
 				kind=test_match
 				start()
 
+func advance_apocalypse(dt:float):
+	if lan_match:return
+	apocalypse.advance(dt)
+	apocalypse_fx.advance(dt)
+	apocalypse_view.advance(dt)
+
 func finalists()->Array:
 	var rows:=[]
 	for a in fighters:
@@ -1349,20 +1457,26 @@ func finalists()->Array:
 func _physics_process(dt):
 	if survey:return
 	local_clock+=dt
-	if mode=="intro":
+	if mode=="lan_lobby":return
+	if lan_match:
+		lan_match.tick(dt)
+		return
+	if mode in ["intro","stall"]:
+		if mode=="stall":
+			tick(dt)
+			if mode!="stall":return
 		if intro.advance(dt):finish_intro()
 		return
 	if mode=="menu":
 		angle+=dt
 		preview.rotation.y=PI-.28+sin(angle*.7)*.135
 		preview.pose(dt,0.,true,"show",0.)
-	elif mode=="late":late_game(dt)
 	elif mode=="result" and podium.visible:
 		podium.advance(dt)
 		return
 	elif mode in ["game","upgrade"]:tick(dt)
 	if exploring and mode=="game":
-		hud.visible=map_held()
+		hud.visible=map_held() or (player.gainer_time>0. and player.model.visible)
 		if not hud.visible:return
 	if not test:update_hud()
 
@@ -1372,19 +1486,22 @@ func map_held()->bool:
 func update_hud():
 	if podium.visible:return
 	var d={"mode":mode,"kind":kind,"pad":pad,"total":ROSTER}
+	d["braeden_apocalypse"]=apocalypse.phase!="idle"
 	if combo_practice:combo_practice.hud(self,d)
 	if swing_practice:swing_practice.hud(self,d)
 	if mode=="tour":d.merge(tour.labels())
 	if is_instance_valid(player):
 		active_marks.clear()
-		var goal=ground(DEST[phase])+Vector3.UP*3.5
-		var way=cam.unproject_position(goal)
-		if cam.is_position_behind(goal):
-			way=Vector2(34 if cam.to_local(goal).x<0 else 1406,402)
+		var way:=Vector2.ZERO
+		if not lan_match:
+			var goal=ground(DEST[phase])+Vector3.UP*3.5
+			way=cam.unproject_position(goal)
+			if cam.is_position_behind(goal):
+				way=Vector2(34 if cam.to_local(goal).x<0 else 1406,402)
 		var active_hits:=0
 		for a in fighters:
 			if a.hit_chain.source==player:active_hits=maxi(active_hits,a.hit_chain.hits)
-			if a!=player and a.active() and a.sees_player:active_marks.append(a.xz())
+			if a!=player and (a.alive if lan_match else a.active() and a.sees_player):active_marks.append(a.xz())
 		if loot_dirty:
 			heal_marks.clear()
 			for c in med_pads:
@@ -1397,6 +1514,20 @@ func update_hud():
 		if left_box and left_box!=box:left_box=null
 		var gear=player.gear
 		if mode=="game" and player.kind==0 and not autoplay:
+			var motion=player.model._dylan
+			if (player.gainer_time>0. or motion.trick>=0) and player.model.is_visible_in_tree():
+				var progress:float=1.-player.gainer_time/player.GAINER_DURATION
+				var head:Node3D=player.model.joints.Head
+				var mouth:=head.to_global(Vector3(0.,.05,-.084))
+				if not cam.is_position_behind(mouth):
+					if motion.trick>=0:
+						d["quip"]={"progress":motion.trick_progress,"mouth":cam.unproject_position(mouth),
+							"anchor":cam.unproject_position(player.position+Vector3.UP*1.25),
+							"text":motion.QUIPS[motion.trick]}
+					elif progress>.26 and progress<.79:
+						d["quip"]={"progress":progress,"mouth":cam.unproject_position(mouth),
+							"eye":cam.unproject_position(head.to_global(Vector3(-.045,.115,-.083))),
+							"hand":cam.unproject_position(player.model.hand_global())}
 			d["web_seeking"]=web_seeking
 			d["web_held"]=player.web_committed()
 			d["web_chain"]=player.web_chain
@@ -1420,6 +1551,7 @@ func update_hud():
 				d["lock"]=cam.unproject_position(mark.position+Vector3.UP*(mark.bar_height+.36))
 				d["mark"]=NAMES[mark.kind] if mark.kind<4 else "ROOKIE %02d"%(mark.number+1)
 		if player.kind==2:
+			d["reaper_recast"]=apocalypse.can_recast(player)
 			var funk_target=closest(player,20.,.5)
 			d.merge({"swarm_form":player.is_swarm(),"cloud_left":player.braeden.cloud_left,"swap_ready":player.braeden.swap_ready and player.braeden.swap_lock<=0.,"funk_stacks":funk_target.braeden.funk_for(player) if funk_target else 0})
 		d.merge({"levels":player.levels,"webs":player.webs,"upgrade":upgrade_box,"selected":selection,"left":left_box!=null})
@@ -1431,8 +1563,9 @@ func update_hud():
 			"roads":campus.neighborhood.network,"walks":campus.walks,"piazza":campus.neighborhood.offset+Vector2(-37,-11),
 			"party_pos":DEST[2],"exploring":exploring,"big_map":mode!="upgrade" and map_held(),
 			"chests":loot_marks,"banner":banner if banner_time>0 else "","fine":fine if fine_time>0 else "",
-			"flash":flash,"won":won,"place":place,"late":late,"misses":misses,"buff":player.buff,"cursor":cursor,"cuts":cuts,"party":party,
+			"flash":flash,"won":won,"place":place,"buff":player.buff,"party":party,
 			"obstacles":campus.obstacles,"links":active_hits,"parried":player.parry_time})
+	if lan_match:lan_match.hud(d)
 	hud.data=d
 	hud.queue_redraw()
 
@@ -1477,7 +1610,7 @@ func photo_tour():
 		while intro.elapsed<times[i]:intro.advance(1./60.)
 		await snap("intro"+str(i))
 	finish_intro()
-	await snap("late")
+	await snap("arrival")
 	stage_survey()
 	await snap("quad")
 	pitch=-.30

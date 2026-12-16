@@ -2,13 +2,13 @@
 
 [Project guide](../README.md) · [Game design](../GAME_DESIGN.md) · [Character kits](CHARACTERS.md)
 
-**Baseline** · AEPUAH! 0.16.1, Orange Circle, Heroic cast. Distances are in meters, times are in simulation seconds, and damage values are base amounts unless marked otherwise. These are the current playtest rules. When a change deliberately alters a rule, update the corresponding behavior, player-facing explanation and tests together.
+**Baseline** · AEPUAH! 0.16.1 solo and LAN for 1–4 players, Orange Circle, Heroic cast. Distances are in meters, times are in simulation seconds, and damage values are base amounts unless marked otherwise. When a change deliberately alters a rule, update the corresponding behavior, player-facing explanation and tests together.
 
-[Round flow](#round-flow-and-clocks) · [World](#fixed-world-and-changing-placements) · [Storm and objectives](#phases-objectives-and-hazards) · [Loot](#loot-upgrades-and-inventory) · [Healing](#healing) · [Scoring](#health-attribution-and-standings) · [Bots](#bot-behavior-and-temporary-fighters) · [Tests](#regression-checks-by-change)
+[LAN play](#lan-play) · [Solo round flow](#round-flow-and-clocks) · [World](#fixed-world-and-changing-placements) · [Storm and objectives](#phases-objectives-and-hazards) · [Loot](#loot-upgrades-and-inventory) · [Healing](#healing) · [Scoring](#health-attribution-and-standings) · [Bots](#bot-behavior-and-temporary-fighters) · [Tests](#regression-checks-by-change)
 
 ## What decides a round
 
-One local player and 23 computer-controlled opponents enter the same arena. The last roster fighter alive wins. Check-ins, equipment, upgrades and eliminations help a fighter survive. None awards victory by itself. A player can win with zero eliminations.
+The last roster fighter alive wins in both modes. A player can win with zero eliminations. **LAN play** supports two to four human fighters. A host alone enters practice with no winner. **Play Solo** has one local player and 23 computer-controlled opponents. The table below describes the solo roster.
 
 | Participant | Count | What counts toward the result |
 | --- | ---: | --- |
@@ -17,16 +17,33 @@ One local player and 23 computer-controlled opponents enter the same arena. The 
 | Officers and shadow doubles | Temporary | They have health, collision and attacks. They never earn a placement, drop loot, take objectives or contribute to the survivor count. |
 | Pets, Iggy's echoes and Dylan M's helpers | Attachments or effects | These belong to a fighter. Their visible presence never adds another survivor. |
 
-Use `fighters[0]` for the local player. `kind` selects a character or rookie model, `number` identifies an actor in this round, and the persistent pool slot identifies the reusable body. The three values can differ. For example, a human Iggy has number 0 and kind 1. The live `fighters` array can grow beyond 24 when summons join. Count only living actors with an empty `summon_type` for standings.
+Use `player` for the local fighter. In solo play, this is `fighters[0]`. `kind` selects a character or rookie model, `number` identifies an actor in this round, and the persistent pool slot identifies the reusable body. The three values can differ. For example, a solo Iggy has number 0 and kind 1. The live `fighters` array can grow beyond 24 when summons join. Count only living actors with an empty `summon_type` for standings.
 
 Sources include [main.gd](../game/main.gd) (`start`, `tick`, `finalists`), [rival.gd](../game/rival.gd) (`setup`, `can_hit`, `die`) and [summons.gd](../game/summons.gd).
 
+## LAN play
+
+Use [matching LAN builds](../README.md#lan-play) on the same network. The host plays and resolves movement, powers, hits, health, the ring and the result. Guests send their controls and aim, then display the host’s updates. All peers sort the selected fighters by hero kind. Each fighter’s `number` indexes the round’s `fighters` array. The local fighter is `lan_match.by_hero[kind]`. Unselected heroes have no entries.
+
+Braeden's Reaper arrival is a shared, host-timed three-second cinematic that freezes combat and match/form clocks. His flood recast uses the remaining twenty-second form; it adds no contestants. The host validates command points and resolves flood ticks, giant hits, short grabs and temporary fly echoes. Guests render snapshots rather than applying damage locally. Echo victims keep their selected fighter. At most three echoes exist, each for eight seconds or the remaining form duration. Disconnect, round end and retry clear the effect on all peers. See [Braeden's full values and counterplay](CHARACTERS.md#braeden--kind-2).
+
+1. **Lobby.** Each connected player takes a different hero. The host assigns a free hero when a preferred one is taken. Players can swap unlocked picks. Ready locks a fighter. Wait for friends before readying up. The last vote among the connected players starts loading. The host begins a three-second countdown after everyone loads. A load wait over 18 seconds returns the group to the lobby. A host alone starts practice without bots, a closing ring or a win condition. Esc followed by C reopens the room.
+2. **Opening.** Spawn only the selected fighters at their assigned positions. Dylan J starts at (0, 17), Iggy at (17, 0), Braeden at (0, −17) and Dylan M at (−17, 0), all facing the fountain. Each begins with 100 HP, 100 stamina, 30 ultimate charge and level 1 powers. The ordinary attack and defense rules apply. LAN omits rookies, loot, check-ins and the Registrar.
+3. **[The Big Push](../game/outhouse_intro.gd).** Only a selected Dylan J rides up inside the outhouse during the countdown. **GO** lets everyone else fight immediately. The clock runs during the challenge. Only Dylan J remains protected and unable to fight. Hold Space, Enter, left click or controller A, then release in the green three times. The bands match solo play at 43–71%, 59–82% and 71–90%. You cannot skip The Big Push in LAN. The third success or the automatic flush at 12 seconds starts a 1.28-second exit. Dylan joins the ongoing fight when the exit ends.
+4. **Ring in matches with opponents.** The radius starts at 46 m, begins shrinking at 10 seconds and reaches 0.35 m at 150 seconds. The center moves from the fountain to (0, 7) between 35 and 120 seconds. All views use the host’s clock to fade from daylight to sunset between 40 and 120 seconds. Outside fines start at 3 HP every 1.55 seconds, rise to 5 HP at 40 seconds and 8 HP at 80 seconds, then reach 13 HP every 1.30 seconds at 120 seconds. From 150 seconds onward, the ring holds and fines deal 24 HP every 1.30 seconds until the fight ends.
+5. **Survival.** Esc or losing focus releases local controls while the match continues. Eliminated players spectate and can switch survivors with Space or Tab. Even if the host is eliminated, its laptop runs the remaining fight. One survivor wins. Zero survivors after a simulation step means a draw. All screens show the result, KOs and damage.
+6. **Rematch or exit.** Each player can cast or cancel a **Play Again** vote. Unanimous votes restart the round with the same picks, including the outhouse if Dylan J is present. The host can choose **Change Fighters** to reopen selection. A guest disconnect during play or results sends everyone else to the lobby and clears ready votes. The remaining players can start again immediately or let more people join. A host disconnect closes the room. There is no AI replacement.
+
+See [session and votes](../game/lan_session.gd), [match simulation](../game/lan_match.gd), [controls](../game/lan_input.gd), [guest updates](../game/lan_replica.gd) and [results](../game/lan_overlay.gd).
+
 ## Round flow and clocks
 
+The remaining round, placement, objective, loot and bot rules describe **Play Solo**.
+
 1. **Roster.** Choose a hero. A normal start resets the round, assigns opponents, places all 24 fighters, deals loot and turns the camera toward the opening chest.
-2. **Dylan J's timing challenge.** His ordinary human start runs `late` before the lift. Three cuts within 0.10 of the midpoint complete it. The timer runs for up to 12 seconds. Skip shortens the remainder to at most 1.5 seconds. Rivals and the storm wait.
-3. **Lift and countdown.** The model rides the 34 m lift while its collision body waits at the spawn point. The first eight seconds can be skipped. The five-second countdown still plays. The normal match clock starts at **GO**.
-4. **Live play.** `game` and `upgrade` both advance the match. Reading the map and choosing a card leave the player vulnerable. Focus loss during either mode invokes pause. Pausing stops match simulation, including consumable and flight timers.
+2. **Lift and countdown.** The model rides the 34 m lift while its collision body waits at spawn. Dylan J’s countdown runs over the final five seconds of the eight-second ascent. Reaching the street or skipping the lift starts his match immediately at **GO** in `stall` mode. The other three heroes count down for five seconds after riding or skipping the lift.
+3. **[The Big Push](../game/outhouse_intro.gd).** Dylan J has 12 seconds to release three times in the green. Hold Space, Enter, left click or controller A to build pressure. The target bands are 43–71%, 59–82% and 71–90%. A miss preserves earlier successes. Success, timeout and skip (Tab, Esc, controller B or Start, or the Skip button) all trigger a 1.28 s exit. If the app loses focus, pressure drops. If it’s still in the background when Dylan steps out, the local game pauses.
+4. **Live play.** The match clock, storm, bots and loot advance throughout `stall`, including the exit. Dylan counts as alive, stays untargetable and can only use the outhouse controls. Stepping out hands control directly to `game` without a second countdown or reset. In `game` and `upgrade`, reading the map and choosing a card leave the player vulnerable. Focus loss during either mode invokes pause. Pausing stops match simulation, including consumable and flight timers.
 5. **Result.** A human elimination ends normal play immediately after that simulation step. Place equals the remaining roster count plus one on defeat. A win requires the player to be alive and triggers the three-person podium. Retry starts a fresh round. Returning to the roster clears the previous encounter.
 
 The normal physics step updates rooms, reads movement, runs phase events and the Registrar, advances fighters, processes summon arrivals and removals, counts survivors, rechecks an open upgrade and resolves the camera and result. Queue new summons through [summons.gd](../game/summons.gd) so they join after the current fighter iteration. A fighter's brief hit pause leaves gear timers running. A menu pause stops the simulation for everyone.
@@ -177,10 +194,14 @@ godot --headless --path game --fixed-fps 60 --script ../tools/loot_test.gd
 
 Read the final check line for `failed []` and inspect the log for script errors. The individual scripts below follow the same invocation pattern. For a full simulation, use `godot --headless --path game --fixed-fps 60 --quit-after 95000 -- --verify` and look for `ALL FOUR MATCHES COMPLETE`.
 
+For multiplayer changes, run [the LAN test script](../tools/test-lan.sh) from the repository root on macOS. It checks [room discovery](../tools/lan_discovery_test.gd), [assignment, votes and disconnects](../tools/lan_session_test.gd), [camera and input handling](../tools/lan_input_test.gd) and [one through four participants and rematches](../tools/lan_match_test.gd). Follow the [LAN regression guide](../README.md#lan-regression-checks) for packaged and physical laptop checks.
+
 | Changed behavior | Useful checks |
 | --- | --- |
 | Map, placements, reset and collision | [Locations](../tools/locations_test.gd), [surfaces](../tools/surfaces_test.gd), [traversal](../tools/traversal_test.gd) |
 | Loot and level selection | [Loot](../tools/loot_test.gd), [chapter input](../tools/chapter_input_test.gd), [upgrades](../tools/upgrades_test.gd) |
 | HP, healing, immunity and outcomes | [Health](../tools/health_test.gd), [healing](../tools/healing_test.gd), [trips](../tools/trip_test.gd) |
 | Active gear, pets, temporary fighters | [Flight](../tools/flight_test.gd), [pets](../tools/pet_test.gd), [summons](../tools/summons_test.gd) |
+| Reaper arrival, flood, grabs and fly echoes | [Apocalypse simulation](../tools/braeden_apocalypse_test.gd), [rendered review](../tools/braeden_apocalypse_review.gd) |
+| Reaper LAN snapshots and commands | [Authority checks](../tools/lan_apocalypse_unit_test.gd), [two-process host and guest](../tools/lan_apocalypse_test.gd) |
 | Results, stats, replay, inputs | [Standings](../tools/standings_test.gd), [four-character playtest](../tools/playtest.gd) |

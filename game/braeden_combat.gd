@@ -106,7 +106,7 @@ func swarm_stat(slot:int,label:String)->float:
 	return fighter.POWERS.BRAEDEN_SWARM_STATS[slot][label][fighter.levels[slot]]
 
 func show_teleport(committed:=false):
-	if not fighter.human or fighter.arena.autoplay:return
+	if fighter!=fighter.arena.player or fighter.arena.autoplay:return
 	var preview:=teleport_preview()
 	preview.committed=committed
 	if committed and prepared.is_finite():
@@ -197,6 +197,7 @@ func activate(slot:int):
 		cloud_left=0.
 		swap_ready=false
 		was_swarm=true
+		fighter.arena.apocalypse.begin(fighter)
 		_clear_cloud_rings()
 		fighter.fx.burst(fighter.position+Vector3.UP,fighter.color,35)
 		sound("hive_awaken")

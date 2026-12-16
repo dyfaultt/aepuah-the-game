@@ -14,15 +14,14 @@ static func animate(rig,dt:float,mode:String):
 		if rig.weight>0. or rig.rest<.42:_stride(rig,dt)
 
 static func swarm_locomotion(rig,mode:String,speed:float):
-	# The hive keeps Braeden's broad outline, but the arms float away from
-	# his sides and the chest leads each step like a gathered hunting swarm.
+	# A deliberate upright Reaper stance keeps the hood and scythe clear.
 	var breathe:=sin(rig.breath*2.3)
 	var drive:=smoothstep(0.,7.,speed)
-	rig._joint(rig.TORSO,-.34-.24*drive,.06*breathe,.045*cos(rig.breath))
-	rig._joint(rig.HEAD,.26+.19*drive,-.07*breathe)
+	rig._joint(rig.TORSO,-.07-.21*drive,.04*breathe,.025*cos(rig.breath))
+	rig._joint(rig.HEAD,.03+.16*drive,-.04*breathe)
 	for side in 2:
 		var s:=float(2*side-1)
-		rig._arm(side,-.48-.32*drive,1.17+.10*sin(rig.breath*3.+s),.54+.13*breathe*s,.31)
+		rig._arm(side,-.12-.28*drive,.48+.07*sin(rig.breath*2.+s),.28+.05*breathe*s,.16)
 	if mode=="jump":
 		rig._leg(0,.64,-1.20,.14,.24)
 		rig._leg(1,-.21,-.77,.11,.28)

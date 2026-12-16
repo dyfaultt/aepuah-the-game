@@ -1,12 +1,14 @@
 # AEPUAH! The Game
 
-**0.16.1 · Heroic cast · Godot 4.5.1 · Single-player 3D campus brawler**
+**Heroic cast · Godot 4.5.1 · Solo campus brawler and LAN for 1–4 players**
 
-[Download for macOS](https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1/AEPUAH-v0.16.1-macOS.zip) · [Game design document](GAME_DESIGN.md) · [Character reference](docs/CHARACTERS.md) · [Match rules](docs/MATCH_RULES.md) · [Agent instructions](AGENTS.md)
+[Solo 0.16.1 for macOS](https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1/AEPUAH-v0.16.1-macOS.zip) · [Play with friends](#lan-play) · [Game design document](GAME_DESIGN.md) · [Character reference](docs/CHARACTERS.md) · [Match rules](docs/MATCH_RULES.md) · [Agent instructions](AGENTS.md)
 
 ![From left to right, Dylan J, Iggy, Braeden and Dylan M in the Heroic game models](previews/portraits/Heroic-lineup.jpg)
 
-Choose one of four brothers and outlast the other 23 fighters in a condensed version of Orange and the Chapman campus. A typical opening gives you a choice. Take the chapter upgrade in front of you, follow an opponent into a fight or head straight for the first check-in. The same route that gets you to a chest can leave you exposed when the safe circle moves.
+**LAN play** lets two to four friends fight around the Orange Circle fountain. Each player controls a different brother. Only the chosen fighters spawn. The last one standing wins. Open a room alone to practice with any fighter.
+
+**Play Solo** pits you against 23 rivals in a condensed version of Orange and the Chapman campus. Take the chapter upgrade in front of you, follow an opponent into a fight or head straight for the first check-in. The same route that gets you to a chest can leave you exposed when the safe circle moves.
 
 **Every playable character has four basic attacks in order, two abilities and one ultimate.** A single attack button drives the four moves. Abilities can change with the situation. Dylan J can tap Q to grapple a rival or hold Q to swing from scenery. Braeden's ultimate replaces his basics and Q/F with a swarm moveset for 20 seconds. These actions use the same inputs and slots.
 
@@ -14,7 +16,8 @@ Choose one of four brothers and outlast the other 23 fighters in a condensed ver
 
 | I want to… | Start here |
 | --- | --- |
-| Play a round | [Launch](#launch), [first match](#first-match), [controls](#controls) and [practice modes](#modes-and-shortcuts) |
+| Play with friends or practice alone | [LAN play](#lan-play) and [LAN rules](docs/MATCH_RULES.md#lan-play) |
+| Play solo | [Launch](#launch), [first match](#first-match), [controls](#controls) and [practice modes](#modes-and-shortcuts) |
 | Learn a character or check a damage value | [Roster and moves](#roster-and-moves) and [all attacks, abilities and upgrades](docs/CHARACTERS.md) |
 | Decide whether a proposed mechanic fits | [Design rules and worked examples](GAME_DESIGN.md) |
 | Understand chests, bots, check-ins and standings | [Match rules](docs/MATCH_RULES.md) |
@@ -22,26 +25,56 @@ Choose one of four brothers and outlast the other 23 fighters in a condensed ver
 | Diagnose a problem | [Troubleshooting](#troubleshooting) and [tests by change](#choose-tests-by-the-change) |
 | Change the models | [Heroic art pipeline](#heroic-art-pipeline) |
 | Change the streets or interiors | [World authoring](#world-authoring) |
-| Package a build | [Windows builds](#windows-builds) and [Mac export and release](#mac-export-and-release) |
+| Package a build | [LAN builds](#lan-builds), [Windows builds](#windows-builds) or [Mac export and release](#mac-export-and-release) |
 | Understand an older decision | [Project history](#project-history) |
 
 ## Launch
+
+### LAN play
+
+**Run matching builds from this revision on each computer.** The Reaper update uses LAN protocol **5** and supports one to four players across Mac and Windows. The previously published [LAN 4 builds](https://github.com/dyfaultt/aepuah-the-game/releases/tag/v0.16.1-lan.4) use the earlier protocol and cannot join these updated rooms. See [LAN builds](#lan-builds) to package this revision.
+
+1. Connect to the same trusted Wi-Fi or wired network and allow local network access if prompted. The download opens **Play With Friends**. From the source roster, press **L** or choose **LAN 1–4**.
+2. One player chooses **Host Game** (**H**) and shares the room name. Wait for all your friends to join before you ready up.
+3. Guests choose **Join** (**Enter**) under **Nearby Games**. Use the arrows to switch rooms. If yours is missing, press **J**, enter the address on the host’s screen and press **Enter**.
+4. Click a portrait or press **1–4** to pick a different fighter on each computer. Press **Space** to lock your choice. Once everyone in the room is ready and loaded, the three-second countdown begins. Empty slots stay empty.
+
+**Practicing alone?** Press **H**, choose a fighter and press **Space**. You can explore and try moves without opponents, a closing ring or a time limit. Press **Esc**, then **C** to reopen the room for friends.
+
+![Two players in a LAN room with Iggy ready and the host about to start as Dylan M](docs/lan-lobby.png)
+
+**If someone picks Dylan J**, he rides up inside the outhouse. Everyone else can fight at **GO** while he plays **The Big Push**. Hold **Space**, **Enter**, left click or controller **A**, then release in the green three times. The third success or the automatic flush after 12 seconds starts his 1.28-second exit. He stays protected until he steps out. There’s no skip in LAN. If nobody picks Dylan J, the match starts without the outhouse.
+
+Use **WASD** to move, the mouse to aim, left click to attack, right click to guard, **Space** to jump, **Shift** to sprint and **Ctrl** to dodge. **Q / F** use your abilities and **R** activates your ultimate at full charge. Everyone fights with their base kit. There are no pickups or check-ins. **Esc** opens your own menu while combat continues.
+
+For smoother play, run one copy of the game per laptop. Give the first launch time to compile shaders. If fullscreen feels slow, press **F11** to switch to a window. [See the four-player fight at sunset](docs/lan-match.png).
+
+After elimination, press **Space** to switch between survivors. Keep the host app open even when the host is out. At results, choose **Play Again** (**Enter**). A unanimous vote restarts with the same fighters. The host can choose **Change Fighters** (**C**) to return everyone to the room.
+
+Anyone on the network can join an open room. A guest leaving ends the round and clears everyone’s ready votes. The remaining players can ready up immediately or wait for another guest. The host leaving closes the room. There is no internet matchmaking or mid-round rejoin. See [connection troubleshooting](#troubleshooting) and [the LAN rules](docs/MATCH_RULES.md#lan-play).
+
+The published LAN 4 downloads below retain the older kit and protocol. Their filenames say “Four Player,” but those builds also support fewer players.
+
+| Download | What to open |
+| --- | --- |
+| [Mac ZIP · Apple silicon and Intel](https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1-lan.4/AEPUAH-Four-Player-LAN-macOS.zip) | Unzip and open **AEPUAH! Four Player LAN.app**. The app is locally signed and has not been notarized by Apple. |
+| [Windows x64 ZIP](https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1-lan.4/AEPUAH-Four-Player-LAN-Windows-x64.zip) | Choose **Extract All** and open **AEPUAH-Four-Player-LAN.exe** in the extracted folder. Keep the `.pck` file beside it. The executable is unsigned. Frame rates on Windows GPUs are still unmeasured. |
 
 ### Play the Windows build
 
 Extract the complete **Windows ZIP**, then open **AEPUAH.exe**. Keep **AEPUAH.pck** and any included DLLs beside the executable. The build targets 64-bit Windows and uses Godot's Forward+ renderer, which requires a Vulkan-capable graphics driver. No Godot installation is needed to play an exported build.
 
-Windows packages are available as artifacts from the [Windows build workflow](https://github.com/dyfaultt/aepuah-the-game/actions/workflows/windows-build.yml). Releases tagged after Windows support is merged also build and attach their Windows ZIP. See [Windows builds](#windows-builds) to build locally.
+Download the **AEPUAH-Windows-x64** artifact for the revision you want from the [Windows build workflow](https://github.com/dyfaultt/aepuah-the-game/actions/workflows/windows-build.yml). Extract the Windows ZIP inside the artifact. See [Windows builds](#windows-builds) for local packaging and release automation.
 
 ### Play the Mac build
 
 Download the **macOS ZIP** attached to [v0.16.1](https://github.com/dyfaultt/aepuah-the-game/releases/tag/v0.16.1), unzip it and open **AEPUAH! The Game 0.16.1.app**. The included executable supports Apple silicon and Intel Macs running macOS 13 or later. It has an ad hoc signature and has not been notarized by Apple. If macOS blocks the app, use the source workflow below.
 
-The release app runs its own exported game pack. Editing a script in a checkout affects runs from source. To try the edit, launch that checkout.
+The v0.16.1 app runs its own exported game pack. To try Dylan J’s outhouse minigame, Double Jump and web tricks, [run the source](#run-the-source).
 
 ### Run the source
 
-The standard Godot 4.5.1 build is sufficient. The repository includes the meshes, shaders, textures, audio and font. Blender is only needed to regenerate models. The export presets target Windows x86_64 and universal macOS. Both use Forward+; the Metal driver setting applies only to macOS.
+The standard Godot 4.5.1 build is sufficient. The repository includes the meshes, shaders, textures, audio and font. Blender is only needed to regenerate models. The export presets target Windows x86_64 and universal macOS. Both use Forward+. The Metal driver setting applies only to macOS.
 
 1. Clone the repository with the command below.
 2. In Godot's Project Manager, import [game/project.godot](game/project.godot). Wait for the first asset import to complete.
@@ -66,12 +99,12 @@ if [ ! -x "$engine" ]; then engine="/Applications/Godot.app/Contents/MacOS/Godot
 "$engine" --path game
 ```
 
-Godot resolves `res://` inside `game/`. The test scripts are one directory above it. This is why a command issued at the repository root uses both `--path game` and `--script ../tools/combat_test.gd`.
+To launch straight into the lobby from source, run `godot --path game -- --lan`. Godot resolves `res://` inside `game/`. The test scripts are one directory above it. This is why a command issued at the repository root uses both `--path game` and `--script ../tools/combat_test.gd`.
 
 ## First match
 
-1. **Choose a fighter.** Try Iggy for a straightforward first match. Pick Dylan J to learn aerial movement. Press Enter or controller A to start.
-2. **Get through the opening.** Dylan J has a timing challenge. Press Space when the moving mark crosses the center three times, or Tab to shorten the challenge. During the lift, Space, left click or controller A skips ahead to the countdown. The match starts on **GO**.
+1. **Choose a fighter for Play Solo.** Try Iggy for a straightforward first match. Pick Dylan J to learn aerial movement. Press Enter or controller A to start.
+2. **Ride the lift.** Space, left click or controller A skips the ascent. Dylan J’s countdown runs on the way up. At **GO** the match starts while he’s still in the outhouse. Rivals can already fight and take loot. For **The Big Push**, hold Space, left click or A to build pressure, then release in the green. Get three releases in 12 seconds. In solo play, Tab or controller B skips the challenge. You take control as soon as Dylan steps out.
 3. **Take an upgrade.** The opening camera faces a chest with a chapter item. Walk up, press E to reveal it and E again to see the three cards. Choose a power with Q, F or R. A chapter adds one level for this round. Rivals keep moving while you choose.
 4. **Read the next hit.** Face a rival and watch the projected shape and range label. Tap attack for a short opening or hold to continue. Save stamina for an escape. The cyan pet marker can reach a target outside your own attack.
 5. **Play the map.** Hold Tab to orient yourself. Check in near each gold destination for health and ultimate charge. The purple Cambridge marker points to extra loot. Green crosses mark healing supplies. Stay inside the shrinking circle and move out of the Registrar's red warning.
@@ -82,7 +115,8 @@ Godot resolves `res://` inside `game/`. The test scripts are one directory above
 | From the roster | Keyboard | Controller | What to expect |
 | --- | --- | --- | --- |
 | Choose | 1–4, A/D or left/right | D-pad left/right | The preview, name, power hints and colors change together. |
-| Match | Enter or Space | A | One player, three other named fighters and twenty rookies. |
+| Play Solo | Enter or Space | A | One player, three other named fighters and twenty rookies. |
+| LAN 1–4 | L | — | [Host or join](#lan-play) a fight at the fountain, or practice alone. |
 | Combo Lab | C | D-pad up | Two fighters on the Memorial Hall walk. Change timing, defense and starting range. |
 | Swing Practice | P with Dylan J | X with Dylan J | Start on Chapman Grand with a street partner. P or X returns you to the roof. |
 | Free walk | V | — | Explore from Plaza Park without a normal round. Hold Tab for the map. L changes the light. |
@@ -94,11 +128,14 @@ Inside the lab, **C / D-pad up** cycles Quick, Standard and Long. **B / D-pad do
 
 ## Controls
 
-| In a match | Keyboard and mouse | Controller |
+Movement, attacks, defense and powers work in both modes. Inventory, the expanded map, camera switching and pause apply to solo play. See [LAN play](#lan-play) for lobby, spectator and rematch controls.
+
+| In a solo match | Keyboard and mouse | Controller |
 | --- | --- | --- |
 | Move and look | WASD, mouse or arrow keys to look | Left and right sticks |
 | Walk slowly / sprint | Hold Alt or Option / hold Shift | Light left-stick tilt / hold left-stick click |
 | Jump / catch a ledge | Space, hold or press again near the lip | A, hold or press again |
+| Double Jump (Dylan J only) | Tap Space in open air | Tap A in open air |
 | Roll / air dash | Ctrl or double-tap Shift within 300 ms | B |
 | Basic attack sequence | Left click, press again or hold | RT |
 | Frontal guard / timed parry | Hold right click, start just before contact to parry | Hold Y |
@@ -119,6 +156,10 @@ Inside the lab, **C / D-pad up** cycles Quick, Standard and Long. **B / D-pad do
 
 These bindings are contextual. X resets a practice session, picks up items in a match and dismisses upgrade cards. A card click should never start a punch. Keyboard bindings use physical keys. Check [the input dispatcher](game/main.gd) when changing button prompts.
 
+**Try Dylan J’s Double Jump in Swing Practice.** Run forward and press Jump again at the top of your leap. Dylan does a gainer, flipping backward as he travels forward. The trail clears as he winks, flashes a peace sign and shouts “BOOYAH!” You can also use the flip after releasing a web. You get one flip before landing and can still air dash.
+
+**Try a high web release.** Let go of Q or LB high above the street and watch Dylan flip, spin or work a puzzle cube while he cracks a joke. You can interrupt the trick with Double Jump or your next swing.
+
 ## Roster and moves
 
 | Choice | Combat identity | Four basics in order | Q / LB | F / RB | R / LT |
@@ -130,7 +171,7 @@ These bindings are contextual. X resets a practice session, picks up items in a 
 
 - **Dylan J** can grapple a marked rival with a tap or swing from an anchor with a hold. On foot F launches, in the air F stomps. A successful pursuit can earn a reduced-damage follow-up during cooldown.
 - **Iggy** needs a marked target in the open before committing Triple Twister. The same target can escape by dodging at touchdown. The three heel clicks are a timing cue.
-- **Braeden** places a cloud with F and presses F again to swap positions once. Basics and clouds build three Funk stacks; the next clean basic consumes them for 18 bonus damage. R transforms him into a humanoid swarm for 20 seconds: **Fly Claw → Wing Sweep → Brood Rush → Devour**, **Q · Hive Spear**, **F · Cyclone Shift**, and lifesteal from direct damage. The HUD switches to the active form's moves.
+- **Braeden** places a cloud with F and recasts to swap once. Basics and clouds build three Funk stacks; the next clean basic consumes them for 18 bonus damage. R summons a giant Reaper arrival, then gives him a twenty-second Reaper form with the swarm basics, Hive Spear, Cyclone Shift and direct-hit lifesteal. Recast R once to warn everyone of a shallow beer flood, rise above the arena and click points for giant strikes. Short grabs and weak fly copies leave healthy opponents in play. [Full values and counterplay](docs/CHARACTERS.md#braeden--kind-2).
 - **Dylan M** can face an opponent to reduce incoming damage while assistants attack. Movement after the initial cast can end Run in Parallel early.
 
 The [character reference](docs/CHARACTERS.md) lists damage, duration, reach, shape, resource costs, all three power levels and the difference between a manual and automatic hit. The [match reference](docs/MATCH_RULES.md) covers the ring, bot behavior, gear, healing, summons, scoring and resets.
@@ -179,6 +220,8 @@ The design guide describes what an ordinary change should preserve. The runtime 
 
 ### A normal round in code
 
+The flow below describes solo play. For LAN, `open_lan()` opens the room browser and `begin_lan()` selects the local hero. The multiplayer branch of `start()` passes control to [lan_match.gd](game/lan_match.gd) before the solo layout, bots or loot are created.
+
 1. **Selection.** `menu()` and `select_hero()` reuse a preview for each hero. Selection changes `kind`. The same order drives names, colors, cards, stats and GLBs.
 2. **Start.** `start()` calls `clear_round()`, resets doors and match state, requests a new [round layout](game/round_layout.gd), assigns actors and deals items. The existing campus stays in place. Practice and free walk branch here.
 3. **Input.** `_input()` handles physical buttons, presses and releases. `drive(dt)` reads continuous movement, aim, sprint and guard. `command()` routes HUD actions. An input change often needs all three paths plus the corresponding glyph.
@@ -194,10 +237,12 @@ All paths in this table are relative to `game/`.
 | Area | First files to inspect | Typical second check |
 | --- | --- | --- |
 | Modes, physical input, targeting and camera | [main.gd](game/main.gd), [hud.gd](game/hud.gd) | Key-up over pause or cards, gamepad equivalents, focus loss |
+| LAN rooms, character selection and ready votes | [lan_lobby.gd](game/lan_lobby.gd), [lan_session.gd](game/lan_session.gd) | [Nearby games](game/lan_discovery.gd), address entry, disconnects and rematches |
+| LAN simulation and presentation | [lan_match.gd](game/lan_match.gd), [lan_input.gd](game/lan_input.gd) | [Guest views](game/lan_replica.gd), [scoreboard and spectator UI](game/lan_overlay.gd), host and guest camera aim |
 | Attack geometry and projected range | [melee.gd](game/melee.gd), [rival.gd](game/rival.gd), [target_read.gd](game/target_read.gd) | [Traveling finisher](game/toss.gd), [contact effects](game/action_fx.gd), [pet zone](game/companion.gd) |
 | Power values and upgrades | [powers.gd](game/powers.gd), [rival.gd](game/rival.gd) | `main.gd` choice handling and AI, `hud.gd` card labels and hints |
 | Hit confirmation and interruptions | [hit_chain.gd](game/hit_chain.gd), [combo_practice.gd](game/combo_practice.gd) | Attacker recovery, guard, hit pause, airborne follow and combo meter |
-| Dylan J movement | [web_aim.gd](game/web_aim.gd), [web_tuning.gd](game/web_tuning.gd), [web_swing.gd](game/web_swing.gd) | [Camera](game/dylan_camera.gd), [pose](game/dylan_pose.gd), [combat grapple](game/dylan_combat.gd), [practice](game/swing_practice.gd) |
+| Dylan J movement | [Double Jump](game/rival.gd), [web aim](game/web_aim.gd), [tuning](game/web_tuning.gd), [swing physics](game/web_swing.gd) | [Camera](game/dylan_camera.gd), [pose](game/dylan_pose.gd), [tricks](game/swing_tricks.gd), [comic bubbles](game/dylan_callout.gd), [combat grapple](game/dylan_combat.gd), [practice](game/swing_practice.gd) |
 | Iggy's ultimate | [iggy_ultimate.gd](game/iggy_ultimate.gd), [style_iggy.gd](game/style_iggy.gd), [iggy_tornado.gd](game/iggy_tornado.gd) | Locked target, floor contact, safe destination, release on death |
 | Braeden and Dylan M | `specials()`, `advance_waves()` and `send_helper()` in [rival.gd](game/rival.gd) | [Cloud visuals](game/braeden_aura.gd), [swarm](game/braeden_swarm.gd), [assistants](game/assistant_model.gd) |
 | Loot and healing | [loot.gd](game/loot.gd), [gear.gd](game/gear.gd), [treasure.gd](game/treasure.gd) | `collect`, `claim` and `choose` in `main.gd`, [healing props](game/healing_props.gd), [trip effects](game/trip_effect.gd) |
@@ -205,16 +250,16 @@ All paths in this table are relative to `game/`.
 | Health, damage and defense | [health_feedback.gd](game/health_feedback.gd), [health_marker.gd](game/health_marker.gd), [guard_shell.gd](game/guard_shell.gd) | `take`, `restore`, `fined`, `die` and [damage numbers](game/damage_bursts.gd) |
 | Locomotion and animation | [avatar.gd](game/avatar.gd), [locomotion.gd](game/locomotion.gd), [pose_blend.gd](game/pose_blend.gd), [mantle.gd](game/mantle.gd) | Hand props, foot plants, interruption poses, equipment and distance detail |
 | Campus and streets | [campus.gd](game/campus.gd), [neighborhood.gd](game/neighborhood.gd), [world/](game/world/), [locations/](game/locations/) | [Round placement](game/round_layout.gd), [minimap](game/neighborhood_map.gd), [tour cameras](game/locations/tour.gd) |
-| Intro, portraits and results | [intro.gd](game/intro.gd), [launch_lift.gd](game/launch_lift.gd), [ultimate_cut_in.gd](game/ultimate_cut_in.gd), [podium_cast.gd](game/podium_cast.gd) | Visibility restoration, roster order, camera handoff, rematch |
-| Music and sound | [show.gd](game/show.gd), [sound/](game/sound/), [room ambience](game/world/air.gd) | [Synthesis scripts](tools/sound.py), [cape music](tools/cape_music.py), pause and mute behavior |
+| Intro, portraits and results | [intro.gd](game/intro.gd), [launch_lift.gd](game/launch_lift.gd), [outhouse_intro.gd](game/outhouse_intro.gd), [ultimate_cut_in.gd](game/ultimate_cut_in.gd), [podium_cast.gd](game/podium_cast.gd) | Visibility restoration, roster order, camera handoff, rematch |
+| Music and sound | [show.gd](game/show.gd), [sound/](game/sound/), [room ambience](game/world/air.gd) | [Base sounds](tools/sound.py), [cape music](tools/cape_music.py), [gainer shout](tools/booyah.py), [swing lines](tools/swing_voice.py), [outhouse effects](tools/outhouse_sound.py), [original Reaper synthesis](tools/braeden_overlord_sound.mjs), pause and mute behavior |
 
 ### Data and state that are easy to confuse
 
-- **Identity.** `fighters[0]` is the player. `kind` 0–3 means Dylan J, Iggy, Braeden and Dylan M. A player choosing Iggy has `number == 0`, `kind == 1` and a body in `actor_pool[1]`. Rookies use kinds 4–7 and share melee style 4. The live fighter list can grow when summons appear. Use roster eligibility for standings.
+- **Identity.** Use `player` for the local fighter. In solo play, `player == fighters[0]`. In LAN, only the selected heroes appear, sorted by kind. Use `lan_match.by_hero[kind]` for a chosen character and `fighters[actor.number]` for a round slot. With Braeden and Dylan M, slot 0 is kind 2 and slot 1 is kind 3. Kinds 0–3 mean Dylan J, Iggy, Braeden and Dylan M. A solo player choosing Iggy has `number == 0`, `kind == 1` and a body in `actor_pool[1]`. Rookies use kinds 4–7 and share melee style 4. The live solo fighter list can grow when summons appear. Use roster eligibility for standings.
 - **Array indexes.** The basic attack index is 0–3. The power slot is 0–2. The displayed power level is 1–3. A stat row stores its unit at index 0 and the three values at indexes 1–3. `power(slot, label)` uses the exact text key. Changing a label in one place can break a call site.
 - **Attack timing.** `combo` tracks the attacker's current beat. `target.hit_chain` tracks the defender's response window. `hits` on the stats sheet can count damage outside a confirmed chain. Keep those numbers separate in UI and tests.
 - **Round lifetime.** `clear_round()` retires temporary objects. `setup()` and `_reset_state()` refresh pooled bodies. Add new state to the correct reset path. Test switching heroes, a quick retry and a transition from practice back to a normal match.
-- **Modes.** `game` includes ordinary play, exploration and both practice variants. Check `exploring`, `combo_practice` and `swing_practice` before assuming that every actor, pickup or clock exists. `upgrade` still calls `tick`. `pause` stops the match. A world effect that runs on wall-clock time can drift across pause.
+- **Modes.** `game` includes solo and LAN play, exploration and practice modes. Check `lan_match`, `exploring`, `combo_practice` and `swing_practice` before assuming that every actor, pickup or clock exists. Solo `upgrade` and `stall` keep the match running. Solo `pause` stops it. In LAN, the host keeps the round running through the outhouse challenge and local menus.
 - **Coordinates.** Use X and Z for horizontal distance. A map `Vector2` stores world X and Z. Y is height. The main camera is offset from the body. A cursor over a visible target can still have an obstructed route from the fighter.
 
 ## Common changes
@@ -260,7 +305,7 @@ Open the resulting images and inspect the console for shader errors. A saved ima
 
 The town occupies a 384 × 384 m square. Positive X points east and positive Z points south. Orange Circle's fountain is at the world origin. The campus offset is `(0, −94)` in map coordinates. A building's local +Z axis points toward its frontage. Convert through the registered transform before placing a landmark camera, actor, pickup or door.
 
-The city plan has ID `160714`. [neighborhood.gd](game/neighborhood.gd) lays out streets, lots and named sites. [campus.gd](game/campus.gd) creates the visible and physical world. [round_layout.gd](game/round_layout.gd) spreads starts and pickups over it. A retry changes the opening positions and loot while preserving the street plan. Static map geometry is cached by layout ID. Check the cache when changing the plan.
+The city plan has ID `160714`. [neighborhood.gd](game/neighborhood.gd) lays out streets, lots and named sites. [campus.gd](game/campus.gd) creates the visible and physical world. [round_layout.gd](game/round_layout.gd) spreads solo starts and pickups over it. A solo retry changes the opening positions and loot while preserving the street plan. LAN reuses the four fountain starts. Static map geometry is cached by layout ID. Check the cache when changing the plan.
 
 For an interior, follow [the room conventions](WORLD_API.md) and the live signatures in [rooms.gd](game/world/rooms.gd). Use a unique site ID and one `begin` / `end` pair in a stable local frame. Register rooms and continuous walking routes. Keep clear door openings, stairs, landings and headroom. The authoring guide calls for at least 1.3 m of path width, 1.5 m through doors and 2.4 m of headroom. The tallest regular fighter is 2.1 m tall.
 
@@ -293,8 +338,10 @@ Entries below are script stems under [tools/](tools/). Append `.gd`. For example
 | Controls, keyboard and controller transitions | `playtest`, `chapter_input_test`, `weave_test`, `combo_escape_test` |
 | Hit areas, guard and preview | `combat_test`, `guard_test`, `target_test`, `air_fx_test` |
 | Combo timing, escape and UI | `hit_chain_test`, `combo_timing`, `combo_practice_test`, `combo_meter_test`, `combo_escape_test` |
-| Dylan J movement and grapple | `web_test`, `duel_test`, `practice_test`, `practice_launch`, `duel_practice`, `duel_rates`, `pendulum_probe`, `pendulum_rates`, `pendulum_chain`, `dylan_route`, `dylan_pose_test` |
+| Dylan J movement and grapple | `traversal_test`, `web_test`, `duel_test`, `practice_test`, `practice_launch`, `duel_practice`, `duel_rates`, `pendulum_probe`, `pendulum_rates`, `pendulum_chain`, `dylan_route`, `dylan_pose_test` |
 | Iggy and ultimates | `twister_test`, `ultimate_photos`, `upgrades_test` |
+| Braeden forms, Reaper arrival and flood | `braeden_test`, `braeden_apocalypse_test`, `braeden_apocalypse_review` (rendered) |
+| Reaper LAN authority and two-process commands | `lan_apocalypse_unit_test`, `lan_apocalypse_test` (host and guest) |
 | Loot, gear, heals and helpers | `loot_test`, `upgrades_test`, `pet_test`, `flight_test`, `summons_test`, `health_test`, `healing_test`, `trip_test` |
 | Rigs, clothing and animation | `anatomy_test`, `avatar_test`, `maps_test`, `fabric_test`, `motion_test`, `stride_test` |
 | Map and traversal | `locations_test`, `traversal_test`, `surfaces_test`, `world/field`, `world/circle_test` |
@@ -317,6 +364,41 @@ godot --headless --path game --fixed-fps 60 --quit-after 95000 -- --verify
 ```
 
 `--verify` and `--survey` are user arguments after the separator. Both seed the simulation and suppress normal input. Survey drives a staged capture. It is useful for reproduction but will not tell you whether ordinary input, audio or automatic physics stepping works.
+
+### LAN regression checks
+
+After importing the project, run [test-lan.sh](tools/test-lan.sh) on macOS. Use the first command for source or the second for a packaged Mac app. The runner sets `AEPUAH_LAN_TEST=1` so the headless processes use loopback ports 38584 and 38585 without disturbing a live room.
+
+```sh
+./tools/test-lan.sh
+./tools/test-lan.sh 'AEPUAH! Four Player LAN.app'
+```
+
+To check whether the Windows and Mac game data work together, pass the extracted Windows `.pck` as a second argument. One guest will load that file in Godot on the Mac. This checks the data only. The Windows executable still needs its own test.
+
+```sh
+win_dir="$(mktemp -d)"
+unzip -q AEPUAH-Four-Player-LAN-Windows-x64.zip -d "$win_dir"
+./tools/test-lan.sh 'AEPUAH! Four Player LAN.app' "$win_dir/AEPUAH-Four-Player-LAN.pck"
+```
+
+The runner checks discovery, votes, disconnects and input. It then runs solo practice, a duel without Dylan J, a trio without Iggy and two full rooms with Dylan J as guest and host. Each multiplayer group plays two rounds. Look for 14 `LAN MATCH CHECKS` summaries ending in `failed []`. These cover selected spawns, cameras, last-survivor results, spectating, rematches, storm damage and a return to the 24-fighter solo game.
+
+Verify that an unselected Dylan J leaves no outhouse and that his challenge returns on rematches when selected. Other players should be able to move at GO. Check both three successful releases and a timeout.
+
+These processes communicate on one computer. On separate computers, verify Wi-Fi discovery, direct join, permission prompts, aiming, movement under real latency and matching results. Include Windows x64 and macOS in the same room.
+
+#### Measure LAN frame times on Mac
+
+Run [benchmark-lan.sh](tools/benchmark-lan.sh) on an idle Mac. Pass the exported app to test a download, or omit the app path to use the imported project.
+
+```sh
+./tools/benchmark-lan.sh 'AEPUAH! Four Player LAN.app' --sunset
+```
+
+The script opens one muted 1280 × 720 window at a time with the normal graphics settings and frame cap. The host and guest runs each connect four local processes, three of which run without graphics. The script stages a plaza fight, warms up for three game seconds and samples eight seconds of frame times. It also runs solo as a separate reference. Solo has 20 rookies, different opponent behavior and a larger ring, so the difference in FPS cannot isolate networking cost.
+
+Look for the average FPS, the 95th and 99th percentile frame times, frames over 33 ms and the guest's update rate. The printed folder holds logs and screenshots. `--sunset` captures the late ring after timing ends. To repeat one view, prefix the command with `ROLE=guest`, `ROLE=host` or `ROLE=solo`. Use `RESOLUTION=1920x1080` for a larger window. The optional `--uncapped` turns off VSync and the frame cap in the measured window.
 
 ### World and visual checks
 
@@ -344,9 +426,20 @@ Use [combat_test.gd](tools/combat_test.gd) for a focused fighter scenario and [c
 
 For a manual pass, try the same action after changing hero, opening and dismissing cards, pausing mid-effect, returning to the roster and retrying. For a visual change, compare an ordinary camera angle and the crowded case. Headless checks cannot catch a hidden icon, an occluded face, poor audio timing or a shader fallback.
 
+## LAN builds
+
+The [LAN presets](game/export_presets.cfg) enable `lan_lobby` so the packaged games open directly in **Play With Friends**. Build both from the same revision with Godot 4.5.1. On Windows, run `./tools/build-windows.ps1 -Godot $godot -Lan` with the path to the console editor in `$godot`. The Windows CI artifact for LAN is **AEPUAH-LAN-Windows-x64**. On macOS use the scripts below.
+
+| Target | Build command | Requirements |
+| --- | --- | --- |
+| macOS | [`./tools/build-lan-mac.sh`](tools/build-lan-mac.sh) | On a Mac, reuse the universal runtime from **AEPUAH! The Game 0.16.1.app** in the repository root or install the matching macOS export templates. The script exports the current game pack, signs the separate LAN app and checks startup. |
+| Windows x64 | [`./tools/build-lan-windows.sh`](tools/build-lan-windows.sh) | Install the Godot 4.5.1 Windows x64 release template. The script uses the **Windows LAN** preset, checks the executable architecture and launches the exported game pack with the Mac engine. Testing the executable requires Windows. |
+
+See [LAN play](#lan-play) for the archive names and launch instructions and [LAN regression checks](#lan-regression-checks) for the local test workflow.
+
 ## Windows builds
 
-Install the standard **Godot 4.5.1** Windows editor and its matching export templates. From **PowerShell 7 or later** at the repository root, run:
+Install the standard **Godot 4.5.1** Windows editor and its matching export templates. Run the following command in **PowerShell 7 or later** at the repository root.
 
 ```powershell
 ./tools/build-windows.ps1 -Godot 'C:\Tools\Godot\Godot_v4.5.1-stable_win64_console.exe'
@@ -354,7 +447,7 @@ Install the standard **Godot 4.5.1** Windows editor and its matching export temp
 
 The script imports the project, checks the roster and combat, exports the **Windows Desktop** preset, and smoke-tests the exported game before packaging. It writes the playable build to `build/windows/` and the ZIP to `dist/AEPUAH-v<project-version>-Windows.zip`. The ZIP contains the executable, its separate game pack and the required notices. Extract the whole archive before playing. Build output and logs stay out of Git.
 
-The [Windows build workflow](.github/workflows/windows-build.yml) runs build validation for pushes and pull requests, and can be run manually. Published releases build the tagged source and attach a Windows ZIP to that release. Merge Windows support into `main` before tagging the next release: the released tag must include the workflow, build script and Windows export preset. Publishing an older tag does not add those files retroactively. Windows packaging leaves the existing macOS export process available.
+The [Windows workflow](.github/workflows/windows-build.yml) tests both presets for branch pushes and pull requests to `main`. For a solo release, tag the exact `v<config/version>` from [project.godot](game/project.godot). The workflow attaches the solo Windows ZIP. For LAN, use `v<config/version>-lan.<number>`. The workflow checks the LAN package, and the maintainer publishes the tested Mac and Windows ZIPs together.
 
 ## Mac export and release
 
@@ -387,6 +480,7 @@ When releasing a requested build, verify the unzipped app launches, tag the test
 | The editor shows one empty-looking node | Run the project. `main.gd` builds the campus and characters in `_ready()`. |
 | A fresh clone reports missing imported textures or GLBs | Confirm `--path game`, run the import and read the first resource error. Check the tracked GLB, texture and import metadata. |
 | Changes are missing from the game | Launch the checkout you edited. An installed app runs an exported pack. Reimport after replacing assets. |
+| The LAN room does not appear | Give discovery a few seconds. Confirm matching builds, local network permissions and the same Wi-Fi. Some guest networks isolate devices. Try **Join by Address** with the host’s local IP. Discovery uses UDP 28405 and the match uses UDP 28404. |
 | A model looks like an older study | Check the generator path, actor order, imported GLBs, extracted textures and matching shaders. Run `maps_test` and capture the lineup. |
 | A hit indicator and outcome disagree | Compare the same simulation frame. Check facing, height, body radius, cover, dodge, guard, gear reach and pet geometry. |
 | Movement or attacks stop responding | Check mode, held-button release, focus, stamina, recovery, guard, targeting and whether survey or autoplay is active. |
@@ -410,4 +504,4 @@ The older notes preserve useful reasoning, experiments and local capture paths. 
 
 This repository is public. Keep source, tracked art, tests, usage notes and required notices together. The original photo references, Cast Atelier comparison workspace, past snapshots, generated Blender files, app bundles and ZIPs stay outside the source commit. [The ignore file](.gitignore) also excludes Godot caches and local credential files. Check the staged file list before sharing changes.
 
-Keep the [Anton font license](game/art/Anton-LICENSE.txt), [companion asset license](game/companions/LICENSE.txt) and [neutral head mesh notice](heroic/blender/neutral/NOTICE.md) with the corresponding assets. The first two are explicitly included in both export presets; the Windows package also includes the neutral head mesh notice.
+Keep the [Anton font license](game/art/Anton-LICENSE.txt), [companion asset license](game/companions/LICENSE.txt) and [neutral head mesh notice](heroic/blender/neutral/NOTICE.md) with the corresponding assets. The export presets include the first two. The Windows Desktop packaging script also copies the neutral head mesh notice into the ZIP.

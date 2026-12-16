@@ -19,8 +19,8 @@ Every playable fighter has **four basic attacks in an ordered sequence, two abil
 | Second ability | F | RB | Slot 1. Dylan J checks whether he is grounded. |
 | Ultimate | R | LT | Slot 2. Requires a full meter and no active ultimate. |
 | Guard and parry | Hold right click | Hold Y | Shared defense. Face the incoming attack. |
-| Dodge | Ctrl or double-tap Shift within 0.30 s | B | Roll on the ground or dash once per jump. |
-| Jump or climb | Space | A | Hold or press again near a ledge to mantle. |
+| Dodge | Ctrl or double-tap Shift within 0.30 s | B | Roll on the ground or dash once before landing. |
+| Jump or climb | Space | A | Hold or press again near a ledge to mantle. In open air, press again for Dylan J’s Double Jump. |
 
 An equipped item, a pet strike, a second effect from an ability and a contextual follow-up do not add slots. A combo can register more than four hits because an ability can land between basic attacks. Rookies use a shared four-beat sequence and cannot cast or upgrade named powers. Named bots share kit data with the player. Their decision logic selects a subset of the available actions. For example, bot Dylan J uses Leg Day and Beast Mode and does not request Web Swing or grapple.
 
@@ -75,11 +75,17 @@ Use [`powers.gd`](../game/powers.gd) for names and card values. [`rival.gd`](../
 
 ### Dylan J · kind 0
 
+**Opening · The Big Push.** In a normal match, Dylan is still in the outhouse at **GO**. He stays untargetable while his inputs control the [pressure gauge](MATCH_RULES.md#round-flow-and-clocks). Rivals can already take loot. Movement and combat controls return when he steps out.
+
+**Passive · Double Jump.** After a jump, a step off a ledge or a web release, tap Jump in open air. Dylan flips backward, setting his upward speed to 11.4 m/s while preserving horizontal velocity. The second jump adds about 2.7 m of height in open air. It costs no stamina and leaves the air dash unchanged. Only landing restores Double Jump. A valid mantle takes priority. Dylan must be free to act and cannot flip during a swing or cape flight.
+
 | Slot | Base values | Behavior |
 | --- | --- | --- |
 | Q · Web Swing | 1 / 2 / 3 starts, 7 / 6 / 5 s per recharge | Hold toward valid scenery and release to coast. Reach increases from 26 to 43 m with height or speed. A clean airborne release allows another link without spending a new start. Recharge restores one start at a time. |
 | F · Leg Day | 12 s cooldown, 30 / 36 / 44 damage, 6.3 / 7.4 / 8.6 m slam radius | On foot, uppercut one visible target within a 1.65 m arc. In air, stomp and send out a wave on touchdown. The slam radius applies to the wave. |
 | R · Beast Mode | 8 / 10 / 12 s, +35 / 45 / 55% movement speed | Refill stamina and web starts and clear Leg Day’s cooldown on activation. Landings refill stamina and starts. A successful dodge also refills starts. |
+
+**Web release tricks.** With enough clearance below him, Dylan can do a backflip, frontflip or aerial spin, or turn the layers of a puzzle cube. Short quips rotate through a comic speech bubble. These [poses](../game/dylan_pose.gd) leave his momentum and Double Jump intact. A new action interrupts the trick.
 
 **Grapple.** When Q begins over a valid rival, release within the 0.16 s tap window to close to about 1.32 m. The same rival must still qualify. The lock range starts at 1.72 m and extends to 26 m before gear. Grapple has its own 2 s cooldown, spends no swing start and deals no damage. An attack followed by F can be queued during approach.
 
@@ -103,7 +109,7 @@ The [heel animation](../game/style_iggy.gd) and [Twister simulation](../game/igg
 | --- | --- | --- |
 | Q · Personal Space | 14 s cooldown, 5.2 / 6.5 / 8 m radius, 5 / 6 / 7 s duration | Activate damage around Braeden and his placed F cloud: 6 damage every 0.44 s, bypassing normal guard. Overlap deals one tick per target. |
 | F · Funk Double | 10 s cooldown, 8 / 9 / 10 s cloud life, 18 / 21 / 24 m placement and swap range | Place a second cloud, then recast once to exchange positions with it. Cooldown starts on placement; the swap remains available during cooldown and preserves the cloud's remaining lifetime. |
-| R · Lord of the Flies | 20 s at every level, 18 / 22 / 26% lifesteal | Become a humanoid swarm of flies. Replace the basic chain, Q, F and normal passive for the duration. |
+| R · Lord of the Flies | 3 s shared arrival, then 20 s at every level; 18 / 22 / 26% lifesteal | Become the Dark Reaper with the swarm basic chain, Q/F and passive. Press R once more during the form to call the flood and command giant strikes. |
 
 **Normal passive · Funk Buildup.** Clean basic hits add one Funk stack. Normal clouds also add one, at most once per second per target across both clouds. Stacks cap at three and expire after 5 s without an application. At three stacks, the **next clean basic hit** consumes all three for **18 bonus damage**, without applying a new stack on that hit. Cloud ticks never consume stacks. Visible flies trail an affected target. Combat retains the original three ability tiles, with cooldowns, the ultimate timer and the F swap indicator.
 
@@ -111,7 +117,7 @@ Cloud ticks require clear sight and a height difference of at most 1.24 m. They 
 
 **F destination cue.** Placing a normal F cloud reveals a small destination marker while that cloud remains available to swap to. It follows the cloud's readiness and disappears when the cloud expires or after the swap's short arrival pulse. Swarm F shows its committed destination through the cast and briefly after landing. Mint marks a ready or accepted action; amber marks an unavailable attempt. The marker remains readable at long range but has no distance text, guide lines or extra HUD panel. Ordinary play without an active F cloud or cast has no marker.
 
-**Swarm form.** Lord of the Flies changes Braeden's visible body and uses **Fly Claw → Wing Sweep → Brood Rush → Devour**. Stamina costs and defender escape rules remain the same. The transformation clears the normal cloud and swap anchor and makes the swarm Q/F available. Each form retains its own cooldowns; normal cooldowns keep counting down during the transformation. Ending the form clears leftover swarm effects and pending swarm actions before returning to the normal kit.
+**Dark Reaper form.** A giant Reaper arrives through god rays in a three-second scene shown to everyone in the match. Movement, combat, match clocks and the twenty-second form timer wait for the arrival to finish. Braeden then uses **Fly Claw → Wing Sweep → Brood Rush → Devour**, Hive Spear and Cyclone Shift in his Reaper body. Stamina costs and defender escape rules remain the same. Entry removes the normal cloud and swap anchor; normal cooldowns resume counting down in the background after the arrival. Each form retains its own cooldowns.
 
 | Swarm slot | Base values | Behavior |
 | --- | --- | --- |
@@ -120,7 +126,19 @@ Cloud ticks require clear sight and a height difference of at most 1.24 m. They 
 
 **Swarm passive · Lifesteal.** Restore 18 / 22 / 26% of actual direct damage dealt by swarm basics, Hive Spear and Cyclone Shift's arrival blast. For a hit affecting several enemies, the largest damage contribution heals at the full rate and the remaining victims contribute at 25% of that rate. Only HP actually removed counts: prevented damage and overkill add no healing. Residual swarms and other automatic damage grant no lifesteal and cannot extend the hit chain. For example, at level 1, a direct attack that removes 20 HP from one victim and 20 HP from another heals **4.5 HP**: `20 × 0.18 + 20 × 0.18 × 0.25`.
 
-Q/F upgrade levels apply to both their normal and swarm versions. The upgrade cards display the current form's names and values. See [`powers.gd`](../game/powers.gd), [`melee.gd`](../game/melee.gd) and [`rival.gd`](../game/rival.gd).
+**R recast · The Flood.** Recast once with at least three seconds of the form remaining. The warning **“PREPARE FOR THE FLOOD — GET TO HIGH GROUND”** lasts two seconds while Braeden rises to 65 m. These seconds count toward the existing ultimate duration; the recast never refills it. Beer reaches world Y = **1.1 m**. Opponents whose feet are below it lose **1 HP per second**; higher ground is safe, and shared dodge, immunity and trip protection still apply. The caster is safe from his own flood. Flood damage grants no lifesteal.
+
+The aerial view replaces ground movement and Q/F/basic inputs with command controls. Click a point to order a giant fist or foot; **WASD** pans the view and the wheel adjusts its height. On a controller, the left stick pans, the right stick aims and the right trigger issues a strike.
+
+| Command effect | Values and counterplay |
+| --- | --- |
+| Giant strike | One command per **1.1 s**, at most **3 pending**, **0.9 s** ground warning, **3.6 m** radius. Fist and foot alternate. Leaving the marked area, cover, guard, parry, dodge or immunity can prevent the grab. |
+| Grab and crush | A clean initial hit deals **24 damage**. An eligible victim is held for **0.30 s**, then takes **8 more damage**. Release grants a **0.6 s** escape window and the victim receives **3 s** of grab immunity. A healthy opponent keeps their character and continues playing. |
+| Fly echoes | At most **one copy per strike**, **one per victim**, and **three active copies**. A victim has a **10 s** recruitment cooldown. Each echo lasts at most **8 s**, deals **2 damage per 1.5 s**, and grants neither lifesteal nor combo extensions. Echoes never count as contestants. |
+
+Expiry, caster death or a round reset removes the flood, queued strikes, captures and fly echoes and restores the caster's ground position and normal camera. The twenty-second form is the outer limit for every effect. The elevated commander still takes the ordinary storm fines outside the safe zone. In LAN, the host owns these decisions; guests submit commands and display the same authoritative phases and effects.
+
+Q/F upgrade levels apply to both their normal and swarm versions. The upgrade cards display the current form's names and values. See [`powers.gd`](../game/powers.gd), [`melee.gd`](../game/melee.gd), [`rival.gd`](../game/rival.gd) and [`braeden_apocalypse.gd`](../game/braeden_apocalypse.gd).
 
 ### Dylan M · kind 3
 

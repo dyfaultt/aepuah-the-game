@@ -105,7 +105,7 @@ func defenses():
 	pair(2)
 	t.charge=100.
 	t.cast(2)
-	step(34)
+	step(214)
 	p.defend(true)
 	step(16)
 	t.cast(0)
@@ -315,7 +315,7 @@ func woven_power(hero:int,slot:int):
 		# manual damaging ability and spends the same one-extension budget.
 		p.charge=100.
 		p.cast(2)
-		step(34)
+		step(214)
 		p.stats.casts=0
 	p.strike()
 	p.cast(slot)
