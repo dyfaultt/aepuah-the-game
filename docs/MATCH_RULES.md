@@ -23,7 +23,7 @@ Sources include [main.gd](../game/main.gd) (`start`, `tick`, `finalists`), [riva
 
 ## Four-player LAN
 
-[Launch and controls](../README.md#four-player-lan) cover joining from four laptops on the same network. Use matching builds from the same revision on all four laptops. The published `v0.16.1-lan.2` playtest predates this opening. One laptop hosts and plays. Its simulation resolves movement, powers, hits, health, the ring and the result. Guests send their controls and aim, then display the host’s updates. Every laptop keeps the same fighter order and uses `player == fighters[kind]` for its own view.
+Use the [joining guide](JOIN.md) to get matching LAN 3 builds and the [host instructions](../README.md#four-player-lan) to start a room. One laptop hosts and plays. Its simulation resolves movement, powers, hits, health, the ring and the result. Guests send their controls and aim, then display the host’s updates. Every laptop keeps the same fighter order and uses `player == fighters[kind]` for its own view.
 
 1. **Lobby.** Exactly four players take one hero each. If a preferred hero is taken on arrival, the host assigns a free one. Players can swap unlocked picks. Ready locks a fighter. The fourth ready vote starts loading. Once all four players have loaded, the host runs a three-second countdown. A load wait over 18 seconds returns the group to the lobby.
 2. **Opening.** Dylan J starts at (0, 17), Iggy at (17, 0), Braeden at (0, −17) and Dylan M at (−17, 0), all facing the fountain. Each begins with 100 HP, 100 stamina, 30 ultimate charge and level 1 powers. The ordinary attack and defense rules apply. LAN omits rookies, loot, check-ins and the Registrar.

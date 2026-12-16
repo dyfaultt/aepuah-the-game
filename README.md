@@ -2,7 +2,7 @@
 
 **Heroic cast · Godot 4.5.1 · Solo campus brawler and four-player LAN playtest**
 
-[Solo 0.16.1 for macOS](https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1/AEPUAH-v0.16.1-macOS.zip) · [Play with friends](#four-player-lan) · [Game design document](GAME_DESIGN.md) · [Character reference](docs/CHARACTERS.md) · [Match rules](docs/MATCH_RULES.md) · [Agent instructions](AGENTS.md)
+**[Join a friend on Mac or Windows](docs/JOIN.md)** · [Host a game](#four-player-lan) · [Solo 0.16.1 for macOS](https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1/AEPUAH-v0.16.1-macOS.zip) · [Game design document](GAME_DESIGN.md) · [Character reference](docs/CHARACTERS.md) · [Match rules](docs/MATCH_RULES.md) · [Agent instructions](AGENTS.md)
 
 ![From left to right, Dylan J, Iggy, Braeden and Dylan M in the Heroic game models](previews/portraits/Heroic-lineup.jpg)
 
@@ -16,7 +16,7 @@
 
 | I want to… | Start here |
 | --- | --- |
-| Play with three friends | [Four-player LAN](#four-player-lan) and [LAN rules](docs/MATCH_RULES.md#four-player-lan) |
+| Play with three friends | [Download and join](docs/JOIN.md), [host a game](#four-player-lan) or [read the rules](docs/MATCH_RULES.md#four-player-lan) |
 | Play solo | [Launch](#launch), [first match](#first-match), [controls](#controls) and [practice modes](#modes-and-shortcuts) |
 | Learn a character or check a damage value | [Roster and moves](#roster-and-moves) and [all attacks, abilities and upgrades](docs/CHARACTERS.md) |
 | Decide whether a proposed mechanic fits | [Design rules and worked examples](GAME_DESIGN.md) |
@@ -32,14 +32,15 @@
 
 ### Four-player LAN
 
-**Use matching builds on all four laptops.** For the current outhouse opening and Dylan J’s new moves, [run the same source revision](#run-the-source) or [build the LAN packages](#lan-builds) from that revision. Mac and Windows players can share a room. The older downloads below predate these changes.
+Share the **[LAN 3 download and joining guide](docs/JOIN.md)** with the other three players. Everyone needs the same release and the same trusted local network. The solo 0.16.1 download and older LAN builds cannot join LAN 3.
 
-1. Connect all four laptops to the same trusted Wi-Fi and allow local network access if prompted. LAN builds open **Play With Friends**. From the source roster, press **L** or click **4-Player LAN**.
-2. One player chooses **Host Game** (H) and tells the others the room name, for example **ORANGE 351**. The host also plays.
-3. The other three choose **Join** (Enter) under **Nearby Games**. Use the arrows to select the right room if several appear. If the room is missing, press **J** for **Join by Address**, enter the manual join address on the host’s screen and press Enter.
-4. Click a portrait or press **1–4** to switch fighters. **Ready Up** (Space) locks your choice. Once all four players are ready and loaded, Dylan J rides up inside the outhouse during the three-second countdown.
+1. **One host** opens **Play With Friends**, presses **H** for **Host Game** and shares the **ORANGE** room name and **Manual join address** from the bottom left of the lobby. The host plays too.
+2. **Three guests** select the matching room under **Nearby Games** and press **Enter**. If the room is missing, [join by address](docs/JOIN.md#join-by-address). If you see **Search unavailable**, [check network access](docs/JOIN.md#check-network-access).
+3. **Everyone** picks a fighter with **1–4** and presses **Space** once to ready up. When all four players are ready and loaded, Dylan J rides up inside the outhouse during the three-second countdown.
 
-![Play With Friends lobby with the four character choices and room controls](docs/lan-lobby.png)
+The Mac app supports Apple silicon and Intel. It is locally signed and has not been notarized by Apple. The Windows x64 executable is unsigned. Frame rates on Windows GPUs are still unmeasured.
+
+Running from source? Use the same revision on all four computers and press **L** on the roster to open **4-Player LAN**. See [Run the source](#run-the-source) or [LAN builds](#lan-builds).
 
 **At GO**, Iggy, Braeden and Dylan M can fight immediately. Dylan J starts **The Big Push**. Hold **Space**, **Enter**, left click or controller **A** to raise the needle, then release in the green three times. You can’t skip this challenge in LAN. The third success or an automatic flush after 12 seconds triggers a 1.28-second exit. Only Dylan J stays protected and unable to fight until he steps out. The ring clock keeps running.
 
@@ -51,13 +52,6 @@ After elimination, **Space** switches between survivors. Keep the host app open 
 
 Anyone on the network can join an open room. A guest leaving ends the round and returns the remaining players to the lobby. The host leaving closes the room. There is no internet matchmaking or mid-round rejoin. See [connection troubleshooting](#troubleshooting) and [the LAN rules](docs/MATCH_RULES.md#four-player-lan).
 
-**Earlier LAN playtest.** The [v0.16.1-lan.2 prerelease](https://github.com/dyfaultt/aepuah-the-game/releases/tag/v0.16.1-lan.2) starts all four fighters together. Use these ZIPs together only for that version. The v0.16.1 solo download has no LAN lobby.
-
-| Download | What to open |
-| --- | --- |
-| [Mac ZIP · Apple silicon and Intel](https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1-lan.2/AEPUAH-Four-Player-LAN-macOS.zip) | Unzip and open **AEPUAH! Four Player LAN.app**. The app is locally signed and has not been notarized by Apple. |
-| [Windows x64 ZIP](https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1-lan.2/AEPUAH-Four-Player-LAN-Windows-x64.zip) | Choose **Extract All** and open **AEPUAH-Four-Player-LAN.exe** in the extracted folder. Keep the `.pck` file beside it. The executable is unsigned. Frame rates on Windows GPUs are still unmeasured. |
-
 ### Play the Windows build
 
 Extract the complete **Windows ZIP**, then open **AEPUAH.exe**. Keep **AEPUAH.pck** and any included DLLs beside the executable. The build targets 64-bit Windows and uses Godot's Forward+ renderer, which requires a Vulkan-capable graphics driver. No Godot installation is needed to play an exported build.
@@ -68,7 +62,7 @@ Download the **AEPUAH-Windows-x64** artifact for the revision you want from the 
 
 Download the **macOS ZIP** attached to [v0.16.1](https://github.com/dyfaultt/aepuah-the-game/releases/tag/v0.16.1), unzip it and open **AEPUAH! The Game 0.16.1.app**. The included executable supports Apple silicon and Intel Macs running macOS 13 or later. It has an ad hoc signature and has not been notarized by Apple. If macOS blocks the app, use the source workflow below.
 
-The v0.16.1 app runs its own exported game pack. To try Dylan J’s outhouse minigame, Double Jump and web tricks, [run the source](#run-the-source).
+The v0.16.1 app runs its own exported game pack. To try Dylan J’s outhouse minigame, Double Jump and web tricks, [download LAN 3](docs/JOIN.md) or [run the source](#run-the-source).
 
 ### Run the source
 
@@ -431,7 +425,7 @@ To build the current LAN game, run the packaging scripts on macOS from the same 
 | macOS | [`./tools/build-lan-mac.sh`](tools/build-lan-mac.sh) | On a Mac, reuse the universal runtime from **AEPUAH! The Game 0.16.1.app** in the repository root or install the matching macOS export templates. The script exports the current game pack, signs the separate LAN app and checks startup. |
 | Windows x64 | [`./tools/build-lan-windows.sh`](tools/build-lan-windows.sh) | Install the Godot 4.5.1 Windows x64 release template. The script uses the **Windows LAN** preset, checks the executable architecture and launches the exported game pack with the Mac engine. Testing the executable requires Windows. |
 
-See [Four-player LAN](#four-player-lan) for the archive names and launch instructions and [LAN regression checks](#lan-regression-checks) for the local test workflow.
+See the [joining guide](docs/JOIN.md) for downloads and launch instructions and [LAN regression checks](#lan-regression-checks) for the local test workflow.
 
 ## Windows builds
 
@@ -476,7 +470,7 @@ When releasing a requested build, verify the unzipped app launches, tag the test
 | The editor shows one empty-looking node | Run the project. `main.gd` builds the campus and characters in `_ready()`. |
 | A fresh clone reports missing imported textures or GLBs | Confirm `--path game`, run the import and read the first resource error. Check the tracked GLB, texture and import metadata. |
 | Changes are missing from the game | Launch the checkout you edited. An installed app runs an exported pack. Reimport after replacing assets. |
-| The LAN room does not appear | Give discovery a few seconds. Confirm matching builds, local network permissions and the same Wi-Fi. Some guest networks isolate devices. Try **Join by Address** with the host’s local IP. Discovery uses UDP 28405 and the match uses UDP 28404. |
+| The LAN room does not appear | [Join by address](docs/JOIN.md#join-by-address) with the host’s local IP. If that fails, [check network access on Mac or Windows](docs/JOIN.md#check-network-access). Discovery uses UDP 28405 and the match uses UDP 28404. |
 | A model looks like an older study | Check the generator path, actor order, imported GLBs, extracted textures and matching shaders. Run `maps_test` and capture the lineup. |
 | A hit indicator and outcome disagree | Compare the same simulation frame. Check facing, height, body radius, cover, dodge, guard, gear reach and pet geometry. |
 | Movement or attacks stop responding | Check mode, held-button release, focus, stamina, recovery, guard, targeting and whether survey or autoplay is active. |
