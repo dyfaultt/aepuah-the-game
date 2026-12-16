@@ -1,0 +1,186 @@
+# Match rules
+
+[Project guide](../README.md) · [Game design](../GAME_DESIGN.md) · [Character kits](CHARACTERS.md)
+
+**Baseline** · AEPUAH! 0.16.1, Orange Circle, Heroic cast. Distances are in meters, times are in simulation seconds, and damage values are base amounts unless marked otherwise. These are the current playtest rules. When a change deliberately alters a rule, update the corresponding behavior, player-facing explanation and tests together.
+
+[Round flow](#round-flow-and-clocks) · [World](#fixed-world-and-changing-placements) · [Storm and objectives](#phases-objectives-and-hazards) · [Loot](#loot-upgrades-and-inventory) · [Healing](#healing) · [Scoring](#health-attribution-and-standings) · [Bots](#bot-behavior-and-temporary-fighters) · [Tests](#regression-checks-by-change)
+
+## What decides a round
+
+One local player and 23 computer-controlled opponents enter the same arena. The last roster fighter alive wins. Check-ins, equipment, upgrades and eliminations help a fighter survive. None awards victory by itself. A player can win with zero eliminations.
+
+| Participant | Count | What counts toward the result |
+| --- | ---: | --- |
+| Named fighters | 4 | Dylan J, Iggy, Braeden and Dylan M appear once each. The chosen fighter belongs to the player. All four can earn chapter upgrades. |
+| Rookies | 20 | Five groups of four visual variants fill the remaining roster slots. Each rookie competes independently, can use equipment and can win. Rookies have the shared basic combo and cannot spend chapter upgrades. |
+| Officers and shadow doubles | Temporary | They have health, collision and attacks. They never earn a placement, drop loot, take objectives or contribute to the survivor count. |
+| Pets, Iggy's echoes and Dylan M's helpers | Attachments or effects | These belong to a fighter. Their visible presence never adds another survivor. |
+
+Use `fighters[0]` for the local player. `kind` selects a character or rookie model, `number` identifies an actor in this round, and the persistent pool slot identifies the reusable body. The three values can differ. For example, a human Iggy has number 0 and kind 1. The live `fighters` array can grow beyond 24 when summons join. Count only living actors with an empty `summon_type` for standings.
+
+Sources include [main.gd](../game/main.gd) (`start`, `tick`, `finalists`), [rival.gd](../game/rival.gd) (`setup`, `can_hit`, `die`) and [summons.gd](../game/summons.gd).
+
+## Round flow and clocks
+
+1. **Roster.** Choose a hero. A normal start resets the round, assigns opponents, places all 24 fighters, deals loot and turns the camera toward the opening chest.
+2. **Dylan J's timing challenge.** His ordinary human start runs `late` before the lift. Three cuts within 0.10 of the midpoint complete it. The timer runs for up to 12 seconds. Skip shortens the remainder to at most 1.5 seconds. Rivals and the storm wait.
+3. **Lift and countdown.** The model rides the 34 m lift while its collision body waits at the spawn point. The first eight seconds can be skipped. The five-second countdown still plays. The normal match clock starts at **GO**.
+4. **Live play.** `game` and `upgrade` both advance the match. Reading the map and choosing a card leave the player vulnerable. Focus loss during either mode invokes pause. Pausing stops match simulation, including consumable and flight timers.
+5. **Result.** A human elimination ends normal play immediately after that simulation step. Place equals the remaining roster count plus one on defeat. A win requires the player to be alive and triggers the three-person podium. Retry starts a fresh round. Returning to the roster clears the previous encounter.
+
+The normal physics step updates rooms, reads movement, runs phase events and the Registrar, advances fighters, processes summon arrivals and removals, counts survivors, rechecks an open upgrade and resolves the camera and result. Queue new summons through [summons.gd](../game/summons.gd) so they join after the current fighter iteration. A fighter's brief hit pause leaves gear timers running. A menu pause stops the simulation for everyone.
+
+The exceptional modes have separate entry points in [main.gd](../game/main.gd). Preserve their differences when changing the main match.
+
+| Mode | Behavior to preserve |
+| --- | --- |
+| [Campus Tour](../game/locations/tour.gd) | Fifteen stops, three views each, optional dusk, no active match. |
+| Free walk | One player on the south walk of Plaza Park, first-person view initially, ordinary movement, doors and map, no normal encounter or match clock. |
+| [Swing Practice](../game/swing_practice.gd) | Dylan J starts on Chapman Grand. The Iggy training partner returns after at least 2.25 seconds once the player moves clear of the respawn point. Practice replenishes web starts between swings. |
+| [Combo Lab](../game/combo_practice.gd) | Two real fighters. Compare timing, response and range without storm or loot. A knockout resets the trial after 2.3 seconds. Leaving restores Standard timing for regular matches. |
+| `--verify` | Seeded autoplay cycles through the four heroes and skips the lift. It follows each round to the last survivor even if the selected fighter dies early. |
+| `--survey` | The capture harness steps the game explicitly. To test whether pause really stops the clock, exercise `_physics_process` as [loot_test.gd](../tools/loot_test.gd) does. |
+
+The opening sequence lives in [intro.gd](../game/intro.gd) and [launch_lift.gd](../game/launch_lift.gd). The victory presentation uses [podium.gd](../game/podium.gd).
+
+## Fixed world and changing placements
+
+The playable square is 384 × 384 m. Map coordinates are world **(X, Z)**, with positive X east, positive Z south and Y up. The fountain is at (0, 0). The campus offset is (0, −94). Use the registered transforms for locations and their cameras. A tour camera's local coordinates can be far from its final position.
+
+- [neighborhood.gd](../game/neighborhood.gd) owns plan `160714`, streets, lots and landmark frontages. [campus.gd](../game/campus.gd) builds the world, collision, site transforms and traversal anchors. The current road network has 63 rectangles including outer routes. The [map](../game/neighborhood_map.gd) bakes static geometry once per layout ID and overlays changing positions and zone information.
+- The first build supplies static surfaces, doors and a 1 m navigation grid. Retry reuses that city. [rooms.gd](../game/world/rooms.gd) closes doors, resets focus and hides pooled local lights. The game also reuses the 24 bodies, rigs and colliders. Clear inventory, levels, active effects, targets, contributor history, timers and transient controls before their next round.
+- [round_layout.gd](../game/round_layout.gd) chooses and shuffles spread-out street starts. It checks scenery clearance, keeps the central plaza clear of ordinary pickups and reserves positions before they are used. The location tests expect at least 34 m between starts. Reserved pickups stay off traffic lanes, at least 6 m from entries and 11 m from one another. Dropped items have separate spacing rules.
+- After a geometry change, check the visible floor, physical collisions, roof access, nearby doors, bot routing, map, spawn clearance, check-in access and lines of sight. A clear camera angle alone cannot establish that a route is playable.
+
+## Phases, objectives and hazards
+
+The match opens with a **274 m radius** centered on the fountain. The four scheduled phases take **315 seconds (5 min 15 s)** if everyone keeps fighting. Survival can end a match earlier. Phase four can continue into overtime.
+
+| Phase | Scheduled duration | Check-in (X, Z) | Radius at phase end | Outside fine |
+| --- | ---: | --- | ---: | --- |
+| Rush at Bibber | 87 s | (75, 98) | 156 m | 3 HP every 1.55 s |
+| Brotherhood at Villa | 82 s | (93, −127) | 119 m | 5 HP every 1.55 s |
+| Cleanup at Cambridge | 86 s | (148, −39) | 82 m | 8 HP every 1.55 s |
+| Final Chapter | 60 s | (0, −105) | 2 m | 13 HP every 1.30 s |
+| Overtime | Until resolution | Same final objective | Shrinks by 0.29 m/s to 0.12 m | 24 HP every 1.30 s |
+
+**Check-ins.** Each roster fighter can earn one per phase. The player must come within 8 m horizontally, a bot within 9 m. Award up to 15 HP and 28 base ultimate charge. Normal caps and charge rules apply. A full-health check-in still counts. The marker is optional, and skipping it carries no separate penalty.
+
+**Safe zone.** For the first three phases, the layout computes a center that leaves the check-in at least 16 m inside the final radius. The last center equals the final check-in. The center eases into place by 94% of each phase. Radius contraction begins after 8% of the phase. The outside test uses horizontal distance, so altitude cannot evade the storm. Being inside resets the next fine timer to 0.25 seconds. A dodge, invulnerability or Shrooms immunity can prevent a fine.
+
+**Cambridge party.** Just after 16 seconds in phase one, two premium chests appear at Cambridge and the party marker turns on. The marker and lights end with phase one. Unclaimed chests remain. The “3X LOOT” announcement describes the extra caches around the property.
+
+**Registrar.** From 32 seconds onward, the Registrar follows the nearest active roster fighter. Within 9 m and after its cooldown, it marks a fixed point for 1.58 seconds. At impact, active roster fighters within 3.6 m of the point and below world Y = 1 risk a 10 HP fine. Move out, jump high enough or time a dodge. The initial cooldown is 3 seconds and subsequent cooldowns are 6.8 seconds. Fines bypass guard and have no attacking fighter.
+
+**Lighting.** The normal day-to-dusk transition runs from 80 to 248 seconds. Free walk and the tour have manual toggles.
+
+Look in [main.gd](../game/main.gd) for `setup_paths`, `events`, `auto_outside` and `office_hours`, [round_layout.gd](../game/round_layout.gd) for the stops and [rival.gd](../game/rival.gd) for `advance` and `fined`.
+
+## Loot, upgrades and inventory
+
+### What appears
+
+The layout aims for **45 sealed opening chests**. [locations_test.gd](../tools/locations_test.gd) accepts 28–45 before triggering the party and requires exactly two additional caches. A log reporting 47 includes those two. Start with a shuffled deck containing all nine equipment types and all nine chapter items. Reserve one chapter item for the first chest the camera faces. The layout prefers a clear sightline and can choose a farther chest over an obstructed one.
+
+For extra random slots, roll a chapter item with probability **38%**. Otherwise choose equipment using the conditional odds below. Ordinary opening positions get a 16% premium roll, which affects randomly filled slots. Predetermined deck entries keep their assigned item.
+
+| Equipment roll | Rare | Epic | Legendary |
+| --- | ---: | ---: | ---: |
+| Ordinary | 60% | 30% | 10% |
+| Premium | 0% | 70% | 30% |
+
+Eliminated nonhuman roster fighters may leave a **revealed loose item** in a clear spot at least 6 m from other unused pickups. Preference goes to the active item, then pet, then first passive, then a random roll. Salvage adds no sealed chest. Practice skips it.
+
+### How a claim works
+
+1. Find the nearest eligible pickup strictly within **2.72 m** in 3D with clear sight. Opening a sealed chest reveals it and counts one chest opened. Only the claim grants the item. A human opening a useful item gets a four-second inspection reservation against bots.
+2. Taking a chapter collectible opens three live upgrade cards. A successful choice raises exactly one ability or ultimate by one level, from 1 to a maximum of 3. A fully upgraded hero has spent six upgrades. A capped choice cannot consume an item. Rookies cannot upgrade. Eligible hero bots choose a random uncapped slot.
+3. The open picker reserves its item while the player remains active, near and in sight. Movement, guard and dodge still work. Clicking a card cannot start a basic attack. Power shortcuts select a card without casting. Cancel, move away, lose sight or die to release the item without spending it.
+4. A fighter can hold one active item, one pet, each distinct passive once, and a separate stack of each healing item. Swapping an active item or pet leaves the old one available at the pickup. A used spot cannot pay out another fresh-equipment bonus through swaps.
+
+For each fresh **equipment** claim, refill stamina, subtract four seconds from both ordinary ability cooldowns down to zero, and apply a 20% outgoing damage bonus. Rarity determines the base charge award and new bonus timer. The timer is assigned again on a new claim. Chapter items and medicine do not grant this bonus.
+
+| Rarity | Base charge | Bonus duration |
+| --- | ---: | ---: |
+| Rare | 20 | 7 s |
+| Epic | 28 | 10 s |
+| Legendary | 38 | 14 s |
+
+See [loot.gd](../game/loot.gd) for the catalogue, [main.gd](../game/main.gd) for `collect`, `choose` and `claim`, [gear.gd](../game/gear.gd) for eligibility and [powers.gd](../game/powers.gd) for upgrade card values.
+
+### Equipment effects
+
+| Item | Slot and rarity | Current rule |
+| --- | --- | --- |
+| Superman's Cape | Active, legendary | Steer flight with movement and aim. Activate again to dive. Natural or forced touchdown gives one expanding 7.5 m, 42-damage wave and an 11 s cooldown. |
+| Homelander Cape | Active, legendary | Rise for 0.70 s, aim six possible 7.5-damage pulses over 2.4 s at up to 32 m, then descend. The 9 s cooldown starts at landing. Human targeting checks the camera and eye paths. |
+| Charles's Harddrive | Active, legendary | Aim at a visible roster rival within 36 m. Successful dispatch creates two officers and starts a 120 s cooldown. An invalid mark spends nothing. |
+| Fogel's Stick | Passive, epic | Applies a 1.30 reach multiplier to attacks and effects that use `gear.reach()`, including pet zones, landing waves and beams. The Harddrive uses its own fixed range. |
+| Dolphins Jersey | Passive, epic | Adds 30% times the fraction of health missing to the damage multiplier. Half health yields +15%. |
+| Slightly Less Cheesy Pizza | Passive, rare | Each damaging hit has a 10% chance to obscure the opponent's screen or limit bot detection for 1.35 s. A parry deals zero and cannot trigger it. |
+| Kiara | Pet, epic | Circular leap. Equipping the slam cape also enables frost breath while the cape is folded. Frost deals 5 base damage and freezes a surviving damaged rival for 0.94 s. |
+| Leia | Pet, rare | Square swipe. |
+| PUAH Shark | Pet, rare | Circular lunge. |
+
+The pet previews its own area, follows the fighter through windup, then commits to a fixed spot at release. Contact occurs 0.133 s later. Normal pet hits deal 4 base damage, or 7 on the finisher. The pet can connect when the fighter misses. Check height and cover for the pet separately. A pet acquired mid-strike waits until the next telegraphed attack.
+
+Source details live in [flight.gd](../game/flight.gd), [companion.gd](../game/companion.gd), [summons.gd](../game/summons.gd) and [gear.gd](../game/gear.gd).
+
+### Healing
+
+The separate **57-pad** deck places medicine in plain sight. Taking a stack selects it. A partial claim leaves the remainder. Full stacks leave the pickup in the world. Using the last item selects the next available type.
+
+| Item | Pads | Carry limit | Effect per use |
+| --- | ---: | ---: | --- |
+| Pupperonies | 32 pairs | 4 | Restore up to 15 HP. Each pad holds two uses. |
+| Joint | 16 | 2 | Restore 1 HP every 0.5 s for 60 s, up to 100 HP even with a boosted maximum. Two independent effects can run together. Time at full HP still counts. |
+| Protein Powder | 8 | 1 | Restore to the current maximum HP. |
+| Shrooms | 1 | 1 | Restore to the current maximum and grant 5 s immunity to attacks and fines, then resolve one outcome. |
+
+Pupperonies and Protein Powder remain in inventory at full HP. A third concurrent Joint cannot be consumed. Shrooms cannot be used during an active trip or nightmare.
+
+- **80% ordinary.** Immunity ends with no further effect.
+- **10% good trip.** Add 0.10 to the round's stat multiplier and grant 10 HP and stamina. The new multiplier affects maximum HP and stamina, stamina recovery, movement, damage, charge gain and ordinary ability recharge.
+- **10% bad trip.** Double the next damaging hit within 10 s. A miss or parry preserves that opportunity. A shadow double attacks its original for up to 18 s. A finishing blow on the human by their own shadow produces **Ego Death**.
+
+## Health, attribution and standings
+
+Each fighter starts with **100 HP and 100 stamina**. The human starts with 30 ultimate charge. Bot starts range from 0 to 25. Charge caps at 100 and stops accumulating during an active ultimate. A normal ground sprint drains 10 stamina per second. Base recovery is 21 per second when eligible. Holding guard, dodging and the early part of attack recovery prevent ordinary regeneration.
+
+Use [rival.gd](../game/rival.gd) for `take`, `restore`, `fined` and `die`. Keep the following distinctions when adding an effect.
+
+- Damage and healing statistics count actual HP changes. Hitting an opponent with 3 HP for 40 records 3 damage. Healing 95 HP to a maximum of 100 records 5 healing. [Health feedback](../game/health_feedback.gd) and [floating values](../game/damage_bursts.gd) use the same loss.
+- Ordinary hit charge uses the post-modifier damage value before the remaining-HP cap. The source gains 0.82 times damage, the receiver 0.35 times damage. An effective dodge earns 10 charge and 19 stamina once per dodge. A perfect parry earns 14 charge. A credited human elimination grants 18 charge. Fines have a separate damage path.
+- Officer damage and kills against roster fighters credit the summoner. A shadow cannot score a roster kill for its owner. Damaging a temporary fighter gives no roster damage, hit, elimination or assist credit.
+- A different roster contributor earns an assist if their most recent damaging hit on the victim came within **12 seconds** of death. A fine can eliminate without a killer while still leaving eligible assists. Track contributors by actor and timestamp, then clear them on reuse.
+- The podium ranks by survival order, with the winner first, then the last two eliminated. It tracks horizontal distance, survival time, actual damage and healing, opened chests, upgrades and check-ins separately. A high damage total cannot change placement.
+
+## Bot behavior and temporary fighters
+
+Ordinary bots reevaluate goals every 0.115–0.205 s. They begin near their own lift and drift toward separate points inside the shrinking circle. [main.gd](../game/main.gd) splits that logic across `patrol`, `think`, `duel`, `steer` and `route_direction`.
+
+- Sight and distance influence target choice. Base search distances by phase are 8, 10, 12 and 19 m, plus the actor number modulo three. Storm urgency, low health, nearby loot and Iggy's decoy can change the goal. Bots close in during the final seconds.
+- Bots normally leave medicine until at or below 75% health and carry one healing stack at a time. They try a selected heal below 47% health. They replace equipped items only for a higher rarity and respect the player's inspection reservation.
+- Bots share one new path search per simulation step. They reuse paths, check both sides before cutting a corner and separate near other active fighters. The navigation grid expands scenery footprints by 0.64 m and disallows diagonals past obstructions.
+- Bot attacks against the live human use a 0.82 damage multiplier. Other bot attacks use 0.34, 0.40, 0.61 and 0.96 by phase. Autoplay uses phase scaling for everyone. Test a real human-versus-bot interaction before drawing balance conclusions from autoplay.
+- Officers pursue only the original marked rival until defeated or that rival dies. Other fighters can attack them except the summoner. A shadow and its original can attack one another. Summons bypass loot, check-ins, decoys, fines and the ordinary goal selection, while sharing rookie movement and combat.
+
+## Regression checks by change
+
+Run from the repository root using Godot 4.5.1. Start with a clean import when assets or scripts change. The example exercises the live picker and inventory.
+
+```sh
+godot --headless --path game --import
+godot --headless --path game --fixed-fps 60 --script ../tools/loot_test.gd
+```
+
+Read the final check line for `failed []` and inspect the log for script errors. The individual scripts below follow the same invocation pattern. For a full simulation, use `godot --headless --path game --fixed-fps 60 --quit-after 95000 -- --verify` and look for `ALL FOUR MATCHES COMPLETE`.
+
+| Changed behavior | Useful checks |
+| --- | --- |
+| Map, placements, reset and collision | [Locations](../tools/locations_test.gd), [surfaces](../tools/surfaces_test.gd), [traversal](../tools/traversal_test.gd) |
+| Loot and level selection | [Loot](../tools/loot_test.gd), [chapter input](../tools/chapter_input_test.gd), [upgrades](../tools/upgrades_test.gd) |
+| HP, healing, immunity and outcomes | [Health](../tools/health_test.gd), [healing](../tools/healing_test.gd), [trips](../tools/trip_test.gd) |
+| Active gear, pets, temporary fighters | [Flight](../tools/flight_test.gd), [pets](../tools/pet_test.gd), [summons](../tools/summons_test.gd) |
+| Results, stats, replay, inputs | [Standings](../tools/standings_test.gd), [four-character playtest](../tools/playtest.gd) |

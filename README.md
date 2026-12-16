@@ -1,312 +1,380 @@
 # AEPUAH! The Game
 
-**Solo campus playtest · 0.16.1 · macOS**
+**0.16.1 · Heroic cast · Godot 4.5.1 · Single-player 3D campus brawler**
 
-[Download the Mac build](https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1/AEPUAH-v0.16.1-macOS.zip) or open **AEPUAH! The Game 0.16.1.app** in this folder. Use **Play AEPUAH.command** to run the editable project with Godot 4.5.1.
+[Download for macOS](https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1/AEPUAH-v0.16.1-macOS.zip) · [Game design document](GAME_DESIGN.md) · [Character reference](docs/CHARACTERS.md) · [Match rules](docs/MATCH_RULES.md) · [Agent instructions](AGENTS.md)
 
-![Dylan J, Iggy, Braeden and Dylan M in the Heroic lineup](previews/portraits/Heroic-lineup.jpg)
+![From left to right, Dylan J, Iggy, Braeden and Dylan M in the Heroic game models](previews/portraits/Heroic-lineup.jpg)
 
-The source checkout includes the game, the Heroic character generator and the test scripts. Earlier builds, comparison galleries and reference photos linked in the development notes live in the original workspace.
+Choose one of four brothers and outlast the other 23 fighters in a condensed version of Orange and the Chapman campus. A typical opening gives you a choice. Take the chapter upgrade in front of you, follow an opponent into a fight or head straight for the first check-in. The same route that gets you to a chest can leave you exposed when the safe circle moves.
 
-## Orange Circle
+**Every playable character has four basic attacks in order, two abilities and one ultimate.** A single attack button drives the four moves. Abilities can change with the situation. Dylan J can tap Q to grapple a rival or hold Q to swing from scenery. Both actions use his first ability slot.
 
-[Watch the map tour](previews/fixed/Orange-Circle.mp4) · [See the full map and routes](ORANGE.md)
+## Find your starting point
 
-Press **V** on the roster to enter Plaza Park on foot. Hold **Tab** for the map, press **L** for dusk or use **T** on the roster for a guided look around all 15 locations.
+| I want to… | Start here |
+| --- | --- |
+| Play a round | [Launch](#launch), [first match](#first-match), [controls](#controls) and [practice modes](#modes-and-shortcuts) |
+| Learn a character or check a damage value | [Roster and moves](#roster-and-moves) and [all attacks, abilities and upgrades](docs/CHARACTERS.md) |
+| Decide whether a proposed mechanic fits | [Design rules and worked examples](GAME_DESIGN.md) |
+| Understand chests, bots, check-ins and standings | [Match rules](docs/MATCH_RULES.md) |
+| Work on the code | [First session for contributors](#first-session-for-contributors), [runtime map](#runtime-map), [common changes](#common-changes) and [tests](#testing) |
+| Diagnose a problem | [Troubleshooting](#troubleshooting) and [tests by change](#choose-tests-by-the-change) |
+| Change the models | [Heroic art pipeline](#heroic-art-pipeline) |
+| Change the streets or interiors | [World authoring](#world-authoring) |
+| Package a build | [Mac export and release](#mac-export-and-release) |
+| Understand an older decision | [Project history](#project-history) |
 
-## Combo Lab
+## Launch
 
-[Watch the comparison](previews/combos/Combo-Lab.mp4) · [Try the routes and compare timing](COMBOS.md) · [Mac ZIP](../AEPUAH-v0.15.0-macOS.zip)
+### Play the Mac build
 
-Choose a fighter and press **C** on the roster. With Dylan J, tap **Q**, hold **left click** on approach, press **F** on the jab and jump with **Space** as the uppercut connects. Keep holding attack. In the lab, press **C** to switch timing, **B** to change defense, **T** for distance and **P** to reset. Regular matches use Standard.
+Sign in with a GitHub account that can read this private repository. Download the **macOS ZIP** attached to [v0.16.1](https://github.com/dyfaultt/aepuah-the-game/releases/tag/v0.16.1), unzip it and open **AEPUAH! The Game 0.16.1.app**. The included executable supports Apple silicon and Intel Macs running macOS 13 or later. It has an ad hoc signature and has not been notarized by Apple. If macOS blocks the app, use the source workflow below.
 
-## Iggy’s Triple Twister
+The release app runs its own exported game pack. Editing a script in a checkout affects runs from source. To try the edit, launch that checkout.
 
-[Watch the launch](previews/Triple-Twister.mp4) · [Play the Mac build](AEPUAH!%20Triple%20Twister.app)
+### Run the source
 
-Select **Iggy** and fill the ultimate meter. Aim at a rival in the open. When the blue **TWISTER** marker appears, press **R** or **LT**. Iggy jumps once and clicks his heels three times. The instant he lands, a tornado pulls the marked rival up, spins them around and flings them to the far side of the playable area. The rival takes damage on landing. The throw gets shorter as the storm closes in.
+The standard Godot 4.5.1 build is sufficient. The repository includes the meshes, shaders, textures, audio and font. Blender is only needed to regenerate models. The tested configuration uses Forward+ and Metal on macOS. Other platforms have no release preset here.
 
-If there’s no target, you keep your charge. If Iggy targets you, dodge as his feet touch down or get behind cover before he lands.
+1. Clone the repository using a GitHub account with access.
+2. In Godot's Project Manager, import [game/project.godot](game/project.godot). Wait for the first asset import to complete.
+3. Press **F5** to run the project. The roster should show a rotating full-size character. Use **1–4** to check all four models.
 
-## The four playable characters
+For a fresh terminal checkout, start in the directory where you want the project. If you already cloned it, start at `godot --version` from the repository root. If your executable is named `godot4`, use that in place of `godot` in these examples.
 
-All four characters use **Heroic** from Cast Atelier. The models share the game's existing movement and ability controls. The new shaders handle muscle flexion, facial motion and fabric as each character moves. Iggy's Triple Twister now registers floor contact on the same frame as the pickup after his third heel click.
+```sh
+git clone https://github.com/dyfaultt/aepuah-the-game.git
+cd aepuah-the-game
+godot --version
+godot --headless --path game --import
+godot --path game
+```
 
-[Heroic portraits](previews/portraits/Heroic-heads.jpg) · [Rebuild the Heroic models](heroic/README.md)
+On macOS, [Play AEPUAH.command](Play%20AEPUAH.command) looks for Godot in `~/Applications` and then `/Applications`. It imports when `game/.godot/imported` is missing. After replacing models or textures in an existing checkout, run the import explicitly. A Mac without a `godot` command can use the binary directly.
 
-### Earlier character releases
+```sh
+engine="$HOME/Applications/Godot.app/Contents/MacOS/Godot"
+if [ ! -x "$engine" ]; then engine="/Applications/Godot.app/Contents/MacOS/Godot"; fi
+"$engine" --headless --path game --import
+"$engine" --path game
+```
 
-The [Graphic app](AEPUAH!%20Graphic.app) and [Mac ZIP](AEPUAH-Graphic-CCCC-macOS.zip) pair the earlier CCCC lineup with the 0.15.0 gameplay snapshot. [Compare Graphic models](previews/directions/index.html) · [Character Lab](character_lab/README.md)
-
-[Compare the character models](previews/anatomy/index.html) · [See the four faces](previews/anatomy/after-portraits.jpg) · [Watch the movement comparison](previews/anatomy/Movement.mp4) · [Gameplay camera](previews/anatomy/Play.mp4) · [Review notes](previews/anatomy/PROGRESS.md) · [Mac ZIP](../AEPUAH-v0.13.1-macOS.zip)
-
-The character release updates Dylan J, Iggy, Braeden and Dylan M. The new elbow and knee surfaces meet through the bend. Wrist rotation gradually turns the forearm, and the clothing follows the new contours. Compare each face at rest, smiling, in three-quarter view and in profile. Braeden keeps his flies and haze.
-
-The [0.13.1 snapshot](versions/0.13.1/README.md) includes the editable Blender cast and preserves 0.13 gameplay. The working project can also contain newer changes to abilities or the campus. Use `tools/review-anatomy.sh` to compare the working cast against 0.13 in a fresh folder. The [earlier wardrobe comparison](previews/wardrobe/index.html) and [0.13 source](versions/0.13/README.md) remain available.
-
-## Hit range and rooftop routes
-
-[Review gameplay](previews/traversal/index.html) · [Watch melee and pet attacks](previews/traversal/Targets.mp4) · [Watch the climb and dashes](previews/traversal/Rooftop-run.mp4)
-
-**Before attacking**, look at the brackets and words by your opponent. Green means your next hit reaches them now. The cyan paw marks the pet’s own zone. **PET ONLY** means your companion can reach them while your strike falls short. A **PET HIT** marks a successful pet attack. The damage pops beside the target. Amber tells you when to close the gap, aim again, jump higher or wait for a clear shot. The preview updates as both fighters move. They can still dodge or guard before contact.
-
-**To climb**, jump toward an edge and hold Space or A, or tap jump again in midair. Get roughly half your body above the edge. You need headroom and a place to stand. Try jumping from a car to the low side of a nearby garage roof, then run up the pitch. A hit that knocks you back can interrupt your climb.
-
-**To dash**, tap Shift twice within 0.30 seconds. Steer with WASD or leave the movement keys up to dash where you’re looking. A single held Shift still sprints. Ctrl and gamepad B work with one press.
-
-## Dylan J’s web swing
-
-[Launch AEPUAH! Dylan J](/Users/dylanj/Applications/AEPUAH!%20Dylan%20J.app) · [Get the separate Mac playtest](Dylan%20J/AEPUAH-Dylan-J-macOS.zip) · [Compare the original and revised swings](previews/dylan/index.html)
-
-[Watch ten linked swings](previews/dylan/Chapman-Grand.mp4) · [Watch the rooftop combo](previews/dylan/Rooftop-combo.mp4) · [Movement and combat notes](DYLAN_J.md)
-
-Select **Dylan J** on the roster and press **P** or **X** on a gamepad for **Swing Practice**. Start on Chapman Grand, run off the roof and jump. A training partner waits on the street. Practice has free web starts, a speedometer, a chain counter and no storm or match timer. Press the same key to reset or pause and return to the roster.
-
-Aim with the mouse, arrow keys or right stick. The white ring snaps to a nearby roof, wall, tree or lamp with a clear line of sight. **Hold Q or LB** to fire at the ring. If there’s no ring yet, keep holding and look up. Dylan fires when he finds a target. A miss costs no charge.
-
-The ring turns orange when you commit to a point. Look around freely and steer with WASD or the left stick. Keep holding to swing back, or **release Q or LB** to let go. Release near the bottom for forward speed or on the upswing for height.
-
-While **LINK** is lit, grab another point before touching down. Each new catch keeps the chain alive. Returning to the ground ends the chain. Normal matches charge for the initial launch.
-
-**Tap Q or LB** when mint brackets appear on a rival. Dylan closes to punching range. Press **F or RB** just before arrival to queue Leg Day. On the ground it’s an uppercut. In the air it’s a stomp. Land an uppercut, jump immediately and use Leg Day again during the yellow bar for a follow-up stomp. You can also queue a regular attack during the approach.
-
-## Portraits and hands
-
-[Compare faces, profiles and hands](previews/portraits/index.html) · [Watch the new models in motion](previews/portraits/Meet-the-cast.mp4) · [See the four on campus](previews/portraits/on-campus-cast.jpg)
-
-Drag across any studio view to compare the 0.11 models with the new ones. Each character has a separate Blender sculpt for his face and hair. Dylan J has a swept center part, Iggy a broad grin and loose fringe, Braeden dark curls and a septum ring, and Dylan M a longer nape and silver chain. Dylan M goes without his optional glasses to match the photos.
-
-The models blink and curl their fingers as they move. Watch Dylan J close his raised fist, Iggy grip his microphone, Braeden turn his palm up and Dylan M turn his hands over the keyboard.
-
-## Meet the cast in 0.11
-
-[Compare the original and updated models](previews/cast/index.html) · [Watch the turntable](previews/cast/Meet-the-cast.mp4) · [See the lineup on campus](previews/cast/on-campus-cast.jpg) · [Gameplay view](previews/cast/on-campus-mall.jpg)
-
-Dylan J, Iggy, Braeden and Dylan M have new facial contours, individually sculpted locks and curls, shaped fingers, and fitted clothes and sneakers. Drag across any studio portrait in the gallery to compare the two models under the same lights. The video shows the in-game idles and roster poses.
-
-## Movement and health in 0.11
-
-[Walk, jog and sprint](previews/weight/Movement-release.mp4) · [Damage and healing](previews/weight/Health-release.mp4) · [Pickup guide](previews/healing/guide.jpg) · [Review gallery](previews/weight/index.html)
-
-Hold **Option** while moving to walk. A light tilt on the left stick does the same. Regular movement is a jog and Shift or left stick click sprints. The game now places each shoe at ground speed, rolls it from heel to toe and transfers weight over that leg. The hips and shoulders turn in opposite directions. Footfalls and dust follow the shoe touching the ground.
-
-On your HUD and over rivals, red means damage and green means healing. Check the yellow part of the health bar to see how much you just lost. It holds for about half a second and drains away over the next 0.82 seconds. Each hit sends its own damage number to the side. Gold marks heavy hits and red marks incoming damage. Green numbers show how much health actually came back. Health and damage can appear at the same time.
-
-## Motion and neighborhood in 0.10
-
-[Watch both idles and Dylan M’s companions](previews/motion/Idle-animations.mp4) · [Watch all four combos](previews/motion/Attack-combos.mp4) · [Compare the neighborhood with 0.9](previews/motion/index.html)
-
-Stand still for about three seconds after the countdown. [Dylan J flips up and hangs from a web](previews/motion/match-0.jpg). [Braeden turns to play on his controller](previews/motion/match-2.jpg). Move or attack to interrupt either pose. [Dylan M’s two companions](previews/motion/merged-spirits.jpg) have animated faces and tails. Their marks use the [LobeHub icon library](https://github.com/lobehub/lobe-icons) under its [MIT license](game/companions/LICENSE.txt).
-
-The four main models have new body contours, fabric folds and stitching. Shoulders, elbows, hips and knees bend the clothing. Hands, head and legs ease into each new action at different rates. The animation mixer keeps some of the last pose’s motion even when you interrupt a transition. The timing of hits still comes from combat.
-
-All six destinations outside the quad and the houses along the connecting streets have new detail. Look for roof trim, tiled walks, flower beds, grass, street lamps and weathered asphalt. This update retained the 0.9 HUD and map display. The two videos above use in-engine review cameras. The idle video skips some waiting time. The combo clip uses a held attack and one power per fighter on four generated streets.
-
-## Williams Mall and the four brothers in 0.9
-
-[Compare the game to the supplied art or version 0.8](previews/art-direction/index.html) · [Web launch](previews/art-direction/final-mall.jpg) · [Lineup](previews/art-direction/final-cast.jpg) · [Watch the swing](previews/art-direction/Quad-Run-09.mp4)
-
-Version 0.9 brings the camera closer over the shoulder and widens the view during fights and jumps. The cast has new faces, hairstyles, clothes, shoes and poses. The quad has new masonry, palms, jacarandas, planters and signs. Students on the steps and benches are decorative and never join a match. The 0.8 HUD and map are unchanged.
-
-The stills arrange the camera, characters, loot and storm to match the reference. The 11-second clip uses scripted movement on the quad and shows the swing at half speed. In the older version shown here, each round drew a fresh map, starting positions and supplies. The painted references stay outside the 3D scene.
-
-## Find your way around
-
-Hold **Tab** or **View** in a match or in free walk to open the map. The gold diamond marks the current check-in spot during a match. The match clock keeps running while you look.
-
-The 384 × 384 m arena has a single street plan centered on Orange Circle. All 24 fighters and the loot get fresh placements each round. See the [overhead view](previews/fixed/blocks.jpg), [free-walk map](previews/fixed/center/town/walk-map.jpg) and [match map](previews/fixed/center/town/match-map.jpg).
-
-## Campus tour
-
-Select **Campus Tour** on the roster or press **T** (Y on a controller). Use the arrow keys or D-pad to visit all 15 locations. Space or A cycles three views at each stop. L or X toggles dusk. Esc or B returns to your chosen character.
-
-- **Bibber** has a curved walk, a red door and a diamond window. **Hell House** has a rose-colored garage and a white gable.
-- Look for the tile roofs and stone entry at **Villa** and the low stucco frontage and palm at **Cambridge**.
-- **Chapman Grand** has an angular corner entrance and balconies. **Chapman Court** has a central arch and dark awnings.
-- **Chapman University** has three tour views covering Memorial Hall at Williams Mall, Attallah Piazza and Leatherby Libraries.
-
-[Compare the reference photos with 21 game views](references/index.html). Each location folder has a REFERENCE.md file with credits, Maps links and notes on approximations. Reference photos stay outside the game bundle.
+Godot resolves `res://` inside `game/`. The test scripts are one directory above it. This is why a command issued at the repository root uses both `--path game` and `--script ../tools/combat_test.gd`.
 
 ## First match
 
-Choose a brother with 1–4 or the arrow keys and press Enter. Your starting spot is random. If you choose Dylan J, tap Space as the yellow seam crosses the center mark three times, or press Tab to skip his timing challenge. The arena waits for you.
+1. **Choose a fighter.** Try Iggy for a straightforward first match. Pick Dylan J to learn aerial movement. Press Enter or controller A to start.
+2. **Get through the opening.** Dylan J has a timing challenge. Press Space when the moving mark crosses the center three times, or Tab to shorten the challenge. During the lift, Space, left click or controller A skips ahead to the countdown. The match starts on **GO**.
+3. **Take an upgrade.** The opening camera faces a chest with a chapter item. Walk up, press E to reveal it and E again to see the three cards. Choose a power with Q, F or R. A chapter adds one level for this round. Rivals keep moving while you choose.
+4. **Read the next hit.** Face a rival and watch the projected shape and range label. Tap attack for a short opening or hold to continue. Save stamina for an escape. The cyan pet marker can reach a target outside your own attack.
+5. **Play the map.** Hold Tab to orient yourself. Check in near each gold destination for health and ultimate charge. The purple Cambridge marker points to extra loot. Green crosses mark healing supplies. Stay inside the shrinking circle and move out of the Registrar's red warning.
+6. **Finish the round.** Survival determines the winner. Your run ends if you're eliminated. A win brings up the podium. Use Enter to retry or M to return to the roster. Gear and power levels reset on the next start.
 
-The lift rises 34 meters from a dark shaft. Press Space, click or tap A on a controller to jump to the surface. Everyone stays put for the voiced five-second countdown. Movement, damage, looting and the match clock start on **GO**.
+### Modes and shortcuts
 
-[Watch Braeden’s lift and victory](previews/arena/Victory.mp4) · [Iggy’s opening and a sample podium](previews/AEPUAH-0.8.mp4) · [Lift](previews/arena/shaft.jpg) · [The hatch](previews/arena/overhead.jpg) · [Countdown](previews/arena/five.jpg)
+| From the roster | Keyboard | Controller | What to expect |
+| --- | --- | --- | --- |
+| Choose | 1–4, A/D or left/right | D-pad left/right | The preview, name, power hints and colors change together. |
+| Match | Enter or Space | A | One player, three other named fighters and twenty rookies. |
+| Combo Lab | C | D-pad up | Two fighters on the Memorial Hall walk. Change timing, defense and starting range. |
+| Swing Practice | P with Dylan J | X with Dylan J | Start on Chapman Grand with a street partner. P or X returns you to the roof. |
+| Free walk | V | — | Explore from Plaza Park without a normal round. Hold Tab for the map. L changes the light. |
+| Campus Tour | T | Y | Fifteen stops, three angles each. Left/right changes stops. Space or controller A cycles angles. L or controller X toggles dusk. Esc or controller B leaves. |
 
-Press **E** to open a chest, then **E** to take the item or **Z** to leave it. Click a card if you find a chapter upgrade. The fight keeps going while you choose. Green plus signs mark healing pads. Pick up a heal with E, switch stacks with J and use the selected item with H. During the party, follow the purple minimap diamond to Cambridge for extra loot. Get within eight meters of each gold objective to check in and earn health and charge. The circle on your map shows the safe area. Outside it, paper fines drain your health.
+**Combo Lab drill.** Pick Dylan J, press C and keep Far, Standard and Counter selected. Tap Q on the marked rival, hold attack as you approach, press F on the jab, then jump as the uppercut lands. Keep attacking. Watch when the defender can act again. Compare the result with Dodge selected. A late hit can deal damage after the defender had a chance to escape. The longest uninterrupted combo and the damage total answer different questions.
 
-Stay clear of the Registrar’s red circle. Jump or dodge as the inner ring expands. The last of 24 fighters standing wins. You face the other three named brothers and [20 numbered rookies](previews/neighborhood/jerseys.png). Rivals explore their own blocks and look for nearby supplies. The safe circle narrows continuously through four phases, ending near the quad. A full match usually takes about five minutes. Your run ends when you are eliminated. Iggy’s blue echo is a temporary decoy.
+Inside the lab, **C / D-pad up** cycles Quick, Standard and Long. **B / D-pad down** cycles Counter, Block, Dodge and Stand. **T / D-pad right** changes distance. **P / X** restarts the attempt. Returning to normal play restores Standard.
 
-| Action | Keyboard and mouse | Gamepad |
+## Controls
+
+| In a match | Keyboard and mouse | Controller |
 | --- | --- | --- |
-| Move and look | WASD and mouse or arrows | Left and right sticks |
-| Walk | Hold Option while moving | Tilt the left stick gently |
-| Sprint | Hold Shift | Hold left stick click |
-| Jump or mantle | Space, hold or tap again at a ledge | A, hold or tap again |
-| Dylan J’s web swing | Hold Q, release to let go | Hold LB, release to let go |
-| Dylan J’s rival grapple | Tap Q on a marked rival | Tap LB on a marked rival |
-| Dylan J’s uppercut or aerial stomp | F | RB |
-| Swing Practice or return to roof | P | X |
-| Roll or air dash | Double-tap Shift or press Ctrl | B |
-| Attack | Left click | RT |
-| Guard | Hold right click | Hold Y |
-| Open, inspect, take or swap | E | X |
-| Leave an item on the ground | Z | D-pad right |
-| Choose an upgrade | Click a card, Q / F / R or 1 / 2 / 3 | LB / RB / LT or D-pad and A |
-| Dismiss upgrade cards | Esc or Z | X |
-| Use cape or send cops | G | D-pad left |
-| Use selected heal | H | D-pad up |
-| Select next heal | J | D-pad down |
-| Loot guide while paused | I | X |
-| First and second powers | Q and F | LB and RB |
+| Move and look | WASD, mouse or arrow keys to look | Left and right sticks |
+| Walk slowly / sprint | Hold Alt or Option / hold Shift | Light left-stick tilt / hold left-stick click |
+| Jump / catch a ledge | Space, hold or press again near the lip | A, hold or press again |
+| Roll / air dash | Ctrl or double-tap Shift within 300 ms | B |
+| Basic attack sequence | Left click, press again or hold | RT |
+| Frontal guard / timed parry | Hold right click, start just before contact to parry | Hold Y |
+| First ability / second ability | Q / F | LB / RB |
 | Ultimate at full charge | R | LT |
-| Neighborhood map | Hold Tab | Hold View |
-| Pause and controls | Esc | Start |
-| Music or full screen | N or F11 | — |
-| Restart from results | Enter | A |
-| Roster from pause or results | M | Y |
+| Reveal, take, inspect or swap | E | X |
+| Leave an item | Z | D-pad right |
+| Select a chapter upgrade | Click, Q/F/R, 1/2/3 or arrows and Enter | LB/RB/LT or D-pad and A |
+| Dismiss chapter cards | Esc or Z | X |
+| Use active equipment | G | D-pad left |
+| Consume selected heal / cycle heals | H / J | D-pad up / down |
+| Map | Hold Tab | Hold View / Back |
+| Change camera | V | — |
+| Pause / open loot guide while paused | Esc / I | Start / X |
+| Return to roster from pause or results | M | Y |
+| Retry from results | Enter | A |
+| Music / fullscreen | N / F11 | — |
 
-## Chests and chapter upgrades
+These bindings are contextual. X resets a practice session, picks up items in a match and dismisses upgrade cards. A card click should never start a punch. Keyboard bindings use physical keys. Check [the input dispatcher](game/main.gd) when changing button prompts.
 
-All [sealed chests](previews/loot/loot-chest.png) look alike. Open one to [reveal its contents](previews/loot/loot-open.png). A swap leaves your old item in the open chest. Carry one active item, one pet and one stack of each healing item. Collect as many different passives as you like. Press **Esc** then **I**, or **Start** then **X**, to check equipped items in the [loot guide](previews/healing/guide.jpg).
+## Roster and moves
 
-Each of your two powers and your ultimate starts at **level 1**. Take a chapter collectible to see [three upgrade cards](previews/loot/loot-choice.png). Each card shows two base stats before and after the upgrade. Click one to add a level, up to **level 3**. A [beam and glow](previews/loot/loot-level.png) mark the change. The three pips under each power show its level for the rest of the match.
+| Choice | Combat identity | Four basics in order | Q / LB | F / RB | R / LT |
+| --- | --- | --- | --- | --- | --- |
+| 1 · Dylan J | Close distance, launch, chase | Iron Jab → DB Cross → Power Hook → Squat Toss | Web Swing | Leg Day | Beast Mode |
+| 2 · Iggy | Create space, distract, displace | High Note → Mic Sweep → Two Step → Curtain Call | Sound Check | Throw Your Voice | Triple Twister |
+| 3 · Braeden | Control space around two points | Fly Swat → Funk Cloud → Tilt Kick → Rage Quit | Personal Space | Review Bomb | Lord of the Flies |
+| 4 · Dylan M | Project attacks and protect the front | Input → Output → Recompile → Deploy | Claude, Cover Me | ChatGPT, Handle This | Run in Parallel |
 
-**The fight stays live.** You can move, guard or dodge while choosing. Rivals can still hurt you. The item stays reserved while the cards are open. Leaving the pickup area, dismissing the cards or getting eliminated frees it for anyone to take. You can also choose with the arrow keys and Enter.
+- **Dylan J** can grapple a marked rival with a tap or swing from an anchor with a hold. On foot F launches, in the air F stomps. A successful pursuit can earn a reduced-damage follow-up during cooldown.
+- **Iggy** needs a marked target in the open before committing Triple Twister. The same target can escape by dodging at touchdown. The three heel clicks are a timing cue.
+- **Braeden** can place Review Bomb away from himself and use the ultimate to threaten both positions. Overlapping clouds give coverage without doubling the tick on one target.
+- **Dylan M** can face an opponent to reduce incoming damage while assistants attack. Movement after the initial cast can end Run in Parallel early.
 
-The nine chapter collectibles are the Rush Bid, Founder's Pin, House Key, Chapter Gavel, Pledge Book, Rush Pennant, Alumni Ring, Chapter Charter and Formal Invitation. All nine appear every match. All nine equipment items also appear every round. Look near porches, garages and campus paths. The first chest you face holds an upgrade. The Cambridge party adds two caches around the property. Eliminated rivals can leave a visible item if there is room. Random chest rolls have a 38% chance to contain a chapter item.
+The [character reference](docs/CHARACTERS.md) lists damage, duration, reach, shape, resource costs, all three power levels and the difference between a manual and automatic hit. The [match reference](docs/MATCH_RULES.md) covers the ring, bot behavior, gear, healing, summons, scoring and resets.
 
-| Fighter | Q | F | R |
-| --- | --- | --- | --- |
-| Dylan J | 1 / 2 / 3 starts, 7 / 6 / 5 seconds per recharge, free airborne links | Stronger uppercut and wider, stronger stomp | Longer Beast Mode with a larger speed bonus |
-| Iggy | Wider, stronger sound wave | Longer decoy life and wider lure radius | 18 / 22 / 26 m targeting range and 38 / 48 / 58 landing damage |
-| Braeden | 5.2 / 6.5 / 8 m cloud for 5 / 6 / 7 seconds | More damage and longer stun | Longer double cloud and stronger ticks |
-| Dylan M | Longer cover and more damage blocked | Longer target range and more damage | Faster casts and more damage per cast |
+## First session for contributors
 
-Activating an ultimate replaces the radar for one second with a narrow diagonal portrait and speed lines along the edges. See [Dylan J](previews/loot/ultimate-0.png), [Iggy](previews/Triple-Twister.mp4), [Braeden](previews/loot/ultimate-2.png) and [Dylan M](previews/loot/ultimate-3.png).
+Start with [AGENTS.md](AGENTS.md) and the [game design document](GAME_DESIGN.md). Use the references for details and the implementation for the behavior of the current checkout. The release tag identifies a specific build. Check the current branch before assuming it has the same values as the release.
 
-## Equipment and healing
+1. **Read the task in terms of what a player can observe.** For example, “the hook looks short” could be an animation issue, an incorrect marker or a reach change. Reproduce the case before increasing reach.
+2. **Locate the rule and the systems that explain it.** For a move, check the data, the fighter, the opponent, the HUD, the pose and the tests. For a street, also check collision, navigation, map baking, cameras, spawning and traversal.
+3. **Pick the shortest repeatable scenario.** Use the lab to test an interrupt, Swing Practice to test a release and free walk to check a door. Return to a real match to catch interactions with AI, loot and the storm.
+4. **Preserve unrelated work.** Inspect `git status --short --branch` and the current diff. Keep changes focused and review generated files separately. When the task spans multiple contributors, agree on ownership of shared files such as `main.gd`, `rival.gd` and `hud.gd`.
+5. **Leave evidence for the next person.** Describe the change, conditions, expected result, tests run and anything still unverified. When behavior changes, update the affected rule and reference. When a discrepancy predates the change, record the baseline.
 
-| Rarity | Active items | Passives and pets | Other loot |
-| --- | --- | --- | --- |
-| Rare · blue | — | Slightly Less Cheesy Pizza, Leia, PUAH Shark | Pupperonies |
-| Epic · purple | — | Fogel's Stick, Kiara, Dolphins Jersey | Joint, Protein Powder, chapter collectibles |
-| Legendary · gold | Superman's Cape, Homelander Cape, Charles's Harddrive | — | Shrooms |
+### How the documents fit together
 
-The first equipment pickup from a chest restores stamina, cuts four seconds off both power cooldowns and gives 20, 28 or 38 ultimate charge by rarity. The damage boost is 20% for 7, 10 or 14 seconds. Swapping the contents again gives no extra bonus.
+| Document | Use it for |
+| --- | --- |
+| [Game design](GAME_DESIGN.md) | Core rules, permissible variations, player decisions, counterplay and examples of changes that affect several systems |
+| [Characters](docs/CHARACTERS.md) | Attack data, power level tables, cooldowns, guard, parry, movement links and combo escape |
+| [Match rules](docs/MATCH_RULES.md) | Participants, clocks, safe zone, loot odds, pickups, bots, summons and standings |
+| [Heroic export](heroic/README.md) | Blender inputs and outputs, applying approved meshes, shader checks and portraits |
+| [World authoring](WORLD_API.md) | Existing room builder conventions, dimensions, doors, stairs and route registration |
+| [Playtest notes](PLAYTEST_NOTES.md) | Earlier experiments, local media, past controls and the development history. Check for version drift. |
 
-### Active items
+The design guide describes what an ordinary change should preserve. The runtime shows what the player gets today. Tests are reproducible examples of expected behavior. If they disagree, identify the point of disagreement and reproduce it. An old screenshot or a passing test of a different mode cannot settle the question alone.
 
-- **Superman's Cape** lets you [fly](previews/loot/loot-sky.png) where you look. Move forward and aim down to descend. Touching down [slams the ground](previews/loot/flight-slam.png) for 42 base damage in a 7.5 m radius. Press the same button again for a quick dive. The cape takes 11 seconds to recharge.
-- **Homelander Cape** lifts you up with a [flag trail](previews/loot/flight-trail.png), then automatically fires [twin eye beams](previews/loot/flight-laser.png). Aim for up to six hits over 2.4 seconds. You land automatically. The beams reach 32 m and recharge in 9 seconds. Each cape has an original music theme.
-- **Charles's Harddrive** puts a [marker over the target](previews/loot/loot-lock.png) when you aim at a visible rival within 36 m. Press G to send two officers after them. Each has 100 HP and uses the rookie combo. They pursue that rival until defeated or the rival dies. A successful call starts a 120-second cooldown.
+## Runtime map
 
-### Passives and pets
+[main.tscn](game/main.tscn) contains a `Node3D` named `Campus` with [main.gd](game/main.gd) attached. Most of what appears in the game is built at runtime. In `_ready()` the game builds the town, sets up paths, creates the effects layer and camera, and adds the HUD, lift and podium. There is no need to hand-place 24 actors in the editor.
 
-**Fogel's Stick** automatically adds 30% reach to combos, ranged abilities, area effects and pet attacks. You can use a cape or the harddrive at the same time.
+### A normal round in code
 
-[Kiara, Leia and PUAH Shark](previews/loot/pet-group.png) follow you and attack on each beat of your basic combo. Each beat picks an angle for the [extra hit zone](previews/traversal/Pet-reach.png) and keeps that angle from preview through windup while you aim at the same opponent. Leia swipes in a square. Kiara and the shark hit in a circle. The pet can connect even when your own attack misses. Equip Kiara and the slam cape together to get [Krypto Kiara](previews/loot/pet-frost.png). Her frost breath traps rivals in ice for just under a second, even when the cape is folded.
+1. **Selection.** `menu()` and `select_hero()` reuse a preview for each hero. Selection changes `kind`. The same order drives names, colors, cards, stats and GLBs.
+2. **Start.** `start()` calls `clear_round()`, resets doors and match state, requests a new [round layout](game/round_layout.gd), assigns actors and deals items. The existing campus stays in place. Practice and free walk branch here.
+3. **Input.** `_input()` handles physical buttons, presses and releases. `drive(dt)` reads continuous movement, aim, sprint and guard. `command()` routes HUD actions. An input change often needs all three paths plus the corresponding glyph.
+4. **Simulation.** `_physics_process(dt)` dispatches by mode. `tick(dt)` updates rooms and controls, routes special modes, advances the phase and Registrar, advances fighters, updates summons, checks survivors and resolves the round.
+5. **Fighter actions.** [rival.gd](game/rival.gd) owns the body, resources, active moves, damage, attribution and recovery. This script runs for the player too. [avatar.gd](game/avatar.gd) poses the visible model around the body.
+6. **Feedback.** `update_hud()` assembles the current display data. [hud.gd](game/hud.gd) draws the interface, [show.gd](game/show.gd) manages world effects and audio, and [target_read.gd](game/target_read.gd) predicts the next contact.
+7. **Result.** `finalists()` combines the surviving participant and elimination history. The [podium](game/podium.gd) runs on a human win. A retry reuses the same actor pool with a fresh round.
 
-**Dolphins Jersey** adds damage in proportion to missing health. Half health gives +15%, rising toward +30% as your HP falls. **Slightly Less Cheesy Pizza** has a 10% chance per damaging hit to splash [Easy on the Cheese](previews/loot/loot-pizza.png) along the edges of the target’s screen for 1.35 seconds. Affected bots also have trouble spotting distant targets.
+### Find the file that owns a change
 
-### Healing pads
+All paths in this table are relative to `game/`.
 
-Look for [green crosses along sidewalks](previews/traversal/supply-street.jpg) near the starting lifts and destinations. The 57 pads include 32 [Pupperonies pairs](previews/traversal/supply-pair.jpg), 16 Joints, 8 Protein Powders and 1 Shrooms. A pair restores 30 HP across two uses. If you already have three, [take one](previews/traversal/supply-take-one.jpg) and [the other stays](previews/traversal/supply-remainder.jpg). A full stack leaves the pickup on the ground. Taking a new item selects it. Emptying a stack selects the next available one.
+| Area | First files to inspect | Typical second check |
+| --- | --- | --- |
+| Modes, physical input, targeting and camera | [main.gd](game/main.gd), [hud.gd](game/hud.gd) | Key-up over pause or cards, gamepad equivalents, focus loss |
+| Attack geometry and projected range | [melee.gd](game/melee.gd), [rival.gd](game/rival.gd), [target_read.gd](game/target_read.gd) | [Traveling finisher](game/toss.gd), [contact effects](game/action_fx.gd), [pet zone](game/companion.gd) |
+| Power values and upgrades | [powers.gd](game/powers.gd), [rival.gd](game/rival.gd) | `main.gd` choice handling and AI, `hud.gd` card labels and hints |
+| Hit confirmation and interruptions | [hit_chain.gd](game/hit_chain.gd), [combo_practice.gd](game/combo_practice.gd) | Attacker recovery, guard, hit pause, airborne follow and combo meter |
+| Dylan J movement | [web_aim.gd](game/web_aim.gd), [web_tuning.gd](game/web_tuning.gd), [web_swing.gd](game/web_swing.gd) | [Camera](game/dylan_camera.gd), [pose](game/dylan_pose.gd), [combat grapple](game/dylan_combat.gd), [practice](game/swing_practice.gd) |
+| Iggy's ultimate | [iggy_ultimate.gd](game/iggy_ultimate.gd), [style_iggy.gd](game/style_iggy.gd), [iggy_tornado.gd](game/iggy_tornado.gd) | Locked target, floor contact, safe destination, release on death |
+| Braeden and Dylan M | `specials()`, `advance_waves()` and `send_helper()` in [rival.gd](game/rival.gd) | [Cloud visuals](game/braeden_aura.gd), [swarm](game/braeden_swarm.gd), [assistants](game/assistant_model.gd) |
+| Loot and healing | [loot.gd](game/loot.gd), [gear.gd](game/gear.gd), [treasure.gd](game/treasure.gd) | `collect`, `claim` and `choose` in `main.gd`, [healing props](game/healing_props.gd), [trip effects](game/trip_effect.gd) |
+| Temporary allies, pets and equipment | [summons.gd](game/summons.gd), [companion.gd](game/companion.gd), [flight.gd](game/flight.gd) | Owner and target lifetime, credit and count of roster survivors |
+| Health, damage and defense | [health_feedback.gd](game/health_feedback.gd), [health_marker.gd](game/health_marker.gd), [guard_shell.gd](game/guard_shell.gd) | `take`, `restore`, `fined`, `die` and [damage numbers](game/damage_bursts.gd) |
+| Locomotion and animation | [avatar.gd](game/avatar.gd), [locomotion.gd](game/locomotion.gd), [pose_blend.gd](game/pose_blend.gd), [mantle.gd](game/mantle.gd) | Hand props, foot plants, interruption poses, equipment and distance detail |
+| Campus and streets | [campus.gd](game/campus.gd), [neighborhood.gd](game/neighborhood.gd), [world/](game/world/), [locations/](game/locations/) | [Round placement](game/round_layout.gd), [minimap](game/neighborhood_map.gd), [tour cameras](game/locations/tour.gd) |
+| Intro, portraits and results | [intro.gd](game/intro.gd), [launch_lift.gd](game/launch_lift.gd), [ultimate_cut_in.gd](game/ultimate_cut_in.gd), [podium_cast.gd](game/podium_cast.gd) | Visibility restoration, roster order, camera handoff, rematch |
+| Music and sound | [show.gd](game/show.gd), [sound/](game/sound/), [room ambience](game/world/air.gd) | [Synthesis scripts](tools/sound.py), [cape music](tools/cape_music.py), pause and mute behavior |
 
-| Item | Carry limit | Effect |
-| --- | ---: | --- |
-| [Pupperonies](previews/healing/pupperonies.jpg) | 4 | Instantly restores 15 HP, up to your current maximum. |
-| [Joint](previews/healing/joint.jpg) | 2 | Restores 1 HP every half second for 60 seconds, capped at 100 HP. Two effects can run together. Each keeps its own clock. |
-| [Protein Powder](previews/healing/protein.jpg) | 1 | Instantly restores full HP, including any extra maximum HP. |
-| [Shrooms](previews/healing/shrooms.jpg) | 1 | Restores full HP and grants five seconds of immunity, including protection from fines. |
+### Data and state that are easy to confuse
 
-Pupperonies and Protein Powder stay in your inventory at full health. The green timer above your items shows the current healing rate and the time until the next Joint expires. Time at full health still counts.
+- **Identity.** `fighters[0]` is the player. `kind` 0–3 means Dylan J, Iggy, Braeden and Dylan M. A player choosing Iggy has `number == 0`, `kind == 1` and a body in `actor_pool[1]`. Rookies use kinds 4–7 and share melee style 4. The live fighter list can grow when summons appear. Use roster eligibility for standings.
+- **Array indexes.** The basic attack index is 0–3. The power slot is 0–2. The displayed power level is 1–3. A stat row stores its unit at index 0 and the three values at indexes 1–3. `power(slot, label)` uses the exact text key. Changing a label in one place can break a call site.
+- **Attack timing.** `combo` tracks the attacker's current beat. `target.hit_chain` tracks the defender's response window. `hits` on the stats sheet can count damage outside a confirmed chain. Keep those numbers separate in UI and tests.
+- **Round lifetime.** `clear_round()` retires temporary objects. `setup()` and `_reset_state()` refresh pooled bodies. Add new state to the correct reset path. Test switching heroes, a quick retry and a transition from practice back to a normal match.
+- **Modes.** `game` includes ordinary play, exploration and both practice variants. Check `exploring`, `combo_practice` and `swing_practice` before assuming that every actor, pickup or clock exists. `upgrade` still calls `tick`. `pause` stops the match. A world effect that runs on wall-clock time can drift across pause.
+- **Coordinates.** Use X and Z for horizontal distance. A map `Vector2` stores world X and Z. Y is height. The main camera is offset from the body. A cursor over a visible target can still have an obstructed route from the fighter.
 
-### Shrooms
+## Common changes
 
-[Orbiting mushrooms and bright trails](previews/weight/shrooms-rival.jpg) identify an affected fighter. They turn [gold for a good trip or red for a bad trip](previews/weight/shrooms-outcome.jpg).
+### Tune a basic attack
 
-- **Normal, 80%**. The effects end after five seconds.
-- **Good trip, 10%**. You gain a 10% stat boost for the rest of the match. It increases maximum HP and stamina, stamina recovery, movement speed, damage, charge gain and power recharge speed.
-- **Bad trip, 10%**. [Evil mushrooms](previews/loot/loot-fear.png) close in and your next damaging hit within 10 seconds deals double damage. A [dark double](previews/loot/cops.png) always appears and hunts you with rookie attacks for up to 18 seconds. If it lands the finishing blow, the results screen reads [Ego Death](previews/loot/loot-death.png).
+Start in `melee.gd`. A row contains `[name, duration, reach, shape, shape_parameter, damage, limb]`. Keep the geometry in the row and let `Footprint.configure` apply reach bonuses. Check the hit at the boundary, just outside it, at height, against cover and with a pet. Confirm the projected marker, contact limb, damage and finisher recovery all agree. For the traveling throw, check a rival who moves after release.
 
-The gameplay previews use staged positions and inputs in the game engine.
+### Revise a power or add a contextual variant
 
-## Combo timing
+Read the [kit rules](GAME_DESIGN.md#1-what-belongs-in-a-character-kit). Write down the input, valid target, failed attempt, cost, cooldown, level values and defender response. Update the appropriate row in `powers.gd` if its displayed stats change. Follow the request through `cast`, `_power_ready`, `_prepare_cast` and `_activate`. Character-specific code can resolve the effect later. Check the card, hints, AI behavior and the moment resources are actually spent.
 
-**Use an ability during a combo.** Press **Q, F or R** on the keyboard or **LB, RB or LT** on a controller while a hit is in progress. The current strike makes contact before the power takes over. The last available power you pressed gets the opening. Hold left click or RT to keep the sequence going. You can also tap attack during the power or within **0.30 seconds** of recovery to queue the rest. A web swing waits for release and a slam waits for landing. A finisher completes its recovery before the power starts.
+### Add a pickup
 
-Tap the attack button for two hits, or hold it for a quarter second or tap again to queue the third hit and the finisher. The full sequence costs 43 stamina. An empty stamina bar or a well-timed enemy block can cut it short. A new chain takes a fresh press. A short hit count appears above your portrait during a combo.
+Pick a category and check the parallel IDs, names, tiers, descriptions and icon ordering in `loot.gd` and the HUD. Decide whether the item is guaranteed, randomly rolled, dropped on elimination or placed on a pad. Check `gear.wants`, inventory limits, swapping, a full inventory, bot use, saving the old item at the pickup and clearing effects on death. A new healing item also needs a carry limit, selection order, pickup quantity and use conditions.
 
-Keep moving with WASD or the left stick while attacking. The floor marking follows you until contact. A wedge shows a swinging arc, a rectangle shows a straight lane, and a circle marks either a spin around the fighter or a slam farther ahead. An [airborne attack](previews/loot/loot-air.png) shows the strike at your height and its footprint below. An opponent’s body can overlap the edge of an attack even when their center is outside. Obstacles block hits. For an expanding shockwave, dodge through the moving edge or stay beyond the outer marking.
+### Fix a reported bug
 
-**Perfect parry.** Face an incoming attack and start blocking in the final 0.21 seconds before contact. A perfect parry cancels the attacker’s combo and stuns them for one second. Watch for spinning stars above their head. A held block absorbs most incoming damage from the front. The [shield bubble](previews/loot/loot-block.png) [cracks](previews/loot/loot-cracks.png) as hits drain stamina and [shatters](previews/loot/loot-break.png) when your guard breaks. Release block to recover stamina.
+Record character, mode, device, map location, target, level, gear, input sequence and whether it reproduces after a retry. Reduce it to one short scenario in `tools/` where possible. For example, Iggy's pickup once happened with three confirmed airborne clicks before Godot reported floor contact. The relevant check is the floor state **on the pickup frame**. Checking a frame later misses the fault. [twister_test.gd](tools/twister_test.gd) exercises that sequence.
 
-**Air dash.** Jump with Space, steer with WASD and double-tap Shift for one midair dash. A dash costs 18 stamina in the air and 22 on the ground. Ground dodges and air dashes protect you through the entire animation. Touch down to reset the air dash. You can attack during a jump, jump during a combo, or press attack while dashing to strike on exit. Dashing out of an airborne combo cancels the current move. Both ground dodges and air dashes leave brief, color-coded echoes of your actual movement.
+## Heroic art pipeline
 
-### Who to pick
+![Face shapes, hair and clothing on the four selected Heroic rigs](previews/portraits/Heroic-heads.jpg)
 
-- **Dylan J** swings two dumbbells, then squats and throws a barbell down an 8.2 m lane. The weights hit as they travel. Hold Q on a white ring to swing or tap Q on a rival to grapple. Press F to uppercut or use it in the air for a landing shockwave. Beast Mode restores stamina and refreshes web swings on landing.
-- **Iggy** starts with a narrow High Note, sweeps the mic, kicks straight ahead and finishes with a 3.8 m spin in all directions. His dodge is a turning hop. He pushes rivals back with a note, then sends a singing decoy to lure bots away. Triple Twister launches the marked rival across the map.
-- **Braeden** swats, releases a cloud around himself, kicks down a lane and slams a 2.2 m circle centered 2.55 m ahead with Rage Quit. He slides low to dodge. Q spreads a damaging odor. F marks a spot with a swarm. Lord of the Flies creates a second cloud near the last mark.
-- **Dylan M** directs two spirits from his keyboard. His combo alternates straight lines and forward bursts, ending with Deploy at 6.55 m. His ground dodge is a quick sidestep. He projects an amber guard and sends a teal helper toward opponents. Run in Parallel does both. Stand still to keep it running.
+**Heroic is the selected playable set.** The game loads `game/models/actor0.glb` through `actor3.glb` in roster order. Slots 4–7 supply the rookie bodies. The HUD uses a separate [illustrated portrait sheet](game/art/cast.png). A model edit will appear in the 3D preview and in the world. It will not automatically redraw the HUD portraits.
 
-### Victory ceremony
+The [Heroic guide](heroic/README.md) contains the Blender 4.5 commands. Use [heroic/blender/actors.py](heroic/blender/actors.py) with `CAST_DIRECTION=C`. This creates an editable cast and GLBs under `heroic/variants/C/` for review. The source maps are in [heroic/runtime/fibres/](heroic/runtime/fibres/). The generated variant folder is local. Copy only reviewed GLBs into the game and reimport before testing. Keep existing `.import` and `.uid` files alongside tracked resources.
 
-The winner lifts the cup between the last two opponents eliminated. Each finalist has two pages of results. Press Tab, controller X or **More Stats** to switch pages. Damage excludes overkill and hits against summoned fighters. Assists include damage during the 12 seconds before a rival falls. Dodges and parries count when they stop a hit. Distance tracks horizontal movement.
+**Watch the two generators.** The older [blender/actors.py](blender/actors.py) supplies functions to [rookies.py](blender/rookies.py). Executing that older actor generator directly can replace the four Heroic game meshes. The earlier Character Lab used the letter C for Graphic. Select the generator by path as well as by letter.
 
-[Podium and match totals](previews/arena/podium.jpg) · [More stats](previews/arena/stats.jpg)
+When changing a rig, preserve `Rig{index}Root` and the part names in `avatar.gd`. Limb pairs, parents, prop attachments, face UVs and material names all have consumers. Braeden uses the Flies node and Dylan M uses Laptop. Test the [surface shader](game/cast_surface.gdshader), [garment deformation](game/garment_fit.gdshaderinc), [cloth motion](game/fabric_motion.gd) and silhouette passes together. Check an interrupted attack and a sprint, as well as a neutral pose. The [crowd skin](game/crowd_skin.gd) handles the combined rookie bodies.
 
-Use Enter or controller A to play another match. Press M or controller Y to return to the roster.
-
-### Scope
-
-The arena places landmarks from Orange and Anaheim in a fictional neighborhood. Saved Google Maps street views in references/ informed the palm-lined streets, driveways, curbs, utility poles and houses. Interiors, hidden sides, roof details and proportions are artistic estimates. Equipment and stat boosts last for one match. The game is single-player and has no save system. The cast uses articulated Blender models, vertex shadows and a fabric shader. Some poses can clip, and the models and architecture are stylized approximations. The current architecture shots live in previews/locations/. Earlier gameplay captures show the previous arena. The 0.8 reels combine scripted openings, short landmark shots and separate simulated matches’ final standings. The Braeden clip uses the winning lineup from previews/arena/finalists.json. During the lift the model travels in a shaft while the physics body waits at the surface. A perspective transition joins the last meter to the street. The combat clip in previews/AEPUAH-0.3.mp4 uses scripted inputs and opponents placed for visibility in the game engine.
-
-## Project files
-
-[Performance measurements and release tests](PERFORMANCE.md)
-
-- Godot 4.5.1, standard build, native Metal rendering. The entry point is game/project.godot. Godot launches directly through its command line.
-- Blender 4.5.5 LTS. Use [heroic/blender/actors.py](heroic/blender/actors.py) to regenerate the current cast. The legacy generator in blender/actors.py also provides helper functions for blender/rookies.py. Godot imports GLBs on rescan and poses their joints in game/avatar.gd.
-- game/locomotion.gd handles foot placement, stride timing, hip rotation and arm swing. game/health_feedback.gd tracks actual HP changes for game/hud.gd and game/health_marker.gd. game/healing_props.gd builds the healing pickups. game/trip_effect.gd manages the orbiting mushrooms.
-- game/web_aim.gd checks the camera ray, snap points and line of sight. game/web_swing.gd applies the tether and game/web_tuning.gd holds its parameters. game/dylan_pose.gd, game/dylan_camera.gd and game/dylan_combat.gd drive Dylan’s animation, view and abilities. See [the review](DYLAN_J.md) for replay and test commands.
-- game/pose_blend.gd blends the rig poses. game/garment_fit.gd supplies rotations to the clothing and outline shaders. game/hand_props.gd builds the controller and web, and game/assistant_model.gd builds the companions. tools/motion_test.gd and tools/weave_test.gd cover transitions and input timing.
-- game/neighborhood.gd defines a fixed street grid and property list. game/campus.gd builds the campus, places the homes and residence halls from game/locations/ and registers collision geometry. game/neighborhood_map.gd caches the street and building map for each layout. The tour and tools/location_photos.gd use the same camera presets in game/locations/tour.gd.
-- game/main.gd owns events, inputs, AI decisions and match flow. game/rival.gd handles movement and abilities. game/iggy_ultimate.gd handles the heel clicks, tornado pickup and flight. game/powers.gd supplies the stats for both combat and the upgrade cards. game/melee.gd defines the shapes, ranges and timings. game/toss.gd handles the traveling barbell, game/gym_props.gd builds the gym equipment and game/afterimages.gd records dodge poses. game/round_layout.gd chooses starting positions, caches and storm centers. game/intro.gd and game/launch_lift.gd stage the opening. game/podium.gd, game/podium_cast.gd and game/podium_stage.gd handle the ceremony. game/show.gd and game/action_fx.gd handle effects and sound. game/hud.gd draws menus, icons and the live minimap. game/ultimate_cut_in.gd masks the face portraits. game/guard_shell.gd builds the breakable shield. game/finishing_fx.gd fades the web, echo, assistants and stage light.
-- The 24 fighter bodies retain their colliders and rigs between matches. game/crowd_skin.gd combines each rookie rig into a single skinned mesh. Distant pose updates are staggered while movement and hits run at full speed. The game reuses effects, loot, decoys and projectiles. Large displays use a scaled 3D render with a native-resolution interface.
-- game/loot.gd lists the item names, tiers and effects. game/gear.gd manages each fighter’s inventory and timed effects. game/flight.gd controls both capes. game/companion.gd and game/companion_mesh.gd animate the three pets. game/summons.gd creates and retires officers and doubles.
-- tools/sound.py and tools/cape_music.py synthesize the music and effects locally. The opening uses a recorded synthetic announcer in game/sound/launch_count.wav. No speech service is needed during play. The portraits use the approved roster art. The Anton font license is in game/art/Anton-LICENSE.txt.
-- The Applications copy is a local snapshot. Future edits should be tested from source, exported and then installed. This build is locally signed and has not been notarized for distribution.
-
-### Rebuild from this folder
+To capture a new lineup without overwriting the selected Heroic screenshots, choose a unique label. This example writes files prefixed with `Review01-` under `previews/portraits/`.
 
 ```sh
-# Optional. The Heroic export goes to heroic/variants/C for review.
-CAST_DIRECTION=C "$HOME/Applications/Blender.app/Contents/MacOS/Blender" --background --factory-startup --python-exit-code 1 -P heroic/blender/actors.py
-# The rookie generator replaces the four rookie models in game/models.
-"$HOME/Applications/Blender.app/Contents/MacOS/Blender" --background --factory-startup --python-exit-code 1 -P blender/rookies.py
-# Check 12 rounds, controls, combat, loot, pets, flight, summons and four matches before export.
-./tools/check-and-build.sh
-# Uncapped Metal stress run. Omit -- --packed for the regular layout.
-"$HOME/Applications/Godot.app/Contents/MacOS/Godot" --path game --audio-driver Dummy --disable-vsync --script ../tools/benchmark.gd -- --packed
-# Capture staged item previews in /private/tmp.
-"$HOME/Applications/Godot.app/Contents/MacOS/Godot" --path game --audio-driver Dummy --fixed-fps 60 --resolution 1440x810 --script ../tools/loot_photos.gd
-# Refresh the lift shots and replay the winning stats saved with the gallery.
-"$HOME/Applications/Godot.app/Contents/MacOS/Godot" --path game --audio-driver Dummy --fixed-fps 60 --script ../tools/arena_photos.gd
-"$HOME/Applications/Godot.app/Contents/MacOS/Godot" --path game --audio-driver Dummy --fixed-fps 60 --script ../tools/arena_reel.gd -- --stills
-# Update the idle poses and test their exits on the chase camera.
-"$HOME/Applications/Godot.app/Contents/MacOS/Godot" --path game --audio-driver Dummy --fixed-fps 60 --resolution 1280x720 --script ../tools/motion_review.gd -- merged
-"$HOME/Applications/Godot.app/Contents/MacOS/Godot" --path game --audio-driver Dummy --fixed-fps 60 --resolution 1280x720 --script ../tools/live_idles.gd
-# Refresh the current portraits and hands while keeping the 0.11 comparisons.
-"$HOME/Applications/Godot.app/Contents/MacOS/Godot" --path game --audio-driver Dummy --fixed-fps 60 --resolution 1760x990 --script ../tools/cast_review.gd -- detailed
-# Capture the current cast and web launch without replacing the 0.9 gallery.
-"$HOME/Applications/Godot.app/Contents/MacOS/Godot" --path game --audio-driver Dummy --fixed-fps 60 --resolution 1672x942 --script ../tools/art_review.gd -- current
-# Refresh gameplay and reference previews.
-"$HOME/Applications/Godot.app/Contents/MacOS/Godot" --path game --audio-driver Dummy --fixed-fps 60 --script ../tools/neighborhood_photos.gd
-"$HOME/Applications/Godot.app/Contents/MacOS/Godot" --path game --audio-driver Dummy --fixed-fps 60 --resolution 1440x810 --script ../tools/location_photos.gd
+godot --path game --resolution 1920x1080 --fixed-fps 60 --audio-driver Dummy \
+  --script ../tools/cast_review.gd -- Review01
 ```
 
-The build script uses the installed Godot macOS template and creates the local bundle in this folder. No editor plug-in, API key, live AI, or online service is needed to play.
+Open the resulting images and inspect the console for shader errors. A saved image can still show fallback materials. Check a face, a seam at full bend, a hand carrying a prop, and a normal chase-camera view.
+
+## World authoring
+
+The town occupies a 384 × 384 m square. Positive X points east and positive Z points south. Orange Circle's fountain is at the world origin. The campus offset is `(0, −94)` in map coordinates. A building's local +Z axis points toward its frontage. Convert through the registered transform before placing a landmark camera, actor, pickup or door.
+
+The city plan has ID `160714`. [neighborhood.gd](game/neighborhood.gd) lays out streets, lots and named sites. [campus.gd](game/campus.gd) creates the visible and physical world. [round_layout.gd](game/round_layout.gd) spreads starts and pickups over it. A retry changes the opening positions and loot while preserving the street plan. Static map geometry is cached by layout ID. Check the cache when changing the plan.
+
+For an interior, follow [the room conventions](WORLD_API.md) and the live signatures in [rooms.gd](game/world/rooms.gd). Use a unique site ID and one `begin` / `end` pair in a stable local frame. Register rooms and continuous walking routes. Keep clear door openings, stairs, landings and headroom. The authoring guide calls for at least 1.3 m of path width, 1.5 m through doors and 2.4 m of headroom. The tallest regular fighter is 2.1 m tall.
+
+Check four views of a world change.
+
+1. **Player.** Walk in and out, turn the camera, try the stairs both ways and test a tall character. Inspect the same route at dusk.
+2. **Simulation.** Confirm collision, exterior footprint, web anchors and sightlines. The outdoor path grid expands obstacles by 0.64 m. A decorative collider can cut a route the player expects to use.
+3. **Round.** Check arrival clearance, nearby chest placement, healing pads, a route to the active objective and a retry. A wide road is not a pickup location.
+4. **Presentation.** Check the map, approach from the street, three tour angles and lighting. A tour shot moves the camera directly. The walking checks move the fighter through physical space.
+
+## Testing
+
+Run commands from the repository root. Start with a fresh import after asset changes or on a new checkout. A five-frame launch checks that the project can construct its roster. It does not exercise a match.
+
+```sh
+godot --headless --path game --import
+godot --headless --path game --quit-after 5
+godot --headless --path game --fixed-fps 60 --script ../tools/combat_test.gd
+godot --headless --path game --fixed-fps 60 --script ../tools/playtest.gd --quit-after 12500
+```
+
+Look for `AEPUAH! The Game | native 3D | ready`, a combat summary ending with `failed []` and four lines like `Tested character 3. Issues so far []` for indices 0 through 3. Inspect the log for `SCRIPT ERROR`, shader failures and `ERROR:`. A frame cap can end a process before the checks finish. A success status without the expected summary is inconclusive.
+
+### Choose tests by the change
+
+Entries below are script stems under [tools/](tools/). Append `.gd`. For example, `world/field` means `../tools/world/field.gd` after `--path game`.
+
+| Change | Relevant tests |
+| --- | --- |
+| Controls, keyboard and controller transitions | `playtest`, `chapter_input_test`, `weave_test`, `combo_escape_test` |
+| Hit areas, guard and preview | `combat_test`, `guard_test`, `target_test`, `air_fx_test` |
+| Combo timing, escape and UI | `hit_chain_test`, `combo_timing`, `combo_practice_test`, `combo_meter_test`, `combo_escape_test` |
+| Dylan J movement and grapple | `web_test`, `duel_test`, `practice_test`, `practice_launch`, `duel_practice`, `duel_rates`, `pendulum_probe`, `pendulum_rates`, `pendulum_chain`, `dylan_route`, `dylan_pose_test` |
+| Iggy and ultimates | `twister_test`, `ultimate_photos`, `upgrades_test` |
+| Loot, gear, heals and helpers | `loot_test`, `upgrades_test`, `pet_test`, `flight_test`, `summons_test`, `health_test`, `healing_test`, `trip_test` |
+| Rigs, clothing and animation | `anatomy_test`, `avatar_test`, `maps_test`, `fabric_test`, `motion_test`, `stride_test` |
+| Map and traversal | `locations_test`, `traversal_test`, `surfaces_test`, `world/field`, `world/circle_test` |
+| Lifetimes, pooling and results | `effects_test`, `standings_test`, `locations_test` and four-match verification |
+
+A focused combat pass can run independently of the export tools.
+
+```sh
+for suite in combat_test hit_chain_test combo_timing combo_escape_test upgrades_test
+do
+  godot --headless --path game --fixed-fps 60 --quit-after 12500 \
+    --script "../tools/$suite.gd" || exit 1
+done
+```
+
+For a timing change, compare the `TRIAL` columns for contacts, longest uninterrupted chain, first free time and damage. Look for `DODGE` lines at 30, 60 and 120 Hz. For a wider regression, run the four-match simulation below. Its completion marker is `ALL FOUR MATCHES COMPLETE`. The selected character can die before an automated match ends.
+
+```sh
+godot --headless --path game --fixed-fps 60 --quit-after 95000 -- --verify
+```
+
+`--verify` and `--survey` are user arguments after the separator. Both seed the simulation and suppress normal input. Survey drives a staged capture. It is useful for reproduction but will not tell you whether ordinary input, audio or automatic physics stepping works.
+
+### World and visual checks
+
+```sh
+godot --headless --path game --fixed-fps 60 --script ../tools/world/field.gd
+godot --headless --path game --fixed-fps 60 --script ../tools/world/circle_test.gd
+godot --headless --path game --fixed-fps 60 --script ../tools/world/fixed_routes.gd -- sprint
+godot --headless --path game --fixed-fps 60 --script ../tools/world/walk.gd -- all - 345123 walk both 0 wide corner
+```
+
+Check for `FIELD CHECKS` with no failures, `CIRCLE CHECK` with zero failures, and `FINISH` lines showing completed routes with `failures=0`. To inspect the visible pavement beneath the player, use a graphics driver. Then compare a regular and a crowded frame-time run on the same machine.
+
+```sh
+godot --path game --fixed-fps 60 --resolution 640x360 \
+  --script ../tools/world/fixed_routes.gd -- surface
+godot --path game --audio-driver Dummy --disable-vsync --script ../tools/benchmark.gd
+godot --path game --audio-driver Dummy --disable-vsync --script ../tools/benchmark.gd -- --packed
+```
+
+Leave `--fixed-fps` off the benchmark. It measures wall time and rendering, including the HUD and effects. Report the device, viewport, render scale, regular or packed placement and frame times. `scale_world()` may reduce 3D resolution on large displays while keeping the interface sharp. Compare like-for-like settings before attributing a difference to a model.
+
+### Writing a regression test
+
+Use [combat_test.gd](tools/combat_test.gd) for a focused fighter scenario and [chapter_input_test.gd](tools/chapter_input_test.gd) for input that crosses UI modes. Instantiate the real scene, set a repeatable seed, isolate the actors involved, step the relevant clock and assert the result a player would notice. Check the failure path as well as the successful one. If pause or release ordering matters, exercise the actual input or physics dispatcher. End with a clear summary and a failing exit code for broken expectations.
+
+For a manual pass, try the same action after changing hero, opening and dismissing cards, pausing mid-effect, returning to the roster and retrying. For a visual change, compare an ordinary camera angle and the crowded case. Headless checks cannot catch a hidden icon, an occluded face, poor audio timing or a shader fallback.
+
+## Mac export and release
+
+The [macOS preset](game/export_presets.cfg) targets a universal app. It requires Godot 4.5.1 export templates. The [check-and-build script](tools/check-and-build.sh) is a macOS zsh workflow. It runs a long series of tests and autoplay, **writes the app at the preset's export path** and checks its signature. Use individual tests for work that needs no export.
+
+```sh
+./tools/check-and-build.sh
+```
+
+The script prints its temporary log folder. If it stops on a summary check, inspect the corresponding log before diagnosing the exporter. For a new release, keep `config/version` in [project.godot](game/project.godot), both version fields and `export_path` in the preset, the script's final signature check, and the release links synchronized.
+
+For the current version, these commands verify and package an existing local export. Choose a fresh destination to preserve previous packages.
+
+```sh
+app='AEPUAH! The Game 0.16.1.app'
+archive='AEPUAH-v0.16.1-macOS.zip'
+codesign --verify --deep --verbose "$app" &&
+  test ! -e "$archive" &&
+  ditto --norsrc -c -k --keepParent "$app" "$archive" &&
+  unzip -tq "$archive" &&
+  shasum -a 256 "$archive"
+```
+
+When releasing a requested build, verify the unzipped app launches, tag the tested commit and attach the package to the private release. Check the remote asset's size and digest against the local ZIP. Source and packages have separate lifecycles. Editing a README does not require replacing the game build.
+
+## Troubleshooting
+
+| Symptom | Check first |
+| --- | --- |
+| The editor shows one empty-looking node | Run the project. `main.gd` builds the campus and characters in `_ready()`. |
+| A fresh clone reports missing imported textures or GLBs | Confirm `--path game`, run the import and read the first resource error. Check the tracked GLB, texture and import metadata. |
+| Changes are missing from the game | Launch the checkout you edited. An installed app runs an exported pack. Reimport after replacing assets. |
+| A model looks like an older study | Check the generator path, actor order, imported GLBs, extracted textures and matching shaders. Run `maps_test` and capture the lineup. |
+| A hit indicator and outcome disagree | Compare the same simulation frame. Check facing, height, body radius, cover, dodge, guard, gear reach and pet geometry. |
+| Movement or attacks stop responding | Check mode, held-button release, focus, stamina, recovery, guard, targeting and whether survey or autoplay is active. |
+| A test exits with no pass line | Read its log for a parse error, missing resource or a frame cap. Check whether it requires a graphics driver or a user argument after `--`. |
+| An old comparison script cannot find its baseline | `review-anatomy.sh` defaults to the local 0.13 snapshot. Supply a baseline game directory. `review-wardrobe.sh after 2` runs a current-only example without the 0.12 snapshot. |
+
+## Project history
+
+The older notes preserve useful reasoning, experiments and local capture paths. Some links in them point to galleries, reference material or old builds that are only present in the original workspace.
+
+| Topic | Where to look | What carries forward |
+| --- | --- | --- |
+| Current release | [0.16.1](https://github.com/dyfaultt/aepuah-the-game/releases/tag/v0.16.1) and [Heroic](heroic/README.md) | Four selected Heroic rigs, matching surface and garment shaders, grounded Triple Twister pickup |
+| Orange Circle | [ORANGE.md](ORANGE.md) | Fixed street plan, routes, landmarks and tour views |
+| Why Standard timing | [COMBOS.md](COMBOS.md) | Timing comparisons and the defender's escape. The last two proposals are unimplemented. |
+| Dylan J | [Movement notes](DYLAN_J.md) and [reference notes](DYLAN_REFERENCES.md) | Swing, aiming, aerial transitions and chase camera design |
+| Earlier town work | [World report](WORLD_REPORT.md), [Orange](WORLD_ORANGE.md), [homes](WORLD_HOMES.md), [apartments](WORLD_APARTMENTS.md), [progress](WORLD_PROGRESS.md) | Interiors, landmarks, clearances, route checks and older alternatives |
+| Earlier playtests | [Development archive](PLAYTEST_NOTES.md) and [performance notes](PERFORMANCE.md) | Prior versions, controls, capture commands, measurements and design history. Older randomized street descriptions predate the fixed town. |
+
+### Repository boundaries and credits
+
+This is a private project. Keep source, tracked art, tests, usage notes and required notices together. The original photo references, Cast Atelier comparison workspace, past snapshots, generated Blender files, app bundles and ZIPs stay outside the source commit. [The ignore file](.gitignore) also excludes Godot caches and local credential files. Check the staged file list before sharing changes.
+
+Keep the [Anton font license](game/art/Anton-LICENSE.txt), [companion asset license](game/companions/LICENSE.txt) and [neutral head mesh notice](heroic/blender/neutral/NOTICE.md) with the corresponding assets. The first two are explicitly included in the Mac export preset.

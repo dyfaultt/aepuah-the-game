@@ -1,0 +1,159 @@
+# Playable characters and combat
+
+[Project guide](../README.md) · [Game design](../GAME_DESIGN.md) · [Match rules](MATCH_RULES.md)
+
+**AEPUAH! 0.16.1 · Heroic cast**
+
+**Jump to** [Basic attacks](#basic-attacks) · [Abilities and ultimates](#abilities-and-ultimates) · [Defense](#defense-charge-and-damage) · [Combo limits](#what-keeps-a-combo-fair) · [Test a change](#reproduce-and-extend)
+
+Every playable fighter has **four basic attacks in an ordered sequence, two abilities and one ultimate**. The player uses one attack button to advance through the sequence. An ability can have different outcomes on the ground and in the air. Both outcomes belong to the same slot.
+
+![Dylan J, Iggy, Braeden and Dylan M in roster order](../previews/portraits/Heroic-lineup.jpg)
+
+## What counts as a move
+
+| Action | Mouse and keyboard | Controller | Contract |
+| --- | --- | --- | --- |
+| Basic attacks 1–4 | Left click | RT | Tap for the first two beats. Press again during the sequence or hold to continue. Beat four finishes the sequence. |
+| First ability | Q | LB | Slot 0. Dylan J distinguishes a tap on a rival from a hold on scenery. |
+| Second ability | F | RB | Slot 1. Dylan J checks whether he is grounded. |
+| Ultimate | R | LT | Slot 2. Requires a full meter and no active ultimate. |
+| Guard and parry | Hold right click | Hold Y | Shared defense. Face the incoming attack. |
+| Dodge | Ctrl or double-tap Shift within 0.30 s | B | Roll on the ground or dash once per jump. |
+| Jump or climb | Space | A | Hold or press again near a ledge to mantle. |
+
+An equipped item, a pet strike, a second effect from an ability and a contextual follow-up do not add slots. A combo can register more than four hits because an ability can land between basic attacks. Rookies use a shared four-beat sequence and cannot cast or upgrade named powers. Named bots share kit data with the player. Their decision logic selects a subset of the available actions. For example, bot Dylan J uses Leg Day and Beast Mode and does not request Web Swing or grapple.
+
+The numbered roster choices 1–4 map to `kind` values 0–3. Keep the same order across [input and AI](../game/main.gd), [fighter state](../game/rival.gd), [HUD](../game/hud.gd), [character assets](../heroic/README.md) and the tables below. The player is fighter number 0 regardless of which character they pick.
+
+## Basic attacks
+
+These are the base player values in [`melee.gd`](../game/melee.gd). Duration covers a full beat. Reach measures to the **far edge**. Arc angles are half-angles, line widths are half-widths and circle sizes are radii. A circle’s center sits `reach − radius` meters forward. For example, Deploy centers 3.63 m ahead, while Curtain Call centers on Iggy.
+
+| Fighter | Beat | Move | Duration (s) | Damage | Reach (m) | Shape |
+| --- | ---: | --- | ---: | ---: | ---: | --- |
+| Dylan J | 1 | Iron Jab | 0.36 | 11 | 1.88 | Arc 43° |
+| Dylan J | 2 | DB Cross | 0.41 | 14 | 2.70 | Line 0.71 m |
+| Dylan J | 3 | Power Hook | 0.46 | 16 | 2.21 | Arc 84° |
+| Dylan J | 4 | Squat Toss | 0.84 | 25 | 8.20 | Line 1.12 m |
+| Iggy | 1 | High Note | 0.35 | 10 | 3.90 | Line 0.63 m |
+| Iggy | 2 | Mic Sweep | 0.43 | 12 | 2.67 | Arc 95° |
+| Iggy | 3 | Two Step | 0.44 | 15 | 3.25 | Line 0.86 m |
+| Iggy | 4 | Curtain Call | 0.65 | 23 | 3.80 | Circle 3.80 m |
+| Braeden | 1 | Fly Swat | 0.38 | 12 | 1.80 | Arc 69° |
+| Braeden | 2 | Funk Cloud | 0.41 | 12 | 2.53 | Circle 2.53 m |
+| Braeden | 3 | Tilt Kick | 0.49 | 15 | 2.94 | Line 0.80 m |
+| Braeden | 4 | Rage Quit | 0.68 | 25 | 4.75 | Circle 2.20 m |
+| Dylan M | 1 | Input | 0.36 | 10 | 4.55 | Line 0.58 m |
+| Dylan M | 2 | Output | 0.40 | 11 | 4.96 | Circle 2.03 m |
+| Dylan M | 3 | Recompile | 0.46 | 15 | 6.20 | Line 0.81 m |
+| Dylan M | 4 | Deploy | 0.63 | 22 | 6.55 | Circle 2.92 m |
+| Rookie | 1 | Jab | 0.42 | 10 | 1.84 | Arc 37° |
+| Rookie | 2 | Cross | 0.46 | 12 | 2.10 | Line 0.66 m |
+| Rookie | 3 | Hook | 0.51 | 14 | 2.09 | Arc 54° |
+| Rookie | 4 | Boot | 0.68 | 18 | 2.56 | Line 0.83 m |
+
+### How a beat resolves
+
+1. The opener needs at least 17 stamina. Beats spend **8, 9, 11 and 15** as they start. Each continuation checks its own cost. The third beat normally carries into the finisher even on a miss. A held button completes one sequence. Release and press again to open a new one.
+2. The fighter shows the area and tracks aim through windup. At **46%** of the beat, the game tests hits or launches [Squat Toss](../game/toss.gd). That throw takes up to 0.43 s to travel, stops at scenery and can hit each rival in its path once.
+3. Ordinary melee checks line of sight and overlap with a 0.34 m body radius. Targets can be up to 2.10 m higher, 1.65 m lower when the attacker is grounded or 2.85 m lower when airborne. The throw checks its own trajectory. [Target indicators](../game/target_read.gd) should predict the same geometry. A pet uses a [separate area](../game/companion.gd).
+4. During a player attack, one pending power can activate after contact at **62%** of beats 1–3. Beat four must finish first. Recheck readiness and targeting before spending resources. A rejected cast leaves the normal continuation available. After a successful cast, queued beats resume when the action permits, with 0.30 s for a fresh follow-up. A swing must release first. A linked stomp waits another 7/60 s after landing.
+5. Ordinary player recovery after stopping early is 0.16 s, or 0.34 s after the finisher. AI beats last 1.13 times the listed duration and add 0.20–0.47 s to recovery.
+
+The attack sequence and the defender’s hit counter are separate. See `strike`, `begin_beat`, `melee_step`, `_next_beat`, `_resume_weave` and `smack` in [`rival.gd`](../game/rival.gd).
+
+## Abilities and ultimates
+
+Read slash-separated values as **level 1 / 2 / 3**. Each slot starts at level 1 every match. One chapter collectible raises one eligible slot by one level, up to level 3. The three slots can receive six upgrades in total. The world keeps moving while the cards are open. Q/F/R, 1/2/3 and LB/RB/LT select cards in that context.
+
+Use [`powers.gd`](../game/powers.gd) for names and card values. [`rival.gd`](../game/rival.gd) handles readiness, costs, cooldowns, targeting and effect lifetimes. Standard abilities occupy 0.35 s of casting time and most ultimates occupy 0.52 s. A longer effect can continue after the caster regains control. Dylan J’s movement and Iggy’s jump have their own timing.
+
+### Dylan J · kind 0
+
+| Slot | Base values | Behavior |
+| --- | --- | --- |
+| Q · Web Swing | 1 / 2 / 3 starts, 7 / 6 / 5 s per recharge | Hold toward valid scenery and release to coast. Reach increases from 26 to 43 m with height or speed. A clean airborne release allows another link without spending a new start. Recharge restores one start at a time. |
+| F · Leg Day | 12 s cooldown, 30 / 36 / 44 damage, 6.3 / 7.4 / 8.6 m slam radius | On foot, uppercut one visible target within a 1.65 m arc. In air, stomp and send out a wave on touchdown. The slam radius applies to the wave. |
+| R · Beast Mode | 8 / 10 / 12 s, +35 / 45 / 55% movement speed | Refill stamina and web starts and clear Leg Day’s cooldown on activation. Landings refill stamina and starts. A successful dodge also refills starts. |
+
+**Grapple.** When Q begins over a valid rival, release within the 0.16 s tap window to close to about 1.32 m. The same rival must still qualify. The lock range starts at 1.72 m and extends to 26 m before gear. Grapple has its own 2 s cooldown, spends no swing start and deals no damage. An attack followed by F can be queued during approach.
+
+**Uppercut follow-up.** The 0.46 s uppercut hits at 11/60 s. A buffered jump or attack can cancel recovery from 0.28 s. Launching a surviving rival opens a 1.65 s pursuit window for the player. Jump and use F in the air to stomp during cooldown at **55%** damage without restarting that cooldown.
+
+Sources include [tap and hold routing](../game/main.gd), [grapple and Leg Day](../game/dylan_combat.gd), [anchor selection](../game/web_aim.gd), [swing physics](../game/web_swing.gd) and [web tuning](../game/web_tuning.gd).
+
+### Iggy · kind 1
+
+| Slot | Base values | Behavior |
+| --- | --- | --- |
+| Q · Sound Check | 8 s cooldown, 9 / 10.5 / 12 m radius, 21 / 26 / 32 damage | Send out a knockback wave centered on Iggy. |
+| F · Throw Your Voice | 14 s cooldown, 7 / 9 / 11 s lifetime, 15 / 20 / 25 m lure radius | Place a singing decoy up to 6 m ahead. It distracts eligible AI rivals. Bots urgently seeking the zone and those with fighter numbers divisible by three ignore the lure. |
+| R · Triple Twister | 18 / 22 / 26 m target range, 38 / 48 / 58 landing damage | Lock one visible rival with overhead clearance. No eligible target means no charge spent. The throw aims for safe ground on the far side of the remaining zone. |
+
+The [heel animation](../game/style_iggy.gd) and [Twister simulation](../game/iggy_ultimate.gd) share one jump. Takeoff is at 0.15 s, clicks at 0.40, 0.65 and 0.90 s, and pickup at touchdown from 1.15 s. A timely dodge, immunity or loss of sight can defeat a committed cast. Never redirect it to a bystander. Iggy regains control while the target spins for 1.45 s and then travels for 1.00–2.42 s. Only the final landing deals damage, bypassing normal guard.
+
+### Braeden · kind 2
+
+| Slot | Base values | Behavior |
+| --- | --- | --- |
+| Q · Personal Space | 14 s cooldown, 5.2 / 6.5 / 8 m radius, 5 / 6 / 7 s duration | Carry a cloud that deals 6 damage every 0.44 s and bypasses normal guard. |
+| F · Review Bomb | 10 s cooldown, 18 / 24 / 30 damage, 0.34 / 0.55 / 0.80 s stun | Target the closest eligible rival in front within 12 m, otherwise aim up to 8 m ahead. A 3.4 m wave spreads from the can. |
+| R · Lord of the Flies | 8 / 10 / 12 s, 6 / 8 / 10 damage per tick | Run two clouds using Q’s radius. The second follows the last can location, falling back to 4 m ahead if absent or beyond 23 m. Overlap deals one tick per target. |
+
+Cloud ticks require clear sight and a height difference of at most 1.24 m. They cannot refresh a combo. Upgrading Q also updates an active cloud. See `refresh_cloud` and `specials` in [`rival.gd`](../game/rival.gd).
+
+### Dylan M · kind 3
+
+| Slot | Base values | Behavior |
+| --- | --- | --- |
+| Q · Claude, Cover Me | 12 s cooldown, 3 / 4 / 5 s duration, 82 / 88 / 94% blocked | Reduce damage and push from covered directions. Facing still matters. This protection is separate from manual guard. |
+| F · ChatGPT, Handle This | 10 s cooldown, 16 / 20 / 24 m target range, 28 / 34 / 40 damage | Send an assistant to a chosen point. Without a target, aim to 75% of range, stopping short of cover. Travel takes 0.34–0.46 s before a 2.9 m wave. |
+| R · Run in Parallel | 8 s maximum, one cast every 1.10 / 0.94 / 0.78 s, 16 / 19 / 22 damage per cast | Apply Q’s directional protection and automatically send assistants using F’s range. Movement input above 0.22 after casting cancels the channel for a human player. |
+
+Manual F can extend a combo. The automatic version cannot. In [`rival.gd`](../game/rival.gd), `send_helper` captures the endpoint and `specials` resolves arrival. Shared expanding waves reach full radius in 0.38 s. Each checks cover and a 1 m height tolerance and normally passes each target once.
+
+## Defense, charge and damage
+
+- **Guard.** Face the source and hold guard with more than 2 stamina. The first 0.21 s parries a guardable hit, nullifies its damage and stuns the attacker for 1 s. Later blocks spend 1.33 times incoming base damage in stamina. A surviving block lets 14% damage and 28% push through. Reaching 2 stamina or less breaks guard, applies 1.02 s of stun and loses the normal block reduction.
+- **Dodge.** A manual ground roll costs 22 stamina and lasts 0.45 s. An air dash costs 18 and lasts 0.275 s. The first avoided attack per dodge restores 19 stamina and gives 10 charge. A missed dodge earns neither reward.
+- **Ultimate meter.** The human starts at 30 and AI starts between 0 and 25. A successful ultimate spends the full meter. Gains pause while the ultimate timer runs. Base gains include 0.82 per damage dealt, 0.35 per damage received through `take`, 14 per perfect parry, 18 per credited player elimination and 28 per objective check-in. A fresh equipment pickup grants 20 / 28 / 38 by rarity. The meter caps at 100.
+- **Modifiers.** The tables describe unmodified attacks. [Gear](../game/gear.gd) changes reach, damage and stats. Fogel’s Stick multiplies applicable ranges by 1.30. Fresh equipment grants a temporary 20% damage bonus. AI attacks against a manually controlled player scale to 82%. AI damage to other AI scales to 34 / 40 / 61 / 96% by phase. Check [`main.gd`](../game/main.gd) for rewards and [`rival.gd`](../game/rival.gd) for `take`, `gain` and `die`.
+
+## What keeps a combo fair
+
+[`hit_chain.gd`](../game/hit_chain.gd) tracks one attacker **on the defender**. Regular matches use Standard. The other timing options are for [Combo Lab](../game/combo_practice.gd).
+
+| Timing | Basic response window | Initial total stun budget |
+| --- | ---: | ---: |
+| Quick | 0.36 s | 1.05 s |
+| Standard | 0.53 s | 1.60 s |
+| Long | 0.72 s | 1.95 s |
+
+The first eligible clean hit interrupts the defender. Each connected basic refreshes the window up to the remaining budget. One subsequent manual damaging power from the same attacker can extend that budget by 0.50 s. Its window is at least the basic window plus 0.19 s, subject to the budget. An opening uppercut or Review Bomb instead uses its own stun. Other attackers can deal damage without taking ownership. Pets, automatic helpers, cloud ticks and summons cannot extend the chain.
+
+A finisher closes the chain with up to 0.16 s of remaining lock. Release gives 0.30 s of protection from another combo lock. Damage can still land. Airborne basic contact can link the two fighters’ vertical movement briefly. A miss alone cannot sustain a juggle. Wall bounce and timed relaunch in [the historical Combo Lab notes](../COMBOS.md) are ideas only.
+
+## Reproduce and extend
+
+**Quick manual test.** Choose Dylan J and press C or D-pad up. Keep Far, Counter and Standard. Tap Q on the marked rival, hold attack during approach, press F on the jab and jump as the uppercut connects. Keep holding attack. The first four damaging contacts total **71** before gear (11 + 30 + 14 + 16). A defender can air-dodge the subsequent 25-damage finisher. Compare the longest uninterrupted chain with total damage.
+
+In the lab, C / D-pad up cycles timing, B / D-pad down changes defense, T / D-pad right switches distance and P / X restarts. Leaving restores Standard. For [Swing Practice](../game/swing_practice.gd), choose Dylan J and press P / X on the roster. That mode refills swing starts between swings and preserves ordinary combat cooldowns.
+
+When changing a character, keep these behaviors testable.
+
+1. Edit move geometry and base damage in [`melee.gd`](../game/melee.gd). Keep the windup cue, [range preview](../game/target_read.gd), animation and actual collision in agreement.
+2. Keep all three levels and two displayed stats per power in [`powers.gd`](../game/powers.gd). Update the consuming string keys, [HUD hints](../game/hud.gd), AI, effects and this reference together. Account for taps, holds, failed targets, interruptions, cooldowns, controller input and match reset.
+3. Preserve the distinction between manual and automatic hits when calling `take`. Check whether a new effect can lock a defender, trigger charge twice or outlive a round. A change to slot count, roster size or defender escape rules affects multiple systems and belongs in the design document as well.
+4. From the repository root, run the relevant Godot 4.5.1 checks. Look for each suite’s summary ending in `failed []` and inspect output for script errors.
+
+```sh
+godot --headless --path game --import
+for suite in combat_test guard_test weave_test hit_chain_test combo_practice_test \
+  combo_timing combo_escape_test duel_test web_test twister_test upgrades_test
+do
+  godot --headless --path game --fixed-fps 60 --script "../tools/$suite.gd" || exit 1
+done
+```
+
+The [timing trials](../tools/combo_timing.gd) distinguish successful contact from unavoidable hits. The [input tests](../tools/weave_test.gd) check each kit on mouse and controller. The [build script](../tools/check-and-build.sh) lists the broader regression and export sequence.
