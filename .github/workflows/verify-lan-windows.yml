@@ -40,10 +40,10 @@ jobs:
               return path
 
           archive = fetch(
-              "https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1-lan.1/AEPUAH-Four-Player-LAN-Windows-x64.zip",
-              "game.zip", "78c32ca37d9d5632b3d148ab293b3729adf98572bc658e061f1867d33a619b2a")
+              "https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1-lan.2/AEPUAH-Four-Player-LAN-Windows-x64.zip",
+              "game.zip", "68ff7007d588937c5dcc4d7bc08d1b36422d70080a19611e66ccf58f6e2bd089")
           script = fetch(
-              "https://raw.githubusercontent.com/dyfaultt/aepuah-the-game/bcb097a185899048b44e3a05b9cb8027bc8eff15/tools/lan_match_test.gd",
+              "https://raw.githubusercontent.com/dyfaultt/aepuah-the-game/d880f2b21d863bb9ebf5940ab3fb47a0c620f502/tools/lan_match_test.gd",
               "lan_match_test.gd", "236b900982f54700f448bdf85b75fc7b9afce2fd7efffc87035b124c7657553d")
           with zipfile.ZipFile(archive) as package:
               package.extractall(folder)
