@@ -131,6 +131,19 @@ The [character reference](docs/CHARACTERS.md) lists damage, duration, reach, sha
 
 ## First session for contributors
 
+### Branches and review
+
+Run `git fetch origin`, switch to your own branch, then confirm it with `git status --short --branch` before editing.
+
+| GitHub login | Switch to your branch | Push your commits |
+| --- | --- | --- |
+| `dylanmassaro` | `git switch work/dylanmassaro` | `git push origin work/dylanmassaro` |
+| `bcootey` | `git switch work/bcootey` | `git push origin work/bcootey` |
+
+Push your commits to that branch and open a pull request into `main`. Describe what changed, how to reproduce it and which tests passed. **Only @dyfaultt approves and merges changes into `main`.** Other contributors can leave feedback. Keep working on the same branch for revisions. This is the team workflow. GitHub enforcement depends on active [branch rules](https://github.com/dyfaultt/aepuah-the-game/settings/rules).
+
+### Before you edit
+
 Start with [AGENTS.md](AGENTS.md) and the [game design document](GAME_DESIGN.md). Use the references for details and the implementation for the behavior of the current checkout. The release tag identifies a specific build. Check the current branch before assuming it has the same values as the release.
 
 1. **Read the task in terms of what a player can observe.** For example, “the hook looks short” could be an animation issue, an incorrect marker or a reach change. Reproduce the case before increasing reach.
