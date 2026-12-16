@@ -22,6 +22,7 @@ const POWERS=preload("res://powers.gd")
 var levels:=[1,1,1]
 var webs:=1
 var vibe
+var carried_by
 var suit_down:=false
 var silence:=0.
 var glow_time:=0.
@@ -147,7 +148,12 @@ func setup(game,index:int,who:int,p:Vector3,controlled:=false):
 
 	show()
 
+func _clear_carrier():
+	if is_instance_valid(carried_by):carried_by.vibe.suit.lift.sync_passenger(null)
+	carried_by=null
+
 func _reset_state():
+	_clear_carrier()
 	suit_down=false
 	hit_chain.clear()
 	air_carry=0.
@@ -268,7 +274,7 @@ func can_hit(other)->bool:
 	return true
 
 func item_busy()->bool:
-	return twister!=null or mantle.active or gear.frozen>0. or gear.flight.slamming or (gear.flight.on and gear.active=="flag")
+	return carried_by!=null or twister!=null or mantle.active or gear.frozen>0. or gear.flight.slamming or (gear.flight.on and gear.active=="flag")
 
 func ready_to_act()->bool:return active() and not item_busy() and stun<=0 and dodge<=0 and casting<=0 and hitting<=0 and swing<=0 and not guard
 func gain(q:float):
@@ -441,7 +447,7 @@ func basic_step(i:int)->Array:
 func opener_range():return basic_step(0)[2]*gear.reach()
 func action_fraction():return clampf(1.-hitting/hit_length,0.,1.)
 func strike():
-	if vibe and (vibe.typing or ult>0.):return
+	if vibe and vibe.typing:return
 	if duel.active or duel.uppercut>0.:
 		duel.buffer_melee()
 		return
@@ -560,6 +566,7 @@ func cancel_chain():
 	contact_done=true
 
 func interrupt_for_hit():
+	if vibe:vibe.suit.lift.interrupt()
 	# Resolve the first clean hit immediately, before the other actor's
 	# physics step can deliver a swing or buffered ability of their own.
 	if hitting>0. or _follow_left>0.:cancel_chain()
@@ -805,6 +812,7 @@ func fined(dmg:float):
 	if hp<=0:die(null)
 
 func die(src):
+	_clear_carrier()
 	suit_down=false
 	if not alive:return
 	alive=false
@@ -904,7 +912,7 @@ func cast(slot:int):
 		if slot==1:duel.buffer_leg(self)
 		return
 	if silence>0.:return
-	if slot==1 and vibe and vibe.suit.active:
+	if slot==2 and vibe and vibe.suit.active:
 		if stun<=0.:vibe.suit.fire()
 		return
 	if kind==0 and slot==0:
@@ -933,9 +941,10 @@ func _activate(slot:int,heading:=Vector3.ZERO):
 		vibe.p.activate(slot,heading)
 		return
 	if slot==2:
+		if vibe and not vibe.suit.start():return
 		charge=0.
 		ult_age=0.
-		ult=power(2,"Duration") if kind in [0,2] else TWISTER.DURATION if kind==1 else 8.
+		ult=power(2,"Duration") if kind in [0,2] else TWISTER.DURATION if kind==1 else vibe.suit.duration
 		stats.ultimates+=1
 		stats.casts+=1
 		casting=TWISTER.HEELS.DURATION if kind==1 else ULT_CAST_TIME
@@ -953,7 +962,10 @@ func _activate(slot:int,heading:=Vector3.ZERO):
 				aura=maxf(aura,ult)
 			3:
 				_clear_weave()
-				vibe.p.activate(2)
+				mantle.buffered=0.
+				dash_buffer=0.
+				casting=vibe.suit.ACTIVATE
+				vibe.event("ult",position,position)
 		return
 	if kind==0 and slot==0:
 		# Ground launches use stock. A clean airborne transfer keeps the
@@ -1143,6 +1155,21 @@ func advance(dt:float):
 			fined([3.,5.,8.,13.][arena.phase] if arena.time>0. else 24.)
 			if not alive:return
 	else:fine_tick=.25
+	# The pilot sweeps the passenger. Keep their own timers, hazards and
+	# existing effects live, without running a second motion controller.
+	if carried_by:
+		if twister or stun>0. or gear.frozen>0.:
+			carried_by.vibe.suit.lift.interrupt()
+		else:
+			pose_action="launched"
+			pose_fraction=.41+.09*sin(arena.elapsed*6.)
+			model.step_vec=Vector3.ZERO
+			model.vertical_speed=0.
+			model.set_distance(0. if human else arena.cam.global_position.distance_squared_to(position))
+			model.pose(dt,0.,false,pose_action,pose_fraction)
+			backing.visible=self!=arena.player and arena.player==carried_by
+			if backing.visible:backing.display(hp,gear.max_hp(),health,arena.cam.global_position)
+			return
 	if twister:
 		air_jump_requested=false
 		gainer_time=0.
@@ -1173,9 +1200,7 @@ func advance(dt:float):
 		if combo==3:spd*=.72
 		if not is_on_floor():spd=maxf(spd,4.5)
 	if kind==0 and ult>0:spd*=1.+power(2,"Speed bonus")*.01
-	if vibe:
-		if vibe.typing:spd=0.
-		elif ult>0.:spd=6.5
+	if vibe and vibe.typing:spd=0.
 	spd*=gear.stats
 	if stun>0 or gear.frozen>0.:spd=0.
 	if sprint and is_on_floor() and stun<=0.:stamina=maxf(0.,stamina-dt*10.)
@@ -1297,6 +1322,7 @@ func advance(dt:float):
 	if swing>0. or web_coast:
 		look=flat(velocity) if speed>1. else flat(anchor-position)
 	if duel.active or duel.uppercut>0.:look=duel.direction
+	if vibe and vibe.suit.active:look=facing
 	if vibe and vibe.typing:look=facing.rotated(Vector3.UP,-1.59)
 	if hitting>0:look=attack_dir
 	if gear.flight.laser>0.:look=facing
@@ -1305,9 +1331,10 @@ func advance(dt:float):
 	var act="idle" if speed<.45 else "run"
 	var pct=0.
 	if guard:act="block"
-	if casting>0 or (vibe and (ult>0 or vibe.typing)):
+	if casting>0 or (vibe and vibe.typing):
 		act="cast"
-		pct=clampf(1.-casting/(ULT_CAST_TIME if model.skill==2 else CAST_TIME),0.,1.)
+		var windup:float=vibe.suit.ACTIVATE if vibe and model.skill==2 else ULT_CAST_TIME if model.skill==2 else CAST_TIME
+		pct=clampf(1.-casting/windup,0.,1.)
 	if swing>0:
 		act="swing"
 		pct=clampf(swing/.22,0.,1.)

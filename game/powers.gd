@@ -5,7 +5,7 @@ const NAMES=[
 	["WEB SWING","LEG DAY","BEAST MODE"],
 	["SOUND CHECK","THROW YOUR VOICE","TRIPLE TWISTER"],
 	["PERSONAL SPACE","REVIEW BOMB","LORD OF THE FLIES"],
-	["CUT & PASTE","QUICK HACKS","NIGHT SHIFT"]]
+	["CUT & PASTE","QUICK HACKS","CODEX OVERDRIVE"]]
 const STATS=[
 	[
 		{"Charges":["",1,2,3],"Recharge":["s",7,6,5]},
@@ -22,7 +22,7 @@ const STATS=[
 	],[
 		{"Distance":[" m",14,17,20],"Burst damage":["",8,10,12]},
 		{"Siphon":[" HP",12,15,18],"Corrupt":["/s",6,7,8],"Crash":[" HP",24,28,32]},
-		{"Turret interval":["s",1,.9,.8],"Turret damage":["",4,5,6]}
+		{"Flight":["s",12,12,12],"Overhealth":[" HP",30,36,42]}
 	]
 ]
 

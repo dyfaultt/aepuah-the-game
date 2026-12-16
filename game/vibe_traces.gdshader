@@ -1,9 +1,7 @@
-// A continuous multi-lane 3D path, either weaving between gates or tracing
-// the four live Night Shift orbits. Width tapers toward each trailing end.
+// A weaving gate, an intake helix or a tight magnetic tether.
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
 instance uniform vec4 phase; // seconds, style, opacity, gate separation
-instance uniform vec4 jobs;
 varying flat float lane;
 
 void vertex() {
@@ -12,14 +10,18 @@ void vertex() {
 	float i = UV2.x;
 	lane = i;
 	float side = UV.y;
-	if (phase.y > 1.5) {
-		int slot = int(i);
-		float angle = t * 1.65 + i * PI * .5 - (1.-u) * 1.28;
+	if (phase.y > 2.5) {
+		float angle = 1.57*i + u*6.2 + t*8.;
+		vec2 radial = vec2(cos(angle),sin(angle));
+		float width = (.025 + .055*u) * side;
+		float cable = .041 + .15*smoothstep(.2,1.,u);
+		VERTEX = vec3(radial*(cable+width),-u*phase.w);
+	} else if (phase.y > 1.5) {
+		float angle = t * 6.6 + i * PI * .5 - (1.-u) * 2.8;
 		vec3 radial = vec3(cos(angle),0.,sin(angle));
-		float width = (.020 + .085 * u) * jobs[slot];
-		float launch = smoothstep(.0,.35,t);
-		VERTEX = radial * (1.68 - .37 * (1.-launch));
-		VERTEX.y = .16 + sin(angle * 2.) * .22 - (1.-launch) * .78;
+		float width = .019 + .077 * u;
+		VERTEX = radial * (.64 + .68*(1.-u) + .24*sin(phase.w*PI));
+		VERTEX.y = .11 + 1.66*phase.w*u + .15*sin(angle*2.)*u;
 		VERTEX += normalize(vec3(0.,1.,0.) + radial*.44) * width * side;
 	} else {
 		float angle = 1.57*i + (u-.5)*5.4 + t*6.;
@@ -34,8 +36,8 @@ void fragment() {
 	float t = phase.x;
 	float u = UV.x;
 	float d = abs(UV.y);
-	bool orbit = phase.y > 1.5;
-	float index = orbit ? step(1.5,lane) : phase.y;
+	bool orbit = phase.y > 1.5 && phase.y < 2.5;
+	float index = orbit ? step(1.5,lane) : min(phase.y,1.);
 	vec3 pigment = mix(vec3(2.35,.31,.014),vec3(.02,1.34,2.47),index);
 	float chunk = fract(u*(orbit ? 9. : 24.) - t*8. + lane*.36);
 	float dash = smoothstep(.09,.21,chunk) * (1. - smoothstep(.79,.94,chunk));

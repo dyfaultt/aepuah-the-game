@@ -16,9 +16,9 @@ Every playable fighter has **four basic attacks in an ordered sequence, two abil
 | --- | --- | --- | --- |
 | Basic attacks 1–4 | Left click | RT | Tap for the first two beats. Press again during the sequence or hold to continue. Beat four finishes the sequence. |
 | First ability | Q | LB | Slot 0. Dylan J distinguishes a tap on a rival from a hold on scenery. |
-| Second ability | F | RB | Slot 1. Dylan J checks whether he is grounded. Dylan M opens Quick Hacks. During Overdrive this input fires a homing volley. |
-| Dylan M’s passive | X, then a command and Enter | Keyboard required | Prompt Engineering assigns one task at a time to a free assistant. The `flight` command equips the suit and has its own cooldown. |
-| Ultimate | R | LT | Slot 2. Requires a full meter and no active ultimate. |
+| Second ability | F | RB | Slot 1. Dylan J checks whether he is grounded. Dylan M opens Quick Hacks, including in flight. |
+| Dylan M’s passive | X, then a command and Enter | Keyboard required | Prompt Engineering assigns one task at a time to a free assistant. |
+| Ultimate | R | LT | Slot 2. Requires a full meter to start. Dylan M can press again during flight to fire a volley. |
 | Guard and parry | Hold right click | Hold Y | Shared defense. Face the incoming attack. |
 | Dodge | Ctrl or double-tap Shift within 0.30 s | B | Roll on the ground or dash once before landing. |
 | Jump or climb | Space | A | Hold or press again near a ledge to mantle. In open air, press again for Dylan J’s Double Jump. |
@@ -122,26 +122,25 @@ Cloud ticks require clear sight and a height difference of at most 1.24 m. They 
 | One | The same four attacks at 70% damage | 4.55 / 4.96 / 6.20 / 6.55 m | 7 / 7.7 / 10.5 / 15.4 |
 | Neither | Tap → Clack → Crack → Close Lid | 1.8 / 1.9 / 2 / 2.1 m | 6 / 7 / 8 / 12 |
 
-Outside Overdrive and Night Shift, the HUD shows **100% DMG** with two free assistants and **70% DMG** with one. If both are busy or offline, **WEAK MELEE** shows the laptop opener’s reach. The weaker swings keep the same timing and stamina costs. A Q or F cooldown alone leaves the assistant available for basics.
+Outside Overdrive, the HUD shows **100% DMG** with two free assistants and **70% DMG** with one. If both are busy or offline, **WEAK MELEE** shows the laptop opener’s reach. The weaker swings keep the same timing and stamina costs. A Q or F cooldown alone leaves the assistant available for basics.
 
 #### Prompt Engineering
 
-Press **X** during combat to open the laptop. Take as long as you like to type. Dylan stands still, combat continues and damage interrupts typing. Use **Backspace** to correct a typo, **Enter** to submit or **Esc** to cancel. A successful command closes the laptop. You can reopen it immediately unless Overdrive is active. All four commands work offline.
+Press **X** during combat to open the laptop. Take as long as you like to type. Dylan stands still, combat continues and damage interrupts typing. Use **Backspace** to correct a typo, **Enter** to submit or **Esc** to cancel. A successful command closes the laptop. You can reopen it immediately unless Overdrive is active. All three commands work offline.
 
 | Command | Assistant | Result |
 | --- | --- | --- |
 | `shield` | Claude | The shield lasts up to 12 s and breaks on the first hit, blocking damage, knockback and stun. It can stop Triple Twister at pickup. It cannot stack or prevent fines. |
 | `seek` | Either free assistant, Claude first | Fetch the nearest eligible, visible pickup within 90 m. The assistant flies out at up to 36 m/s and carries the loot back at up to 14 m/s. Press **E** to claim it on delivery. See [claim rules](MATCH_RULES.md#how-a-claim-works). |
 | `attack` | Codex | Codex travels at 45 m/s toward a visible opponent within 65 m. On arrival, he strikes up to six times, 0.6 s apart, for 7 damage each (42 total). The 6 s limit includes travel. Losing sight or losing the target ends the pursuit. |
-| `flight` | Codex | Equip [Codex Overdrive](#codex-overdrive). The suit has its own 45 s cooldown after shutdown. |
 
 #### Combat powers
 
 | Slot | Base values | Behavior |
 | --- | --- | --- |
 | Q · Cut & Paste | 14 / 17 / 20 m, 10 / 9 / 8 s cooldown, 0.18 s immunity | Dylan blinks in the direction held when you press Q or LB, including diagonals. A queued blink keeps that direction even if you release movement. With no movement input he blinks backward. Both work in midair. Each endpoint deals 8 / 10 / 12 damage in a 4 / 4.5 / 5 m radius. Solid scenery shortens the blink. Under 0.5 m of clear travel cancels it for free. |
-| F · Quick Hacks | 38 m, 4 s to choose, 18 s cooldown | Choose [Siphon, Corrupt or Crash](#quick-hacks). During Overdrive, F fires a [homing volley](#codex-overdrive). |
-| R · Night Shift | 8 s, 24 m turret range, 4 / 5 / 6 damage per shot every 1 / 0.9 / 0.8 s | Six agents work while Dylan steers his hovering throne. Q remains available. Activation ends the basic sequence. |
+| F · Quick Hacks | 38 m, 4 s to choose, 18 s cooldown | Choose [Siphon, Corrupt or Crash](#quick-hacks). Available in flight. |
+| R · Codex Overdrive | 12 s of flight, 30 / 36 / 42 temporary HP | Suit up, fly along your aim and use E to carry or drop a rival. Press R again for a volley. |
 
 #### Quick Hacks
 
@@ -157,19 +156,16 @@ Upgrade Quick Hacks with chapter cards in solo. In [four-player matches](MATCH_R
 
 #### Codex Overdrive
 
-With Codex free, press **X**, type `flight` and press **Enter**. This is the only way to equip the suit. It grants 30 temporary HP and takes 0.75 s to assemble. You get 12 s of flight followed by a 0.45 s shutdown at every level. Unspent overhealth disappears and the suit’s separate 45 s cooldown begins. Cast `shield` beforehand to absorb one hit before spending overhealth.
+With a full meter and Codex free, press **R / LT**. The suit assembles for 1.5 s, then you get **12 full seconds** of flight. Armor grants 30 / 36 / 42 temporary HP. Unspent overhealth disappears after the 0.45 s shutdown. Recharge the meter to launch again. A Quick Hacks cooldown alone never prevents takeoff. A running Corrupt or attack job keeps Codex occupied.
 
-- **Fly.** Steer with WASD or the left stick at 10 m/s. Hold Shift or left-stick click to boost to 15 m/s. Space / A climbs, Ctrl / B descends and releasing both holds altitude. Vertical speed reaches 8 m/s. Solid scenery still blocks movement.
-- **Fight.** Basics hit for 135% of their normal damage. Press **F / RB** for a volley of three homing ChatGPT missiles. Each deals 6 base damage. You have three volleys, with 1.6 s between launches. The suit locks onto the nearest visible rival within 38 m, excluding summons. You keep the volley if the suit cannot lock on. Cover and dodges can stop individual hits.
-- **Coordinate.** Codex is protected inside the suit. Both assistants continue to regenerate. You can still blink with Claude, guard and attack. The laptop and Night Shift become available again after shutdown.
+- **Fly.** Hold **W** to fly where you aim, including straight up and down. Reverse with **S** or strafe with **A / D**. Let go to hover. **Shift** boosts from 10 to 15 m/s. **Space** and **Ctrl** override vertical movement to climb or descend. On a controller use both sticks, click the left stick for boost and hold **A / B** to climb or descend.
+- **Grab and drop.** Press **E / controller X** within 4.5 m of an exposed rival. The suit favors nearby opponents in front. Watch the tether and drop marker, then press again to let go. Release before blinking. A dodge or a frontal guard can prevent the grab. Breaking the grip or reaching the end of flight frees the rival. They get 1.5 s of protection against another grab. A drop adds no automatic damage.
+- **Fight.** Basics hit for 135% of normal damage. Use **F / RB** for Quick Hacks. Press **R / LT** again for three homing ChatGPT missiles dealing 6 base damage each. The suit has three volleys, 1.6 s apart. It locks onto the nearest visible rival within 38 m, excluding summons. No valid target costs no volley. Cover and dodges can stop individual hits.
+- **Coordinate.** Both agents stay visible and regenerate during flight. Use shield before takeoff, carry a rival out of cover and release them, then choose Crash or a volley. The laptop opens again after shutdown.
 
-Siphon and Crash free Codex as soon as you hit. Try Crash followed by `flight` while Quick Hacks recharges. During Overdrive, missile volleys leave the hack cooldown running. See [flight and missile rules](../game/codex_suit.gd) and [armor animation](../game/codex_armor.gd).
+See [flight and missile rules](../game/codex_suit.gd), [carry rules](../game/airlift.gd) and [armor animation](../game/codex_armor.gd).
 
-#### Night Shift
-
-Dylan rises on a powered throne. The lift is visual. He remains grounded and vulnerable, and jumping and cape flight are unavailable during the shift. Night Shift requires both main assistants online and a full meter. Finish any courier job, `attack`, Corrupt or Overdrive first, and land if using a cape. Claude grants a single-hit shield lasting up to 3 s, with at least 4 s between grants. Codex fires at visible rivals within 24 m. Four helpers with 12 HP each intercept rivals within 5 m, fetch loot within 34 m, infect an opponent and pursue a target. A defeated helper stays down for the rest of that ultimate.
-
-Only Cut & Paste can spend the normal manual power extension. If both bursts catch the same opponent they can both deal damage, but only one counts toward the chain. Quick Hacks, prompt attacks, Overdrive missiles and Night Shift jobs, including the separate infection ticks, never extend it. See [assistant state](../game/vibe_coder.gd) and [power resolution](../game/vibe_powers.gd).
+Only Cut & Paste can spend the normal manual power extension. If both bursts catch the same opponent they can both deal damage, but only one counts toward the chain. Quick Hacks, prompt attacks, grabs and Overdrive missiles never extend it. See [assistant state](../game/vibe_coder.gd) and [power resolution](../game/vibe_powers.gd).
 
 ## Defense, charge and damage
 
@@ -208,7 +204,7 @@ When changing a character, keep these behaviors testable.
 ```sh
 godot --headless --path game --import
 for suite in combat_test guard_test weave_test hit_chain_test combo_practice_test \
-  combo_timing combo_escape_test duel_test web_test twister_test upgrades_test vibe_test vibe_powers_test
+  combo_timing combo_escape_test duel_test web_test twister_test upgrades_test vibe_test vibe_powers_test airlift_test
 do
   godot --headless --path game --fixed-fps 60 --script "../tools/$suite.gd" || exit 1
 done

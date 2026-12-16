@@ -1,5 +1,5 @@
 extends SceneTree
-## Replay X → flight → Enter, boost and fire three volleys in Combo Lab.
+## Replay R, E, aimed flight, a drop, Quick Hacks and volleys in Combo Lab.
 ## --path game --fixed-fps 60 --write-movie /tmp/flight.avi --script
 ## ../tools/vibe_reel.gd or substitute -- --stills /tmp/flight-frames.
 ## Add --hacks after the argument separator for three Quick Hacks trials.
@@ -9,8 +9,13 @@ var player
 var rival
 var frames := ""
 var captured := {}
-const IGNITION := 106
-const STILLS := {18:"before",74:"typing",96:"command",121:"assemble",138:"pilot",150:"visor",161:"lift",205:"hover",267:"salvo",277:"arc",287:"lock",330:"soar",402:"boost",477:"volley",571:"above",675:"bank",738:"strike",835:"land",882:"off",940:"after"}
+const IGNITION := 40
+const STILLS := {18:"before",62:"assembly",88:"armor",105:"visor",117:"ignition",141:"hover",
+	181:"grip",244:"flight",305:"carry",346:"release",372:"drop",424:"lock",462:"hack",
+	500:"salvo",621:"boost",715:"bank",824:"land",895:"off",940:"after"}
+var carried := false
+var dropped := false
+var hacked := false
 
 const HACK_STILLS:={15:"ready",74:"select",149:"drain",167:"heal",198:"after",291:"target",318:"corrupt",371:"pulse",493:"stack",659:"late",688:"done",785:"lock",805:"hit",812:"crash",840:"shatter",879:"finish"}
 var results:=[]
@@ -31,31 +36,37 @@ func press(code:int):
 	key(code,false)
 
 func _action(n:int):
-	if n==24:press(KEY_X)
-	for i in 6:
-		if n==44+i*9:press("FLIGHT".unicode_at(i))
-	if n==IGNITION:press(KEY_ENTER)
+	if n==IGNITION:press(KEY_R)
 	if n<IGNITION:return
-	var t:=float(n-IGNITION)/FPS
-	player.want_run=t>=3.95 and t<4.32
-	player.mantle.held=(t>=1.52 and t<2.13) or (t>=7.76 and t<8.18)
-	player.suit_down=(t>=6.92 and t<7.44) or (t>=10.43 and t<11.16)
-	var forward:Vector3=player.flat(rival.position-player.position).normalized()
-	var side:=forward.cross(Vector3.UP)
-	var heading:=atan2(-forward.x,-forward.z)
-	g.yaw=lerp_angle(g.yaw,heading+.065,1.-exp(-7.*minf(t,1.)/FPS))
-	var slope:float=atan2(player.position.y-rival.position.y,player.position.distance_to(rival.position)+2.)
-	g.pitch=lerpf(g.pitch,.04-slope,1.-exp(-7./FPS))
+	var suit=player.vibe.suit
+	if n==159:press(KEY_E)
+	if n==339:press(KEY_E)
+	if suit.lift.target:carried=true
+	elif carried and n>=339 and rival.position.y>2.:dropped=true
+	var dir:Vector3=player.flat(rival.position-player.position)
+	var pitch:=.49 if n<261 else -.06
+	var heading:=0.
+	if n>=261 and n<344:
+		heading=.48
+		pitch=-.68
+	if n>=344:
+		heading=atan2(-dir.x,-dir.z)+.12
+		pitch=-atan2(player.position.y-rival.position.y,dir.length()+2.5)
+	g.yaw=lerp_angle(g.yaw,heading,.057)
+	g.pitch=lerpf(g.pitch,pitch if n>=182 else -.08,.067)
 	player.facing=Vector3.FORWARD.rotated(Vector3.UP,g.yaw)
+	suit.pitch=g.pitch
 	player.walk=Vector3.ZERO
-	if t>2.78 and t<4.32:player.walk=-forward*(1. if player.want_run else .29)
-	elif t>4.6 and t<5.62:player.walk=side*.68
-	elif t>6.6 and t<7.62:player.walk=-side*.73
-	elif t>=8.45 and t<11.24:
-		player.want_run=true
-		player.walk=forward*clampf((player.flat(rival.position-player.position).length()-3.1)*.36,0.,1.)
-	if n in [257,468,605]:press(KEY_F)
-	if n==791:player.strike()
+	player.want_run=n>=214 and n<251 or n>=571 and n<617
+	if n>=183 and n<255:player.walk=player.facing
+	if n>=274 and n<313:player.walk=player.facing.cross(Vector3.UP)*.56
+	if n==385:press(KEY_F)
+	if n==451:press(KEY_3)
+	if player.vibe.hacks.effect==3:hacked=true
+	if n in [487,606,738]:press(KEY_R)
+	if n>=521 and n<620:player.walk=player.facing.cross(Vector3.UP)*.74
+	if n>=651 and n<725:player.walk=player.facing*clampf((dir.length()-5.)*.3,0.,1.)
+	player.suit_down=n>=727 and n<770
 
 func _hacks(n:int):
 	# Start below maximum to show how much actual health returns.
@@ -92,7 +103,7 @@ func run():
 	g.select_hero(3)
 	press(KEY_C)
 	g.combo_practice.response=g.combo_practice.Response.STAND
-	g.combo_practice.distant=true
+	g.combo_practice.distant="--hacks" in args
 	press(KEY_P)
 	player=g.player
 	rival=g.fighters[1]
@@ -121,8 +132,8 @@ func run():
 				await process_frame
 				await RenderingServer.frame_post_draw
 				root.get_texture().get_image().save_png(frames.path_join(label+".png"))
-	print("Captured ",end," frames, volleys ",fired,", altitude ",peak,", cooldown ",player.vibe.suit.cooldown)
-	var valid:bool=fired==3 and peak>3. and not player.vibe.suit.active and player.vibe.suit.cooldown>0.
+	print("Captured ",end," frames, volleys ",fired,", altitude ",peak,", carry/drop/hack ",[carried,dropped,hacked])
+	var valid:bool=fired==3 and peak>3. and not player.vibe.suit.active and carried and dropped and hacked
 	if hacking:
 		results.append([roundi(player.hp),roundi(rival.hp)])
 		print("Quick Hacks trial HP ",results)

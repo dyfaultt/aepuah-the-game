@@ -20,12 +20,11 @@ Press **4** on the roster, then **C** for Combo Lab. Each attempt starts with a 
 
 1. Open the laptop with **X**, type a command and press **Enter**. You stand still and can take as long as you need. Damage interrupts typing, and **Esc** cancels. Use `shield` to block one hit within 12 s, `seek` to fetch a visible pickup within 90 m or `attack` to send Codex after a visible rival within 65 m for up to six hits (42 base damage). Press **E** to claim delivered loot.
 2. Reset with **P** to free Codex. Press **F** for [Quick Hacks](docs/CHARACTERS.md#quick-hacks). You can move while choosing a hack on the nearest visible rival within 38 m. Pick **1** to steal health, **2** for six seconds of damage or **3** for a single heavy hit. Choose within 4 s or cancel with **Esc**. Each choice starts an 18 s cooldown. In the lab, press **K** to compare hack levels.
-3. Reset with **P**, press **X**, type `flight` and press **Enter** for [Codex Overdrive](docs/CHARACTERS.md#codex-overdrive). You get 12 s of flight, 30 temporary HP and 35% stronger basics.
-   - Steer with **WASD**, boost with **Shift**, climb with **Space** and descend with **Ctrl**. Release the vertical controls to hover.
-   - During Overdrive, tap **F** to fire three homing ChatGPT missiles at the nearest visible rival within 38 m. You get three volleys, 1.6 s apart.
-   - The suit has its own 45 s cooldown after shutdown. Quick Hacks and the suit both require a free Codex to start.
+3. Reset with **P** and press **R** for [Codex Overdrive](docs/CHARACTERS.md#codex-overdrive). It requires a full ultimate meter and a free Codex. The armor assembles for 1.5 s, then you get **12 s of flight**. Basics hit 35% harder. Ultimate levels 1 / 2 / 3 grant 30 / 36 / 42 temporary HP. The suit powers down over 0.45 s. It uses the ultimate meter with no separate cooldown.
+   - Aim with the mouse and hold **W** to fly where you look. **S** reverses, **A / D** strafe and **Shift** boosts. **Space** climbs and **Ctrl** descends. Release movement to hover.
+   - Close to within **4.5 m** of a visible rival. Press **E** to grab, fly to a drop point and press **E** again to release. The same rival gets 1.5 s of protection against another grab. Release them before using **Q**.
+   - Press **R** again for three homing ChatGPT missiles at the nearest visible rival within 38 m. You get three volleys, 1.6 s apart. **F** still opens Quick Hacks. The laptop stays closed until shutdown.
 4. Hold attack, then press **Q** while moving. A queued blink keeps the direction you held when you pressed **Q**. Try **W** to close a gap or **S + D** to escape diagonally. With no movement input you blink backward. At level 1, the blink covers up to 14 m and deals damage within 4 m of both ends.
-5. Reset with **P**, then press **R** to start Night Shift. Steer the hovering throne with **WASD** while Codex targets rivals within 24 m. It follows the ground, so you cannot jump or fly during Night Shift. You can still blink with **Q**.
 
 ## Find your starting point
 
@@ -138,7 +137,7 @@ To launch straight into the lobby from source, run `godot --path game -- --lan`.
 
 **Combo Lab drill.** Pick Dylan J, press C and keep Far, Standard and Counter selected. Tap Q on the marked rival, hold attack as you approach, press F on the jab, then jump as the uppercut lands. Keep attacking. Watch when the defender can act again. Compare the result with Dodge selected. A late hit can deal damage after the defender had a chance to escape. The longest uninterrupted combo and the damage total answer different questions.
 
-Inside the lab, **C / D-pad up** cycles Quick, Standard and Long. **B / D-pad down** cycles Counter, Block, Dodge and Stand. **T / D-pad right** changes distance. **P / X** restarts the attempt. With Dylan M selected, **K** cycles the level of Quick Hacks and restarts the trial. Returning to normal play restores Standard.
+Inside the lab, **C / D-pad up** cycles Quick, Standard and Long. **B / D-pad down** cycles Counter, Block, Dodge and Stand. **T / D-pad right** changes distance. **P** restarts the attempt. Controller **X** also resets unless Dylan M is suited up, when it grabs or drops a rival. With Dylan M selected, **K** cycles the level of Quick Hacks and restarts the trial. Returning to normal play restores Standard.
 
 ## Controls
 
@@ -156,7 +155,8 @@ Movement, attacks, defense and powers work in both modes. Inventory, the expande
 | First ability / second ability | Q / F | LB / RB |
 | Dylan M’s laptop | X, type a command, then Enter | Keyboard required for typing |
 | Quick Hacks · open / choose / cancel | F / 1, 2 or 3 / Esc | RB / D-pad left, up or right / B |
-| Codex Overdrive · suit up / fire a volley | X, type `flight`, Enter / F | Keyboard required to suit up / RB |
+| Codex Overdrive · suit up / fire a volley | R at full charge / R during flight | LT at full charge / LT during flight |
+| Codex Overdrive · fly toward aim / grab or drop | Aim and hold W / E | Aim and push left stick forward / X |
 | Codex Overdrive · climb / descend / boost | Space / Ctrl / Shift | A / B / left-stick click |
 | Ultimate at full charge | R | LT |
 | Reveal, take, inspect or swap | E | X |
@@ -172,7 +172,7 @@ Movement, attacks, defense and powers work in both modes. Inventory, the expande
 | Retry from results | Enter | A |
 | Music / fullscreen | N / F11 | — |
 
-These bindings are contextual. Controller X resets a practice session, picks up items in a match and dismisses upgrade cards. Keyboard X opens Dylan M’s laptop during combat. While typing, letter keys go to the prompt, including C and T in the lab. Check [the input dispatcher](game/main.gd) when changing button prompts.
+Controller X grabs or drops a rival during Overdrive. Outside the suit it resets practice, picks up items or dismisses upgrade cards. Keyboard X opens Dylan M’s laptop outside the suit. While typing, letter keys go to the prompt, including C and T in the lab. Check [the input dispatcher](game/main.gd) when changing button prompts.
 
 **Try Dylan J’s Double Jump in Swing Practice.** Run forward and press Jump again at the top of your leap. Dylan does a gainer, flipping backward as he travels forward. The trail clears as he winks, flashes a peace sign and shouts “BOOYAH!” You can also use the flip after releasing a web. You get one flip before landing and can still air dash.
 
@@ -185,12 +185,12 @@ These bindings are contextual. Controller X resets a practice session, picks up 
 | 1 · Dylan J | Close distance, launch, chase | Iron Jab → DB Cross → Power Hook → Squat Toss | Web Swing | Leg Day | Beast Mode |
 | 2 · Iggy | Create space, distract, displace | High Note → Mic Sweep → Two Step → Curtain Call | Sound Check | Throw Your Voice | Triple Twister |
 | 3 · Braeden | Control space around two points | Fly Swat → Funk Cloud → Tilt Kick → Rage Quit | Personal Space | Review Bomb | Lord of the Flies |
-| 4 · Dylan M | Delegate tasks, blink and fly | Input → Output → Recompile → Deploy | Cut & Paste | Quick Hacks, or missiles during Overdrive | Night Shift |
+| 4 · Dylan M | Delegate tasks, blink and fly | Input → Output → Recompile → Deploy | Cut & Paste | Quick Hacks | Codex Overdrive |
 
 - **Dylan J** can grapple a marked rival with a tap or swing from an anchor with a hold. On foot F launches, in the air F stomps. A successful pursuit can earn a reduced-damage follow-up during cooldown.
 - **Iggy** needs a marked target in the open before committing Triple Twister. The same target can escape by dodging at touchdown. The three heel clicks are a timing cue.
 - **Braeden** can place Review Bomb away from himself and use the ultimate to threaten both positions. Overlapping clouds give coverage without doubling the tick on one target.
-- **Dylan M** automatically targets visible rivals. His two symbols each have 25 HP, recover 2.5 HP per second while active and reboot five seconds after a knockout. His four basics reach 4.55, 4.96, 6.20 and 6.55 m. Overdrive raises damage to 135%. Outside the suit, one free assistant leaves you at 70% damage. With neither free, **WEAK MELEE** signals that Dylan’s laptop swings reach only 1.8–2.1 m. See [Dylan M’s kit](docs/CHARACTERS.md#dylan-m--kind-3) for agent availability, cooldowns and counters.
+- **Dylan M** automatically targets visible rivals. Claude and Codex remain targetable during flight. They each have 25 HP, recover 2.5 HP per second while active and reboot five seconds after a knockout. His four basics reach 4.55, 4.96, 6.20 and 6.55 m. Overdrive raises damage to 135%. Outside the suit, one free assistant leaves you at 70% damage. With neither free, **WEAK MELEE** signals that Dylan’s laptop swings reach only 1.8–2.1 m. See [Dylan M’s kit](docs/CHARACTERS.md#dylan-m--kind-3) for agent availability, cooldowns and counters.
 
 The [character reference](docs/CHARACTERS.md) lists damage, duration, reach, shape, resource costs, all three power levels and the difference between a manual and automatic hit. The [match reference](docs/MATCH_RULES.md) covers the ring, bot behavior, gear, healing, summons, scoring and resets.
 
@@ -263,7 +263,7 @@ All paths in this table are relative to `game/`.
 | Dylan J movement | [Double Jump](game/rival.gd), [web aim](game/web_aim.gd), [tuning](game/web_tuning.gd), [swing physics](game/web_swing.gd) | [Camera](game/dylan_camera.gd), [pose](game/dylan_pose.gd), [tricks](game/swing_tricks.gd), [comic bubbles](game/dylan_callout.gd), [combat grapple](game/dylan_combat.gd), [practice](game/swing_practice.gd) |
 | Iggy's ultimate | [iggy_ultimate.gd](game/iggy_ultimate.gd), [style_iggy.gd](game/style_iggy.gd), [iggy_tornado.gd](game/iggy_tornado.gd) | Locked target, floor contact, safe destination, release on death |
 | Braeden | `specials()` and `advance_waves()` in [rival.gd](game/rival.gd) | [Cloud visuals](game/braeden_aura.gd), [swarm](game/braeden_swarm.gd) |
-| Dylan M | [Commands and assistants](game/vibe_coder.gd), [powers](game/vibe_powers.gd), [Quick Hacks](game/quick_hacks.gd), [suit and missiles](game/codex_suit.gd), [replication](game/vibe_replica.gd) | [armor](game/codex_armor.gd), [hack effects](game/hack_fx.gd), [HUD](game/vibe_hud.gd), [animated titles](game/vibe_titles.gd), [effects](game/vibe_fx.gd), [symbols](game/assistant_model.gd), [audio](game/vibe_audio.gd) |
+| Dylan M | [Commands and assistants](game/vibe_coder.gd), [powers](game/vibe_powers.gd), [Quick Hacks](game/quick_hacks.gd), [suit and missiles](game/codex_suit.gd), [grab and drop](game/airlift.gd), [replication](game/vibe_replica.gd) | [armor](game/codex_armor.gd), [hack effects](game/hack_fx.gd), [HUD](game/vibe_hud.gd), [animated titles](game/vibe_titles.gd), [effects](game/vibe_fx.gd), [symbols](game/assistant_model.gd), [audio](game/vibe_audio.gd) |
 | Loot and healing | [loot.gd](game/loot.gd), [gear.gd](game/gear.gd), [treasure.gd](game/treasure.gd) | `collect`, `claim` and `choose` in `main.gd`, [healing props](game/healing_props.gd), [trip effects](game/trip_effect.gd) |
 | Temporary allies, pets and equipment | [summons.gd](game/summons.gd), [companion.gd](game/companion.gd), [flight.gd](game/flight.gd) | Owner and target lifetime, credit and count of roster survivors |
 | Health, damage and defense | [health_feedback.gd](game/health_feedback.gd), [health_marker.gd](game/health_marker.gd), [guard_shell.gd](game/guard_shell.gd) | `take`, `restore`, `fined`, `die` and [damage numbers](game/damage_bursts.gd) |
@@ -359,7 +359,7 @@ Entries below are script stems under [tools/](tools/). Append `.gd`. For example
 | Combo timing, escape and UI | `hit_chain_test`, `combo_timing`, `combo_practice_test`, `combo_meter_test`, `combo_escape_test` |
 | Dylan J movement and grapple | `traversal_test`, `web_test`, `duel_test`, `practice_test`, `practice_launch`, `duel_practice`, `duel_rates`, `pendulum_probe`, `pendulum_rates`, `pendulum_chain`, `dylan_route`, `dylan_pose_test` |
 | Iggy and ultimates | `twister_test`, `ultimate_photos`, `upgrades_test` |
-| Dylan M, laptop, Quick Hacks, suit, targeting and chair | `vibe_test`, `vibe_powers_test`, `lan_input_test`, `weave_test`, `upgrades_test` |
+| Dylan M, laptop, Quick Hacks, suit, targeting and grab | `vibe_test`, `vibe_powers_test`, `airlift_test`, `lan_input_test`, `weave_test`, `upgrades_test` |
 | Loot, gear, heals and helpers | `loot_test`, `upgrades_test`, `pet_test`, `flight_test`, `summons_test`, `health_test`, `healing_test`, `trip_test` |
 | Rigs, clothing and animation | `anatomy_test`, `avatar_test`, `maps_test`, `fabric_test`, `motion_test`, `stride_test` |
 | Map and traversal | `locations_test`, `traversal_test`, `surfaces_test`, `world/field`, `world/circle_test` |
@@ -385,7 +385,7 @@ godot --headless --path game --fixed-fps 60 --quit-after 95000 -- --verify
 
 ### LAN regression checks
 
-Run `OVERDRIVE_TEST=1 ./tools/test-lan.sh` for a separate four-process flight test. While Dylan J is in the outhouse, a guest types `flight`, climbs, descends and fires a volley. After Dylan J steps out, the guest cancels one Quick Hacks lock and uses Corrupt on the next. All four peers check movement, damage, overhealth, recovery, both cooldowns and timed Quick Hacks upgrades. Look for four passing `LAN MATCH CHECKS` summaries in this run.
+Run `OVERDRIVE_TEST=1 ./tools/test-lan.sh` for a separate four-process flight test. The host fills the guest pilot’s meter. While Dylan J is in the outhouse, the pilot suits up with R, climbs, descends, fires an R volley and opens Quick Hacks with F. The pilot then picks up a rival, flies toward the crosshair and drops the passenger. All four peers check the carry, damage, overhealth, recovery, Corrupt after landing and timed Quick Hacks upgrades. Look for four passing `LAN MATCH CHECKS` summaries in this run.
 
 After importing the project, use [test-lan.sh](tools/test-lan.sh) on macOS. Run the first command for source, or the second to run the four-player match check against the packaged Mac app.
 
@@ -406,7 +406,7 @@ The runner checks discovery, lobby state and input handling, then plays two roun
 
 Also test Dylan J as both host and guest. Check that the other three fighters can move at GO while Dylan stays protected. Try three successful releases and a timeout, then vote for a rematch and check that the gauge resets.
 
-These processes communicate over loopback on one computer. On four physical computers, verify Wi-Fi discovery, direct IP join, system permission prompts, aiming and movement under real latency, and matching results on every screen. Check the pilot’s altitude, the volley and its damage from each screen. Verify that a rematch clears the suit and returns Quick Hacks to level 1. Include Windows x64 and macOS in the same room for a cross-platform check.
+These processes communicate over loopback on one computer. On four physical computers, verify Wi-Fi discovery, direct IP join, system permission prompts, aiming and movement under real latency, and matching results on every screen. Check the pilot’s altitude, grab prompt, passenger, drop point and volley damage on every screen. Verify that a rematch clears the suit and returns Quick Hacks to level 1. Include Windows x64 and macOS in the same room for a cross-platform check.
 
 #### Measure LAN frame times on Mac
 

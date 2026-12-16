@@ -3,7 +3,9 @@ extends RefCounted
 ## See tools/vibe_sound.py for the source layers and impact timings.
 const EXTRA = ["open", "shield", "scan", "swap", "link", "quit", "zap", "deploy", "complete"]
 var _last := {}
-var _night := false
+var _progress := -1.
+var _grip := false
+var _salvo := 0.
 
 func _init(fx):
 	for cue in EXTRA:
@@ -14,13 +16,38 @@ func _init(fx):
 
 func reset():
 	_last.clear()
-	_night = false
+	_progress = -1.
+	_grip = false
+	_salvo = 0.
 
 func update(a):
-	if _night and a.ult <= 0.:
-		_night = false
-		if a.active() and a.human and not a.arena.autoplay:
-			a.fx.audio("vc_complete", -6.)
+	var suit=a.vibe.suit
+	var fx=a.fx
+	var local: bool = a == a.arena.player and not a.arena.autoplay
+	if not suit.active:
+		if _progress >= 0. and local and a.active(): fx.audio("vc_complete", -6., 1.16)
+		_progress = -1.
+		_grip = false
+		_salvo = 0.
+		return
+	# Sound follows replicated progress. A held packet cannot retrigger
+	# a latch, and a newly spectated pilot skips sounds already in the past.
+	var progress: float = suit.age / suit.ACTIVATE
+	if local:
+		if _progress < 0. and progress < .13: fx.audio("vc_boot", -5.)
+		elif _progress >= 0. and progress > _progress:
+			if _progress < .424 and progress >= .424: fx.audio("vc_link", -9., .78)
+			if _progress < .59 and progress >= .59: fx.audio("vc_deploy", -7., 1.14)
+			if _progress < .738 and progress >= .738: fx.audio("drive_up", -5., .91)
+		if suit.salvo_age < _salvo and suit.salvo_age < .22:
+			fx.audio("vc_zap", -4., .78)
+			fx.audio("launch_pop", -6., 1.29)
+	var grip:=is_instance_valid(suit.lift.target)
+	if grip != _grip and (local or suit.lift.target == a.arena.player):
+		fx.audio("vc_link" if grip else "silk_exit", -6., .85 if grip else 1.21)
+	_progress = progress
+	_grip = grip
+	_salvo = suit.salvo_age
 
 func hit(a):
 	# Both ends of a teleport can connect in one tick. Identical samples
@@ -56,7 +83,4 @@ func play(v, label: String):
 		"quit": fx.audio("vc_quit", -4.)
 		"ko": fx.audio("vc_glitch", -6., .83)
 		"reboot": fx.audio("vc_accept", -6., 1.15)
-		"ult":
-			_night = true
-			fx.audio("vc_boot", -4.)
 		"zap": fx.audio("vc_zap", -12.)

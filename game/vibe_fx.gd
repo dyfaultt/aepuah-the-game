@@ -5,8 +5,7 @@ const SYMBOL = preload("res://assistant_model.gd")
 const PROPS = preload("res://hand_props.gd")
 const GLITCH = preload("res://vibe_glitch.gdshader")
 const CIRCUITS = preload("res://vibe_circuits.gd")
-const ROLE := [0, 1, 0, 0, 1, 1]
-const LABELS := ["Claude", "Codex", "Intercept", "Fetch", "Infect", "Pursue"]
+const LABELS := ["Claude", "Codex"]
 const BLUE := SYMBOL.CODEX
 const AMBER := SYMBOL.CLAUDE
 
@@ -17,7 +16,6 @@ var agents: Array[MeshInstance3D] = []
 var trail := PackedFloat32Array()
 var last_hp := PackedFloat32Array()
 var pulse := PackedFloat32Array()
-var turret: MeshInstance3D
 var bubble: MeshInstance3D
 var key: MeshInstance3D
 var key_age := 1.
@@ -48,12 +46,11 @@ func _init(actor):
 	glow.shadow_enabled = false
 	world.add_child(glow)
 	glow.hide()
-	for i in ROLE.size():
-		agents.append(_mesh(SYMBOL.make(SYMBOL.COLORS[ROLE[i]]), LABELS[i]))
+	for i in LABELS.size():
+		agents.append(_mesh(SYMBOL.make(SYMBOL.COLORS[i]), LABELS[i]))
 		trail.append(1.)
 		last_hp.append(1.)
 		pulse.append(0.)
-	turret = _mesh(PROPS.terminal_mount(), "Turret")
 	key = _mesh(PROPS.enter_key(), "Deploy")
 	var sphere := SphereMesh.new()
 	sphere.radius = 1.
@@ -92,7 +89,6 @@ func reset():
 	last_hp.fill(1.)
 	a.model.vibe_live = true
 	a.model.vibe_typing = false
-	a.model.vibe_chair = false
 	a.model.rotation = Vector3.ZERO
 	a.model.position.y = 0.
 	blink_age = 1.
@@ -104,7 +100,7 @@ func _agent(i: int, at: Vector3, hp: float, dt: float):
 	if hp <= 0.:
 		n.hide()
 		return
-	var tint: Color = SYMBOL.COLORS[ROLE[i]]
+	var tint: Color = SYMBOL.COLORS[i]
 	# A manual Seek can cross the normal 72 m symbol cutoff.
 	var limit := CIRCUITS.SEEK_VIEW if i==a.vibe._courier and a.human else 72.
 	if n.visibility_range_end != limit: n.visibility_range_end = limit
@@ -113,9 +109,9 @@ func _agent(i: int, at: Vector3, hp: float, dt: float):
 	var moved := drift.length()
 	var fast := n.visible and moved > dt * 9. and moved < 3.5
 	if n.visible and distance < 32. and fast:
-		fx.streak(n.position, at, tint, .138 if i < 2 else .083, .19)
+		fx.streak(n.position, at, tint, .138, .19)
 		fx.streak(n.position + view.y * .072, at + view.y * .072, Color.WHITE, .026, .105)
-		if i < 2 and moved > .28:
+		if moved > .28:
 			fx._p(n.position, -drift * 1.3, tint, .24, .109, fx.PIXEL)
 	if not n.visible:
 		pulse[i] = 0.
@@ -126,11 +122,10 @@ func _agent(i: int, at: Vector3, hp: float, dt: float):
 	pulse[i] = maxf(0., pulse[i] - dt * 4.)
 	trail[i] = move_toward(trail[i], hp, dt * 3.) if pulse[i] < .73 else trail[i]
 	var t := clock + i * 1.63
-	var size := .545 if i < 2 else .39
+	var size := .545
 	# A helper on the near side of the orbit can approach the shoulder
 	# camera. Keep it legible without blocking a rival in front of Dylan.
 	if a.human: size *= lerpf(.45, 1., smoothstep(.75, 2.68, distance))
-	if i >= 2: size *= maxf(.01, smoothstep(0., .26, a.ult_age))
 	var turn := sin(t * 2.7) * .09 + clampf(drift.dot(view.x), -.4, .4)
 	n.transform = Transform3D(view.scaled(Vector3.ONE * size), at)
 	n.set_instance_shader_parameter(&"motion", Vector3(t, turn, 1. if fast else 0.))
@@ -142,61 +137,29 @@ func update(v, dt: float):
 	clock += dt
 	view = a.arena.cam.global_basis.orthonormalized()
 	a.model.vibe_typing = v.typing
-	a.model.vibe_chair = a.ult > 0. and a.ult_age >= .42
-	_throne(dt)
 	circuits.update(v, view, dt, clock, fx.eye)
 	_light(v)
-	for i in 2:
-		if i == 1 and v.suit.active: agents[i].hide()
-		else: _agent(i, v.pos[i], v.hp[i] / v.LIFE, dt)
-	for i in 4:
-		_agent(i + 2, v.p.sub_pos[i], v.p.sub_hp[i] / v.p.SUB_HEALTH, dt)
-	turret.visible = a.ult > 0. and agents[1].visible
-	if turret.visible:
-		turret.transform = agents[1].transform
-		turret.scale *= maxf(.01, smoothstep(.04, .39, a.ult_age))
+	for i in 2: _agent(i, v.pos[i], v.hp[i] / v.LIFE, dt)
 	bubble.visible = v.shield > 0.
 	if bubble.visible:
 		bubble.position = a.position + Vector3.UP * (.904 + .62 * a.model.position.y)
 		bubble.scale = Vector3.ONE * (1.095 + .17 * a.model.position.y + .021 * sin(clock * 5.))
 		bubble.material_override.set_shader_parameter("clock", clock)
 		var alpha := .8 + .2 * sin(clock * (26. if v.shield < 1. else 4.))
-		bubble.material_override.set_shader_parameter("opacity", alpha * (.45 if a.model.vibe_chair else 1.))
+		bubble.material_override.set_shader_parameter("opacity", alpha * (.47 if v.suit.active else 1.))
 	if blink_age < .54: _glitch(dt)
 	if key_age < .53: _drop_key(dt)
 
-# Only the visual rig lifts. Gravity, hurtbox, floor checks, travel and
-# collision all stay on the normal CharacterBody3D, including during Q.
-func _throne(dt: float):
-	var m = a.model
-	if not m.vibe_chair:
-		m.rotation = Vector3.ZERO
-		m.position.y = 0.
-		return
-	var t: float = a.ult_age
-	var rise := smoothstep(.43, 1.09, t) * smoothstep(.0, .48, a.ult)
-	var swell := sin(PI * smoothstep(.49, 1.19, t))
-	m.position.y = (.558 + .044 * sin(3.84*t) + .103 * swell) * rise
-	# Turn and hold for the reveal. Bank with lateral acceleration as the
-	# throne settles back into the chase view.
-	var turn := smoothstep(.42, 1.13, t) * 2.83 + smoothstep(2.14, 3.07, t) * (TAU - 2.83)
-	var local: Vector3 = a.basis.inverse() * a.velocity
-	var ease := 1. - exp(-dt * 9.)
-	m.rotation.y = -turn + .059 * sin(2.55 * t) * rise
-	m.rotation.z = lerpf(m.rotation.z, -.011 * clampf(local.x, -7., 7.) * rise, ease)
-	m.rotation.x = lerpf(m.rotation.x, (.011 * clampf(local.z, -7., 7.) + .018 * sin(t * 3.84)) * rise, ease)
-
-# The laptop and chair throw light on the actual moving rig. No change
-# to the shared sky, and no additional shadow passes for distant rivals.
+# The laptop and blink use a local fill. The armor has its own emissive
+# rails. Keep the light off while the avatar switches geometry layers.
 func _light(v):
-	var chair := smoothstep(.06, .68, a.ult_age) * smoothstep(.0, .45, a.ult)
 	var pulse_light := 1. - smoothstep(.0, .56, blink_age)
-	var strength: float = maxf(chair, maxf(v.framing, pulse_light))
-	glow.visible = strength > .01 and fx.eye.distance_squared_to(a.position) < 24.*24.
+	var strength := maxf(v.framing, pulse_light)
+	glow.visible = not v.suit.active and strength > .01 and fx.eye.distance_squared_to(a.position) < 24.*24.
 	if not glow.visible: return
-	glow.light_color = Color("86defe").lerp(Color("ffb477"), chair * .72)
+	glow.light_color = Color("86defe")
 	if pulse_light > .2: glow.light_color = AMBER if v.cue == "blink" else BLUE
-	var point: Vector3 = a.position + Vector3.UP * (1.64 + a.model.position.y * .72) + view.z * 1.12 - view.x * .38
+	var point: Vector3 = a.position + Vector3.UP * 1.64 + view.z * 1.12 - view.x * .38
 	var laptop: Vector3 = a.position + Vector3.UP * 1.36 - a.basis.z * .68
 	glow.position = point.lerp(laptop, v.framing)
 	glow.light_energy = strength * (1.65 + .32*sin(clock*5.) + 1.8*pulse_light)
@@ -227,7 +190,6 @@ func event(label: String, from: Vector3, to: Vector3):
 			key.rotation.y = atan2(from.x - to.x, from.z - to.z)
 		"attach", "zap", "attack":
 			var tint := BLUE
-			if label == "zap" and from.is_equal_approx(a.vibe.p.sub_pos[0]): tint = AMBER
 			fx.streak(from, to, tint, .123, .19)
 			fx.streak(from, to, Color.WHITE, .037, .12)
 			if label != "attack": _bits(to, tint, 6)
@@ -265,7 +227,6 @@ func _blink(from: Vector3, to: Vector3, swap: bool):
 	circuits.blink(from, to, swap)
 	if parts.is_empty():
 		parts.assign(a.model._meshes)
-		parts.append(a.model._chair)
 		for part in parts:
 			var ghost := _mesh(part.mesh, "Paste_" + part.name)
 			ghost.material_override = source

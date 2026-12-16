@@ -134,7 +134,7 @@ func receive(a,d:PackedFloat32Array):
 	if trick< -1 or (trick>=0 and (trick>=a.model._dylan.QUIPS.size() or not (bits & COAST))):return
 	var direction:=pose in ["mantle","dodge","airdash"]
 	var offset:int=HERO_END[a.kind]
-	if a.kind==3:offset+=VIBE.size(d[ULT])
+	if a.kind==3:offset+=VIBE.SIZE
 	if d.size()!=offset+int(direction)*3+int(bool(bits & LINK))*6+int(bool(bits & SPIN))*5:return
 	var first:=not tracks.has(a)
 	if first:tracks[a]=Track.new()

@@ -13,7 +13,6 @@ const ATTACK_TICKS:=6
 const ATTACK_DAMAGE:=7.
 const ATTACK_INTERVAL:=.6
 const SEEK_RANGE:=90.
-const NIGHT_SEEK_RANGE:=34.
 const SEEK_SPEED:=36.
 const RETURN_SPEED:=14.
 const RETURN_MIN:=1.15
@@ -35,9 +34,6 @@ var _tick:=0
 var suit
 var armor
 var visuals
-var _drive_sound:=false
-var _last_shot:=0.
-var _lock_sound:=false
 var audio
 var pos:=[Vector3.ZERO,Vector3.ZERO]
 var hp:=[LIFE,LIFE]
@@ -100,7 +96,6 @@ func reset():
 	notice=""
 	notice_time=0.
 	a.model.vibe_smack=false
-	p.reset()
 	hacks.reset()
 	hack_fx.reset()
 	_hack_select=false
@@ -108,9 +103,6 @@ func reset():
 	_tick=0
 	suit.reset()
 	armor.reset()
-	_drive_sound=false
-	_lock_sound=false
-	_last_shot=0.
 	visuals.reset()
 	audio.reset()
 	_home()
@@ -134,7 +126,7 @@ func say(words:String,duration:=1.55):
 	notice_time=duration
 
 func can_start_ultimate()->bool:
-	return not a.gear.flight.on and _courier<0 and _enemy==null and not p.busy() and hp.min()>0.
+	return not a.gear.flight.on and not suit.active and available(1)
 
 func available(i:int)->bool:
 	return hp[i]>0. and i!=_courier and (i!=1 or (_enemy==null and not p.busy()))
@@ -255,8 +247,8 @@ func input(e:InputEvent)->bool:
 	if key==KEY_X and e.pressed and not e.is_echo():
 		_open()
 		return true
-	if key==KEY_R and e.pressed and a.charge>=99.99 and not can_start_ultimate():
-		say("Suit active" if suit.active else "Land first" if a.gear.flight.on else "Waiting for agents",.9)
+	if key==KEY_R and e.pressed and not suit.active and a.charge>=99.99 and not can_start_ultimate():
+		say("Land first" if a.gear.flight.on else "Codex unavailable",.9)
 		return true
 
 	return false
@@ -274,9 +266,8 @@ func command_blocked(command:String)->String:
 		"seek":
 			if _courier>=0:return "Delivery in progress"
 			if free_agents()==0:return "Both agents busy"
-		"attack","flight":
+		"attack":
 			if not available(1):return "Codex unavailable"
-			if command=="flight" and suit.cooldown>0.:return "Suit cooling down"
 	return ""
 
 func submit():
@@ -296,9 +287,7 @@ func submit():
 			"attack":
 				if attack():say("Codex dispatched")
 				else:error="No enemy within %d m"%ATTACK_RANGE
-			"flight":
-				if not p.flight():error="Suit unavailable"
-			_:error="Try shield, seek, attack or flight"
+			_:error="Try shield, seek or attack"
 	if error!="":
 		a.fx.audio("vc_glitch",-12.,1.65)
 		return
@@ -352,8 +341,7 @@ func _chase(dt:float):
 func seek(slot:int)->bool:
 	if _courier>=0:return false
 	var g=a.arena
-	var reach:=NIGHT_SEEK_RANGE if slot==3 else SEEK_RANGE
-	var limit:=reach*reach
+	var limit:=SEEK_RANGE*SEEK_RANGE
 	for box in g.pickups:
 		if box.used or box.reserved>g.elapsed or box.get("moving",false) or box==g.upgrade_box:continue
 		var d:float=box.at.distance_squared_to(a.position)
@@ -364,7 +352,7 @@ func seek(slot:int)->bool:
 	if _box==null:return false
 	_courier=slot
 	_travel=0.
-	_route=pos[slot] if slot<2 else a.position+Vector3.UP
+	_route=pos[slot]
 	return true
 
 func _pick_up():
@@ -448,7 +436,7 @@ func _return_step(landing:Vector3,dt:float)->Vector3:
 func _delivery(dt:float):
 	var g=a.arena
 	_travel+=dt
-	if _box.used or _box==g.upgrade_box or _travel>18. or (_courier==3 and (a.ult<=0. or p.sub_hp[1]<=0.)):
+	if _box.used or _box==g.upgrade_box or _travel>18.:
 		_drop()
 		return
 	var target:Vector3=_landing_spot() if _carrying else _box.at+Vector3.UP*(CARRY_HEIGHT+clampf(_box.node.beacon.position.y,.5,1.))
@@ -458,8 +446,7 @@ func _delivery(dt:float):
 		say("Route blocked")
 		return
 	_route=next
-	if _courier<2:pos[_courier]=_route
-	else:p.sub_pos[1]=_route
+	pos[_courier]=_route
 	if not _carrying:
 		if _route.distance_to(target)>.01:return
 		if _box.reserved>g.elapsed:_drop()
@@ -521,7 +508,6 @@ func update(dt:float):
 	if typing and (a.item_busy() or a.silence>0. or a.stun>0.):interrupted()
 	_home()
 	recover_agents(dt)
-	p.update(dt)
 	hacks.update(dt)
 	suit.update(dt)
 	if (hacks.selecting or (hacks.effect and hacks.age<.72 and _enemy==null and _courier!=1 and not suit.active)) and is_instance_valid(hacks.target):
@@ -535,29 +521,23 @@ func update(dt:float):
 	audio.update(a)
 
 func damage(slot:int,amount:float):
-	if slot==1 and suit.active:return
-	var life=hp if slot<2 else p.sub_hp
-	var index:=slot if slot<2 else slot-2
-	if life[index]<=0.:return
-	var at:Vector3=pos[index] if slot<2 else p.sub_pos[index]
-	life[index]=maxf(0.,life[index]-amount)
+	if hp[slot]<=0.:return
+	var at:Vector3=pos[slot]
+	hp[slot]=maxf(0.,hp[slot]-amount)
 	a.fx.burst(at,Color("ff944e") if slot==0 else Color("57caff"),4)
-	if life[index]>0.:return
-	if slot<2:
-		respawn[slot]=REBOOT
-		if slot==1:_enemy=null
-		say(("Claude" if slot==0 else "Codex")+" rebooting")
+	if hp[slot]>0.:return
+	respawn[slot]=REBOOT
+	if slot==1:_enemy=null
+	say(("Claude" if slot==0 else "Codex")+" rebooting")
 	if _courier==slot:_drop()
-	p.knockout(slot)
 	event("ko",at,at)
 
 # Helpers use the same swept footprint and wall test as the attack.
 func hit_helpers(src,center=null,radius:=0.,amount:=0.):
 	if not src.can_hit(a):return
-	for i in (6 if a.ult>0. else 2):
-		if i==1 and suit.active:continue
-		if (hp[i] if i<2 else p.sub_hp[i-2])<=0.:continue
-		var at:Vector3=pos[i] if i<2 else p.sub_pos[i-2]
+	for i in 2:
+		if hp[i]<=0.:continue
+		var at:Vector3=pos[i]
 		var start:Vector3=src.position+Vector3.UP
 		if center==null:
 			if not src.covers(at-Vector3.UP,.27):continue
@@ -585,21 +565,3 @@ func presentation(dt:float):
 			a.arena.kick=.115
 	if _effect==2 and hacks.ticks>_tick:a.fx.audio("vc_zap",-8.,.91+.05*hacks.ticks)
 	_tick=hacks.ticks
-	if suit.active:
-		if not _drive_sound:
-			_drive_sound=true
-			a.fx.audio("vc_scan",-6.,1.24)
-			a.fx.audio("vc_link",-4.,.72)
-		if suit.age>=.61 and not _lock_sound:
-			_lock_sound=true
-			a.fx.audio("vc_deploy",-5.,.93)
-			a.fx.audio("drive_up",-4.,.85)
-		if suit.salvo_age<_last_shot and suit.salvo_age<.22:
-			a.fx.audio("vc_zap",-4.,.78)
-			a.fx.audio("launch_pop",-6.,1.29)
-		_last_shot=suit.salvo_age
-	elif _drive_sound:
-		_drive_sound=false
-		_lock_sound=false
-		_last_shot=0.
-		a.fx.audio("vc_complete",-6.,1.16)

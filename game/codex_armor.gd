@@ -17,7 +17,9 @@ const CYAN := Color("00e0ff")
 const HOT := Color("c4fffc")
 const GLASS := Color("031331")
 # Torso, head, then left/right pairs: upper arm, forearm, thigh, shin, foot.
-const MOUNT := [.13, .46, .21, .24, .34, .32, .07, .10, .03, .0, .08, .06]
+# Each piece flies for a quarter of the startup, with a small left/right
+# offset. The last seal lands while the camera still faces the visor.
+const MOUNT := [.174, .437, .224, .244, .33, .31, .101, .083, .061, .044, .018, .0]
 
 static var _shells: Array[ArrayMesh] = []
 static var _flame: ArrayMesh
@@ -27,6 +29,8 @@ var _jets: Array[MeshInstance3D] = []
 var _layers: Array[int] = []
 var _active := false
 var _age := 0.
+var _startup := 0.
+var _passenger
 var _flying := false
 var _push := 0.
 var _recoil := 0.
@@ -41,6 +45,7 @@ func _init(actor):
 func reset():
 	if not _active: return
 	_active = false
+	_passenger = null
 	_thrust = 0.
 	_wings = 0.
 	if not is_instance_valid(_rig): return
@@ -81,32 +86,36 @@ func update(suit, dt: float):
 		_rig.overdrive = self
 		_active = true
 	_age = suit.age
+	_startup = _age / suit.ACTIVATE
 	_flying = suit.flying
-	_push = smoothstep(1.5, 14., _rig.step_vec.length())
+	_passenger = suit.lift.target
+	suit.actor.vibe.visuals.circuits.grip(suit.actor, suit)
+	_push = smoothstep(1.5, 14., Vector2(_rig.step_vec.length(), _rig.vertical_speed).length())
 	_recoil = 0.
 	for i in 3:
 		var elapsed: float = suit.salvo_age - i * .09
 		if elapsed >= 0.: _recoil = maxf(_recoil, 1. - smoothstep(0., .16, elapsed))
-	var power := minf(smoothstep(0., .75, _age), smoothstep(0., .45, suit.left))
+	var power := minf(_startup, smoothstep(0., suit.RELEASE, suit.left))
 	var charge := Vector4(power, _age, _recoil, smoothstep(.15, .41, _rig._ouch))
 	for i in _plates.size():
 		var plate := _plates[i]
 		if not plate.visible: plate.show()
 		plate.set_instance_shader_parameter(&"charge", charge)
-		var layers := 0 if power >= MOUNT[i] + .36 else _layers[i]
+		var layers := 0 if power >= MOUNT[i] + .239 else _layers[i]
 		if _rig._bones[i].layers != layers: _rig._bones[i].layers = layers
 	# Open the two dorsal vanes at speed and snap them out for a salvo.
 	var kick := 1. - smoothstep(.22, .59, suit.salvo_age)
-	var extend := maxf(kick, smoothstep(5., 14., _rig.step_vec.length()) if _flying else 0.)
+	var ignition := smoothstep(.676, .765, _startup) * (1. - smoothstep(.84, 1.17, _startup))
+	var extend := maxf(ignition, maxf(kick, .39 + .61*_push if _flying else 0.))
 	_wings = lerpf(_wings, extend, 1. - exp((-31. if kick > .8 else -11.) * dt))
-	_plates[0].set_instance_shader_parameter(&"deployment", _wings * smoothstep(.55, .98, power))
-	var ignition := smoothstep(.56, .73, _age) * (1. - smoothstep(.78, 1.1, _age))
+	_plates[0].set_instance_shader_parameter(&"deployment", _wings * smoothstep(.56, .79, power))
 	var target := (.73 + _push * .84) if _flying else 0.
-	target += .6 * ignition + .23 * _recoil
+	target += .95 * ignition + .23 * _recoil
 	_thrust = lerpf(_thrust, target, 1. - exp(-16. * dt))
 	for i in _jets.size():
 		var jet := _jets[i]
-		var burn := _thrust * smoothstep(.6, 1., power) * (.52 if i < 2 else 1.)
+		var burn := _thrust * smoothstep(.65, .77, power) * (.52 if i < 2 else 1.)
+		if i == 0 and _passenger: burn = 0.
 		jet.visible = burn > .01
 		jet.set_instance_shader_parameter(&"burn", Vector3(_age, burn, i*4.8))
 
@@ -114,33 +123,12 @@ func update(suit, dt: float):
 # four-hit chain, hurt, dodge and block poses always keep their own timing.
 func pose(rig, mode: String, _dt: float) -> String:
 	if mode not in ["idle", "jump", "run", "landing", "cast"]: return mode
-	if mode == "cast" and rig.skill != 1: return mode
-	rig.joints.Laptop.visible = false
 	var wave := sin(_age * 3.7)
-	if _age < .72:
-		var coil := smoothstep(0., .26, _age) * (1. - smoothstep(.32, .64, _age))
-		var open := smoothstep(.33, .61, _age)
-		rig._brace(.05 + .15 * coil, .15, .26)
-		rig._joint(rig.TORSO, -.1 - .49*coil + .21*open, -.12 + .22*coil)
-		rig._joint(rig.HEAD, -.1 + .1*coil + .19*open)
-		for i in 2:
-			rig._arm(i, .37*coil - .52*open, .6 + 1.39*coil - .49*open, .27 + .56*open, .81*coil, -.29*coil)
-		rig._rate = 29.
+	if _startup < 1.:
+		_assemble(rig)
 	elif _flying:
-		var bank := clampf(rig.step_vec.x/12., -1., 1.)
-		var ahead := smoothstep(0., 14., -rig.step_vec.z)
-		var climb := clampf(rig.vertical_speed/8., -1., 1.)
-		var pitch := -.08 - 1.07*ahead + .20*climb + .018*wave + .07*_recoil
-		rig._joint(rig.TORSO, pitch, .12 - .19*_recoil, -.48*bank)
-		rig._joint(rig.HEAD, -.86*pitch - .06, -.12 - .09*bank, .31*bank)
-		rig._arm(0, -.27 - .16*ahead, .28, .42 + .19*_push + .17*bank, .06, .06)
-		rig._arm(1, -.40 + .24*ahead, .25 + .1*wave, .46 - .22*ahead - .14*bank, .09, .09)
-		rig._leg(0, .68 - 1.1*ahead + .05*wave, -.95 + .49*ahead, -.21, .14)
-		rig._leg(1, -.14 - .86*ahead - .04*wave, -.34, -.1, .15)
-		rig._lift = 0.
-		rig._leap = 0.
-		rig._rate = 14.
-	elif mode == "idle":
+		_airborne(rig, wave)
+	elif mode == "idle" or _passenger:
 		rig._brace(.06+.008*wave, .14, .21)
 		rig._joint(rig.TORSO, -.08+.05*_recoil, -.22, -.037)
 		rig._joint(rig.HEAD, -.047, .21)
@@ -148,7 +136,52 @@ func pose(rig, mode: String, _dt: float) -> String:
 		rig._arm(1, -.21, .41, .31)
 	else:
 		return mode
+	if is_instance_valid(_passenger):
+		# Track the cargo in the animated shoulder frame. The magnetic
+		# grip spans the gap as the other body swings into place.
+		var socket: Vector3 = rig.to_local(_passenger.position + Vector3.UP * 1.24)
+		rig._reach(0, socket / rig._height, Vector3(-1.,-.24,.71))
 	return "overdrive"
+
+func _assemble(rig):
+	# Plant both boots, bring the fists together, snap them apart as the
+	# forearm shells close, then tuck one knee on the real upward launch.
+	var coil := smoothstep(.02, .23, _startup) * (1. - smoothstep(.29, .51, _startup))
+	var spread := smoothstep(.27, .51, _startup)
+	var lock := sin(PI * smoothstep(.61, .79, _startup))
+	var thrust := smoothstep(.69, .89, _startup)
+	rig._delta = Vector3.ZERO
+	rig._leap = 0.
+	rig._brace((.062 + .158 * coil)*(1.-thrust), .13, .224)
+	rig._joint(rig.TORSO, -.12 - .49*coil + .22*spread - .11*lock - .15*thrust, -.15 + .32*coil)
+	rig._joint(rig.HEAD, -.24 + .23*coil + .16*spread - .21*lock + .15*thrust, .12)
+	for i in 2:
+		rig._arm(i, .44*coil - .43*spread, .51 + 1.42*coil - .33*spread,
+			.28 + .69*spread - .51*thrust, .88*coil, -.37*coil)
+	if thrust > .0:
+		rig._leg(0, .14 + .63*thrust, -.24 - .78*thrust, -.18, .22)
+		rig._leg(1, -.12 - .05*thrust, -.13 - .28*thrust, -.12, .20)
+	rig._rate = 32.
+
+func _airborne(rig, wave: float):
+	# Lean into forward speed, brake on reverse and roll into a strafe.
+	# Velocity is replicated so guest poses follow the same climb or dive.
+	var bank := clampf(rig.step_vec.x/11., -1., 1.)
+	var ahead := smoothstep(.13, 13., -rig.step_vec.z)
+	var reverse := smoothstep(.13, 11., rig.step_vec.z)
+	var climb := clampf(rig.vertical_speed/10., -1., 1.)
+	var dive := maxf(0., -climb)
+	var pitch := -.08 - 1.08*ahead + .37*reverse + .34*climb - .31*dive + .018*wave + .07*_recoil
+	var roll := -.63*bank
+	rig._joint(rig.TORSO, pitch, .12 - .19*_recoil, roll)
+	rig._joint(rig.HEAD, clampf(-.82*pitch + .38*climb - .04, -.68, .92), -.12 - .09*bank, -.65*roll)
+	rig._arm(0, -.29 - .13*ahead, .29, .42 + .23*_push + .16*bank, .06, .06)
+	rig._arm(1, -.41 + .22*ahead, .25 + .07*wave, .46 - .22*ahead - .14*bank, .09, .09)
+	rig._leg(0, .68 - 1.34*ahead - .5*dive + .05*wave, -.95 + .54*ahead, -.21, .14+.19*maxf(bank,0.))
+	rig._leg(1, -.14 - .86*ahead - .44*dive - .04*wave, -.34, -.1, .15+.2*maxf(-bank,0.))
+	rig._lift = 0.
+	rig._leap = 0.
+	rig._rate = 15.
 
 # All sculpting dimensions below are in the Heroic model's local millimetres.
 # A single indexed surface per joint carries material and deployment data.
@@ -311,7 +344,7 @@ func _torso():
 	for rear in 2:
 		var yaw := 0. if rear else PI
 		var z := 1. if rear else -1.
-		_flight = Vector2(.37, yaw)
+		_flight = Vector2(.396, yaw)
 		_plate(Vector3(0,357,z*140),yaw,314,252,50,INK,0.,.68)
 		_plate(Vector3(0,359,z*187),yaw,282,193,15,SLATE,0.,.81)
 		_plate(Vector3(0,361,z*200),yaw,250,171,8,GLASS,0.,.86)
@@ -319,7 +352,7 @@ func _torso():
 		_plate(Vector3(0,258,z*188),yaw,99,10,9,CYAN)
 
 func _helmet():
-	_flight = Vector2(.45,0.)
+	_flight = Vector2(MOUNT[1],0.)
 	_loft([Vector4(-37,79,108,-21),Vector4(-3,122,139,-5),Vector4(69,147,158,0),
 			Vector4(193,152,161,0),Vector4(259,137,144,4),Vector4(299,83,98,8),
 			Vector4(308,64,80,9)], [SLATE,NAVY,INK,NAVY,SLATE,NAVY])
@@ -327,14 +360,14 @@ func _helmet():
 	for i in 3:
 		_plate(Vector3(0,106+24*i,165),0.,61+i*15,10,7,CYAN if i == 2 else INK)
 	for s: float in [-1.,1.]:
-		_flight = Vector2(.49,s*1.46)
+		_flight = Vector2(.462,s*1.46)
 		_plate(Vector3(133*s,131,13),s*PI*.5,113,167,35,ICE,.11*s,.61)
 		_plate(Vector3(159*s,143,18),s*PI*.5,82,104,21,INK,.11*s)
 		_plate(Vector3(179*s,145,18),s*PI*.5,18,61,4,GOLD,.11*s)
 		_plate(Vector3(85*s,34,-109),PI-.71*s,88,115,34,ICE,-.38*s,.55)
 		_plate(Vector3(96*s,38,-134),PI-.71*s,12,58,8,SLATE,-.38*s)
 	# A single wraparound optic, with a bright narrow core set in blue glass.
-	_flight = Vector2(.575,PI)
+	_flight = Vector2(.497,PI)
 	_loft([Vector4(67,144,165,-10), Vector4(81,156,172,-10),
 			Vector4(182,156,172,-10),Vector4(200,149,164,-10)],[SLATE,GLASS,TITANIUM],0.,2.87,PI)
 	_loft([Vector4(107,156,173,-14),Vector4(119,160,174,-14),Vector4(148,160,174,-14),

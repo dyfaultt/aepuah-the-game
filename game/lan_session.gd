@@ -10,7 +10,7 @@ signal snapshot_received(data:Dictionary)
 const PORT:=28404
 const Controls=preload("res://lan_input.gd")
 const CAPACITY:=4
-const PROTOCOL:=4
+const PROTOCOL:=5
 const TIMEOUT_MS:=9000
 const JOIN_ERROR:="Can't reach that room. Check the host address, UDP 28404 and your game version."
 

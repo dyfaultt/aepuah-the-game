@@ -44,27 +44,32 @@ func sync(d:Dictionary):
 	var v=actor.vibe
 	if v==null:return
 	title=v.cue
-	var night:=smoothstep(.0,.43,actor.ult_age)*smoothstep(.0,.57,actor.ult)
-	intro=actor.ult_age<1. and actor.ult>0.
-	age=actor.ult_age if intro else v.cue_age
+	var suit=v.suit
+	var progress:float=suit.age/suit.ACTIVATE
+	intro=suit.active and progress<1.08
+	age=progress if intro else v.cue_age
 	var punch:=0.
 	var color:=CYAN
+	# Keep the optic and the pilot clear. The screen treatment falls away
+	# on takeoff so there is no persistent tint while aiming.
+	var flare:=smoothstep(.69,.76,progress)*(1.-smoothstep(.77,.99,progress))
+	var grade:=smoothstep(.0,.26,progress)*(1.-smoothstep(.71,1.04,progress))
 	if intro:
-		punch=.82*(1.-smoothstep(.04,.43,age))
+		punch=.63*(1.-smoothstep(.04,.29,age))+.8*flare
 	elif CARDS.has(title):
 		punch=float(CARDS[title][3])*(1.-smoothstep(.018,.35,age))
 		color=CARDS[title][2]
-	if (night>0. or punch>0.) and d.gear.trip<=0. and d.gear.nightmare<=0.:
+	if (grade>0. or punch>0.) and d.gear.trip<=0. and d.gear.nightmare<=0.:
 		screen.show()
 		screen.material.set_shader_parameter("impact",punch)
-		screen.material.set_shader_parameter("shift",night)
+		screen.material.set_shader_parameter("shift",grade)
 		screen.material.set_shader_parameter("accent",color)
 		screen.material.set_shader_parameter("t",d.elapsed)
-	visible=intro or (age<.94 and CARDS.has(title) and not v.typing and actor.ult_age>=3.)
+	visible=intro or (age<.94 and CARDS.has(title) and not v.typing)
 	if visible:queue_redraw()
 
 func _draw():
-	if intro:_night()
+	if intro:_overdrive()
 	else:_caption()
 
 # Lettering and ink shadows share the same baseline while the plates and
@@ -105,23 +110,28 @@ func _star(at:Vector2,r:float,c:Color):
 		rays.append(at+v*Vector2(.7,1.)*r*(.2 if j%2 else 1.))
 	if r>.05:draw_colored_polygon(rays,c)
 
-func _night():
-	var arrive:=smoothstep(.086,.257,age)
-	var leave:=smoothstep(.765,.933,age)
-	var fade:=smoothstep(.098,.19,age)*(1.-smoothstep(.78,.88,age))
+func _overdrive():
+	# Stagger the two title plates. On the visor snap the upper label
+	# confirms the boot while the lower stripe throws a highlight.
+	var arrive:=smoothstep(.02,.17,age)
+	var slam:=smoothstep(.135,.25,age)
+	var leave:=smoothstep(.93,1.06,age)
+	var fade:=arrive*(1.-leave)
 	if fade<=0.:return
-	position=Vector2(1038.+(1.-arrive)*524.-leave*380.-13.*age,141.)
-	rotation=-.075
-	scale=Vector2.ONE*(1.+.055*sin(PI*arrive)+.04*age)
-	var offset:=97.*(1.-arrive)
-	_slash(Vector2(-297.-offset,47.),530.,6.,Color(CYAN,fade))
-	_slash(Vector2(-334.+offset,57.),276.,2.,Color(PAPER,fade))
-	_slash(Vector2(64.,-66.),286.,3.,Color(AMBER,fade))
-	_tag("DYLAN M    /    ULTIMATE",Vector2(-121.,-78.),CYAN,fade,20)
-	_letters("NIGHT",Vector2(-150.-offset,-5.),105,272.,PAPER,AMBER,fade,offset*.47)
-	_letters("SHIFT",Vector2(153.+offset,-5.),105,285.,GOLD,CYAN,fade,offset*.72)
-	_star(Vector2(321,-48),26.*sin(PI*smoothstep(.13,.87,age)),Color(PAPER,fade))
-	_star(Vector2(299,-73),9.,Color(GOLD,fade))
+	var flare:=sin(PI*smoothstep(.68,.86,age))
+	position=Vector2(1054.+(1.-arrive)*133.+leave*81.,202.-12.*age)
+	rotation=-.077
+	scale=Vector2.ONE*(.91+.035*sin(PI*slam)+.064*flare)
+	var offset:=126.*(1.-arrive)
+	var lower:=91.*(1.-slam)
+	_slash(Vector2(-133.-offset,68.),294.,6.,Color(CYAN,fade))
+	_slash(Vector2(-157.+offset,78.),138.+flare*174.,3.,Color(PAPER,fade))
+	var ready:=age>=.735
+	_tag("SUCCESS" if ready else "AGENT ORCHESTRATION",Vector2(-6.,-95.),LIME if ready else CYAN,fade,18)
+	_letters("CODEX",Vector2(-32.-offset,-43.),76,196.,PAPER,AMBER,fade,offset*.14)
+	_letters("OVERDRIVE",Vector2(9.+lower,26.),79,344.,GOLD,CYAN,fade*slam,lower*.17)
+	_star(Vector2(143,-45),17.*slam+14.*flare,Color(PAPER,fade))
+	_star(Vector2(124,-68),7.*slam,Color(GOLD,fade))
 
 func _caption():
 	var row:Array=CARDS[title]

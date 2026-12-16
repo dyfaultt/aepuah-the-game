@@ -10,8 +10,7 @@ const CYAN := Color("65d7ff")
 const GOLD := Color("ffe434")
 const ALERT := Color("ff7288")
 const TINT := [ORANGE,CYAN,GOLD]
-const COMMANDS := ["shield","seek","attack","flight"]
-const BRIEF := ["Intercept","Fetch","Infect","Pursue"]
+const COMMANDS := ["shield","seek","attack"]
 const CLAUDE := preload("res://companions/claude.svg")
 var quick:=preload("res://hacks_hud.gd").new()
 var drive:=preload("res://codex_hud.gd").new()
@@ -46,12 +45,11 @@ func glyph(h,i:int,x:float,y:float,w:float):
 			h.draw_polyline(PackedVector2Array([Vector2(-10,-6),Vector2(-4,0),Vector2(-10,6)]),INK,3.4,true)
 			h.draw_line(Vector2(-1,6),Vector2(9,6),INK,3.4,true)
 		2:
-			h.draw_circle(Vector2(-3,1),17,GOLD,true,-1,true)
-			h.draw_circle(Vector2(4,-5),15,Color("452368"),true,-1,true)
-			for n in 2:
-				var pt:=Vector2(9,-5) if n==0 else Vector2(17,-16)
-				var r:=7. if n==0 else 3.5
-				h.draw_colored_polygon(PackedVector2Array([pt+Vector2.UP*r,pt+Vector2(1.5,-1.5),pt+Vector2.RIGHT*r,pt+Vector2(1.5,1.5),pt+Vector2.DOWN*r,pt+Vector2(-1.5,1.5),pt+Vector2.LEFT*r,pt-Vector2.ONE*1.5]),WHITE)
+			# Split delta wings surrounding the core of the suit.
+			for side in [-1.,1.]:
+				h.draw_colored_polygon(PackedVector2Array([Vector2(0,-20),Vector2(22*side,10),Vector2(6*side,5),Vector2(0,-7)]),GOLD)
+				h.draw_line(Vector2(8*side,10),Vector2(4*side,19),CYAN,3.,true)
+			h.draw_circle(Vector2(0,5),4,WHITE)
 	h.draw_set_transform(Vector2.ZERO)
 
 func roster(h):
@@ -59,7 +57,7 @@ func roster(h):
 	h._keycap("KEY X" if h.pad else "X",83,477,54 if h.pad else 39,CYAN)
 	_text(h,">",120,477,20,WHITE)
 	for i in COMMANDS.size():
-		_text(h,COMMANDS[i],147+i*86,477,17,CMD_TINT[i])
+		_text(h,COMMANDS[i],160+i*112,477,17,CMD_TINT[i])
 
 # One five-part meter per power instead of another health panel. The
 # ability cooldown keeps running behind the KO countdown.
@@ -81,12 +79,7 @@ func slot_label(h,a,i:int,x:float)->String:
 			h.draw_line(center-Vector2(3,0),center+Vector2(3,0),glow,2.)
 			h.draw_line(center-Vector2(0,3),center+Vector2(0,3),glow,2.)
 		if respawn>0.:return "%.1fs"%respawn
-		if i==1 and v.suit.active:
-			if a.silence>0.:return "LOCK"
-			if v.suit.age<v.suit.ACTIVATE:return "SYNC"
-			if v.suit.volleys==0:return "OUT"
-			return "%.1fs"%v.suit.reload if v.suit.reload>0. else ""
-		if i==1 and a.ult>0.:return "AUTO"
+		if i==0 and v.suit.lift.target:return "HELD"
 		if i==1 and v.hacks.selecting:return "PICK"
 		if i==1 and a.cds[1]>0.:return ""
 		if not v.available(i):return "BUSY"
@@ -100,7 +93,8 @@ func draw(h,a):
 	if v.suit.active:
 		_opened=-1.
 		drive.draw(h,a)
-		if v._carrying and v._courier<2:_incoming(h,a)
+		quick.draw(h,a)
+		if v._carrying:_incoming(h,a)
 		return
 	var t:float=h.data.elapsed
 	if not v.typing:quick.draw(h,a)
@@ -110,12 +104,8 @@ func draw(h,a):
 	else:
 		_opened=-1.
 		_status(h,a)
-		if v._carrying and v._courier<2:_incoming(h,a)
-	if a.ult<=0.:_basic_readout(h,a)
-	if a.ult>0.:
-		_ultimate(h,a)
-	elif a.ult_age>=8. and a.ult_age<10.:
-		_debrief(h,a.ult_age-8.)
+		if v._carrying:_incoming(h,a)
+	_basic_readout(h,a)
 
 # Show the next basic even during recovery. Q/F cooldowns don't take an
 # agent out of the string, only an assignment or a knockout does.
@@ -186,9 +176,6 @@ func _icon(h,i:int,p:Vector2,col:Color):
 		2:
 			for dx in [-7.,1.]:
 				h.draw_polyline(PackedVector2Array([Vector2(dx,-7),Vector2(dx+6,0),Vector2(dx,7)]),col,2.6,true)
-		3:
-			h.draw_polyline(PackedVector2Array([Vector2(-10,6),Vector2(0,-10),Vector2(10,6),Vector2(0,2),Vector2(-10,6)]),col,2.,true)
-			h.draw_line(Vector2(0,6),Vector2(0,10),col,2.)
 	h.draw_set_transform(Vector2.ZERO)
 
 # Register pressed keys against the match clock, independent of render rate.
@@ -198,7 +185,7 @@ var _previous := ""
 var _pulse_at := -2.
 var _error_at := -2.
 var _error := ""
-const CMD_TINT := [ORANGE,GOLD,CYAN,Color("5fffc9")]
+const CMD_TINT := [ORANGE,GOLD,CYAN]
 const AQUA := Color("49fff2")
 const VIOLET := Color("ac79ff")
 
@@ -230,7 +217,7 @@ func _terminal(h,v,age:float):
 	# A CRT line opens into a clipped shell. Keystrokes skip the unfolding
 	# so fast players can always see the prompt they are editing.
 	var boot:=1. if s else smoothstep(0.,.17,age)
-	var extent:=52.+282.*boot
+	var extent:=52.+248.*boot
 	var w:=414.
 	h._poly([x+6,y+8,x+w+6,y+8,x+w+6,y+extent-16,x+w-18,y+extent+8,x+6,y+extent+8],Color(INK,.68))
 	h._poly([x,y,x+w,y,x+w,y+extent-24,x+w-24,y+extent,x,y+extent],Color(INK,.965))
@@ -297,21 +284,18 @@ func _terminal(h,v,age:float):
 		var help:="Block 1 hit · up to %d s"%v.ARMOR_TIME
 		if i==1:help="Fetch nearest loot · %d m"%v.SEEK_RANGE
 		if i==2:help="Nearest · %d × %d dmg · %d m"%[v.ATTACK_TICKS,v.ATTACK_DAMAGE,v.ATTACK_RANGE]
-		if i==3:
-			help="Codex suit · 12 s · F to fire"
-			if v.suit.cooldown>0.:blocked="Recharging · %d s"%ceili(v.suit.cooldown)
 		h._copy(blocked if blocked else help,dx+159,at,16,INK if selected else DIM if blocked else WHITE,false,222)
 	if boot<1.:return
-	h.draw_line(Vector2(x+13,y+270),Vector2(x+397,y+270),Color("364962"),1.)
+	h.draw_line(Vector2(x+13,y+236),Vector2(x+397,y+236),Color("364962"),1.)
 	if _error:
-		h._copy(_error,x+24,y+299,17,ALERT,false,344)
+		h._copy(_error,x+24,y+265,17,ALERT,false,344)
 	else:
-		h._keycap("ESC",x+45,y+299,51,DIM)
-		h._copy("Close",x+81,y+299,16,DIM)
-		h._keycap("ENTER",x+276,y+299,77,tint if complete else WHITE)
-		h._copy("Run",x+321,y+299,16,tint if complete else WHITE)
+		h._keycap("ESC",x+45,y+265,51,DIM)
+		h._copy("Close",x+81,y+265,16,DIM)
+		h._keycap("ENTER",x+276,y+265,77,tint if complete else WHITE)
+		h._copy("Run",x+321,y+265,16,tint if complete else WHITE)
 	if age<.46:
-		var scan:=y+43.+smoothstep(.13,.46,age)*287.
+		var scan:=y+43.+smoothstep(.13,.46,age)*253.
 		h.draw_rect(Rect2(x+4,scan-18,401,18),Color(tint,.055))
 		h.draw_rect(Rect2(x+4,scan,401,1),Color(tint,.29))
 
@@ -347,86 +331,3 @@ func _incoming(h,a):
 	h._type(a.arena.LOOT.title(v._box.id),x+12.,y+8.,17,WHITE,158.)
 
 # The portrait cuts away as the two symbols take up their stations.
-func _ultimate(h,a):
-	var age:float=a.ult_age
-	if age<1.:return
-	if age<3.47:
-		var t:=age-1.
-		var leave:=smoothstep(2.09,2.47,t)
-		var entry:=smoothstep(0.,.18,t)
-		var y:=61.-(1.-entry+leave)*102.
-		var fade:=entry-leave
-		var pop:=sin(PI*smoothstep(.335,.615,t))
-		var ok:=t>.335
-		# The two flanks extend from the command line under the success stamp.
-		for j in 2:
-			var sign_x:=float(j*2-1)
-			var tint:=ORANGE if j==0 else CYAN
-			var wing:=entry*(1.-leave)
-			var end:=720.+sign_x*249.
-			for k in 3:
-				var w:=(98.-22.*k)*wing
-				if w<1.:continue
-				var x:=end+(5.+k*4.)*sign_x
-				h._bar(minf(x,x+sign_x*w),y-11.+k*10,w,5.,Color(tint,fade*(1.-k*.18)),4.)
-		h._bar(463,y-27,514,60,Color(INK,fade),18.)
-		h._bar(471,y+27,486,4,Color(GOLD if ok else CYAN,fade),4.)
-		var s:="AGENT ORCHESTRATION:"
-		_text(h,s.left(floori(t*60.))+("" if ok else "_"),493,y,22,Color(WHITE,fade),268)
-		if ok:
-			h._bar(780,y-22,182,45,Color(h.MINT,fade),12.)
-			h._type("SUCCESS",870,y-1.,roundi(30.+9.*pop),Color(INK,fade),148.,true,0,.19,-.055*pop)
-		# Show which jobs are still running, including mid-intro KOs.
-		var slide:=1.-smoothstep(.33,.58,t)+leave
-		var x:=roundf(1189.+slide*297.)
-		h._bar(x-18,252,230,162,Color(INK,.93),15.)
-		h._bar(x-8,238,221,37,CYAN,11.)
-		h._type("SUBAGENTS",x+12,256,20,INK,157)
-		var active:=0
-		for hp in a.vibe.p.sub_hp:
-			if hp>0.:active+=1
-		h._type("%02d"%active,x+168,256,20,INK,38)
-		for i in 4:
-			var elapsed:=t-.49-.155*i
-			if elapsed<0.:break
-			var line_y:=292.+i*32.
-			var show_hp:bool=a.vibe.p.sub_hp[i]>0.
-			var tint:=ORANGE if i<2 else CYAN
-			var enter:=1.-smoothstep(0.,.14,elapsed)
-			_text(h,BRIEF[i],x+14.+enter*36.,line_y,18,Color(WHITE if show_hp else DIM,1.-enter))
-			var center:=Vector2(x+162.,line_y)
-			if show_hp:
-				h.draw_polyline(PackedVector2Array([center+Vector2(-5,0),center+Vector2(0,5),center+Vector2(9,-6)]),tint,3.+enter*2.,true)
-			else:h.draw_line(center-Vector2(7,0),center+Vector2(7,0),ALERT,3.)
-	# A live four-way health display and running clock for the chair.
-	var dx:=-339.*(1.-smoothstep(1.,1.17,age))
-	h._bar(25+dx,629,328,43,INK,10.)
-	h._bar(25+dx,629,134,43,GOLD,10.)
-	h._type("NIGHT SHIFT",43+dx,650,18,INK,98.)
-	for i in mini(4,a.vibe.p.sub_hp.size()):
-		var hp:float=a.vibe.p.sub_hp[i]
-		var px:=172.+dx+31.*i
-		h._bar(px,645.,27.,11.,BASE,3.)
-		if hp>.01:h._bar(px,645.,27.*hp/12.,11.,ORANGE if i<2 else CYAN,3.)
-		else:h.draw_line(Vector2(px+7.,656.),Vector2(px+20.,645.),ALERT,2.,true)
-	h._type("%.1f"%a.ult,316.+dx,650.,18,GOLD,37.,true)
-	h.draw_rect(Rect2(152.+dx,667.,189.*a.ult/8.,3.),GOLD)
-
-func _debrief(h,age:float):
-	var progress:=smoothstep(0.,.24,age)-smoothstep(1.76,2.,age)
-	var x:=roundf(1045.+(1.-progress)*426.)
-	var pop:=1.-smoothstep(.49,.78,age)
-	var y:=roundf(256.+9.*(1.-progress))
-	h._bar(x-1.,y-5.,365.,131.,INK,17.)
-	h._bar(x-6.,y-10.,363.,131.,Color("162342"),17.)
-	h.draw_texture_rect(h.dot_tile,Rect2(x+252.,y+1.,82.,110.),true,Color(CYAN,.13))
-	h._bar(x-11.,y-19.,303.,41.,AQUA,12.)
-	h._bar(x+293.,y-19.,21.,41.,AQUA,11.)
-	h._type("ALL TASKS COMPLETED",x+14.,y+1.,23,INK,255)
-	# Single numerical roll-up, then a stamped punchline.
-	var n:=smoothstep(.08,.54,age)
-	_text(h,"%d files changed"%roundi(47*n),x+20.,y+43.,16,DIM)
-	_text(h,("3,842" if n==1. else str(roundi(3842*n)))+" lines added",x+20.,y+65.,16,DIM)
-	if age>.49:
-		var size:=roundi(24.+pop*6.)
-		h._type("0 LINES WRITTEN BY YOU",x+166.,y+94.,size,GOLD,298.,true,4,.20,-.045-.07*pop)

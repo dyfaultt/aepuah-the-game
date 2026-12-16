@@ -162,7 +162,7 @@ func guest_effects(g,replica):
 	packet[Replica.POSE]=Replica.POSES.find("run")
 	packet[Replica.FRACTION]=0.
 	replica.receive(a,packet)
-	expect(agents[0].visible and agents[1].visible and not agents[2].visible,"guest keeps exactly the two permanent agents after recovery")
+	expect(agents.filter(func(agent):return agent.visible).size()==2,"guest keeps exactly the two permanent agents after recovery")
 	a.model.gait.plant=0
 	a.model._landing=0.
 	a.velocity=Vector3.FORWARD*5.
@@ -286,10 +286,6 @@ func vibe_controls(g,m):
 	expect(a.position.is_equal_approx(start+Vector3.RIGHT*5.) and v.visuals.blink_age==0.,"short blink snaps to the endpoint and shows portals")
 	a.cds[1]=34.
 	a.levels[1]=2
-	a.ult=6.
-	a.ult_age=2.
-	v.p.sub_hp.assign([12.,0.,8.,11.])
-	v.p.sub_pos[3]=a.position+Vector3.RIGHT*4.
 	state=m.replica.capture(a)
 	a.ult=0.
 	a.ult_age=0.
@@ -299,8 +295,6 @@ func vibe_controls(g,m):
 	m.replica.receive(a,state)
 	m.replica.render(a,Replica.INTERVAL)
 	expect(a.cds[0]==9. and a.cds[1]==34. and a.levels[1]==2,"replica receives cooldowns and Quick Hacks rank")
-	expect(a.model.vibe_chair and v.visuals.turret.visible,"guest Night Shift has throne and turret")
-	expect(v.p.sub_hp[2]==8. and v.p.sub_pos[3].is_equal_approx(a.position+Vector3.RIGHT*4.) and not v.visuals.agents[3].visible,"guest subagent HP, position and KO")
 
 func gamepad(m,button:int):
 	var e:=InputEventJoypadButton.new()
@@ -377,25 +371,30 @@ func overdrive_controls(g,m):
 	a.ult=0.
 	a.levels[1]=1
 	a.cds[1]=0.
-	a.vibe.suit.cooldown=.7
+	a.charge=100.
 	var denied:=terminal_packet(g,m,"flight")
 	m.controls(3,denied)
 	m._drive(a,d,1./60.)
 	var reply:PackedFloat32Array=m.replica.capture(a)
 	a.vibe.error=""
 	m.replica.receive(a,reply)
-	expect(a.vibe.typing and a.vibe.error=="Suit cooling down" and not a.vibe.suit.active,"flight reports its own cooldown while F is ready")
+	expect(a.vibe.typing and a.vibe.error=="Try shield, seek or attack" and not a.vibe.suit.active and a.charge==100.,"guest cannot equip the suit by typing flight")
 	a.vibe.cancel_input()
-	a.vibe.suit.cooldown=0.
-	a.cds[1]=3.
-	var request:=terminal_packet(g,m,"flight")
-	m.controls(3,request)
-	m._drive(a,d,1./60.)
+	a.charge=70.
+	press(m,KEY_R)
+	send_controls(g,m)
 	var suit=a.vibe.suit
-	expect(suit.active and suit.overhealth==30. and suit.volleys==3 and a.cds[1]==3.,"flight works independently of Quick Hacks cooldown")
+	expect(not suit.active and a.charge==70.,"R requires full charge on the host")
+	a.charge=100.
+	a.cds[1]=3.
+	press(m,KEY_R)
+	var request:PackedFloat32Array=send_controls(g,m)
+	expect(suit.active and suit.overhealth==30. and suit.volleys==3 and a.cds[1]==3. and a.charge==0.,"R spends the meter while Quick Hacks cools down")
 	g.lan.hosting=false
 	press(m,KEY_X)
 	expect(not a.vibe.typing,"guest never opens the laptop during flight")
+	g.pitch=.37
+	g.cam.rotation.x=-.12
 	var motion:PackedFloat32Array=m.local.sample(g,1./60.,true)
 	g.lan.hosting=true
 	motion[4]=Controls.PAD|Controls.DESCEND|Controls.RUN
@@ -403,6 +402,7 @@ func overdrive_controls(g,m):
 	m.controls(3,motion)
 	m._drive(a,d,1./60.)
 	expect(a.vibe.notice=="Suit active" and not a.vibe.typing,"host declines the prompt while suited")
+	expect(is_equal_approx(suit.pitch,g.pitch),"pilot aim ignores the suit-up orbit")
 	expect(a.suit_down and d.pad and a.want_run and a.dodge==0. and a.dash_buffer==0.,"gamepad descent keeps sprint and suppresses dash")
 	m.age=d.last_seen+.5
 	m._drive(a,d,1./60.)
@@ -417,12 +417,56 @@ func overdrive_controls(g,m):
 	expect(suit.active and suit.overhealth==30. and a.vibe.notice=="Suit active","guest restores suit and host notice")
 	m.controls(3,request)
 	m._drive(a,d,1./60.)
-	expect(suit.volleys==3 and d.pressed==0,"replayed flight never launches a second action")
+	expect(suit.volleys==3 and d.pressed==0,"replayed R never launches a volley")
 	for seconds in [49.,50.,99.,100.,151.]:
 		g.elapsed=seconds
 		m._rank_hacks()
 		var rank:=1 if seconds<50. else 2 if seconds<100. else 3
 		expect(a.levels[1]==rank and suit.max_overhealth==30.,"rank %d at %d seconds leaves active suit unchanged"%[rank,seconds])
+
+	# E only carries once, even when the same reliable packet is seen twice.
+	var b=g.fighters[1]
+	b.position=a.position+Vector3.FORWARD*2.
+	b.invul=0.
+	press(m,KEY_E)
+	send_controls(g,m)
+	expect(not suit.lift.target,"no pickup during assembly")
+	a.casting=0.
+	suit.age=suit.ACTIVATE+.2
+	suit.left=suit.duration-suit.age
+	a.ult=suit.left
+	var ready:PackedFloat32Array=m.replica.capture(a)
+	g.lan.hosting=false
+	m.replica.receive(a,ready)
+	expect(suit.lift.candidate()==b,"guest sees the host's grab prompt")
+	g.lan.hosting=true
+	press(m,KEY_E)
+	var pickup:PackedFloat32Array=send_controls(g,m)
+	expect(suit.lift.target==b and b.carried_by==a,"E grabs the nearby rival")
+	m.controls(3,pickup)
+	m._drive(a,d,1./60.)
+	expect(suit.lift.target==b,"duplicate grab cannot immediately drop")
+	var carried:PackedFloat32Array=m.replica.capture(a)
+	suit.lift.sync_passenger(null)
+	m.replica.receive(a,carried)
+	expect(suit.lift.target==b and b.carried_by==a,"passenger identity restored on guest")
+	var victim=m.drivers[1]
+	victim.last_seen=m.age
+	victim.pressed=Controls.FIRST|Controls.STRIKE
+	m._drive(b,victim,1./60.)
+	expect(victim.pressed==0 and b.hitting<=0. and b.cds[0]==0.,"suspended input cannot leak after release")
+	gamepad(m,JOY_BUTTON_X)
+	send_controls(g,m)
+	expect(not suit.lift.target and not b.carried_by,"controller X releases the passenger")
+	var released:PackedFloat32Array=m.replica.capture(a)
+	g.lan.hosting=false
+	m.replica.receive(a,released)
+	expect(not suit.lift.candidate(),"guest cannot see a re-grab prompt during protection")
+	g.lan.hosting=true
+	suit.lift.sync_passenger(b)
+	m.age=d.last_seen+.5
+	m._drive(a,d,1./60.)
+	expect(not suit.lift.target and not b.carried_by,"lost controls release both fighters")
 
 func guest_air_moves(g,replica):
 	var a=g.fighters[0]
@@ -480,14 +524,14 @@ func separate_controls(g):
 	# Pressure buttons must not decode as commands, or vice versa.
 	var input:=Controls.new()
 	var driver:=Controls.Driver.new()
-	input.pressed=Controls.PUSH_DOWN|Controls.PUSH_UP|Controls.PUSH_CANCEL
+	input.pressed=Controls.PUSH_DOWN|Controls.PUSH_UP|Controls.PUSH_CANCEL|Controls.GRAB
 	var push:=input.pressed
 	driver.accept(input.sample(g,1./60.,false),0.)
 	expect(driver.pressed==push and driver.terminal.is_empty(),"stall edges never queue a laptop task")
 	driver.stop()
 	var op=Controls.Operation
-	input._ops.assign([op.OPEN,op.FLIGHT,op.INVALID,op.CRASH])
+	input._ops.assign([op.OPEN,op.ATTACK,op.CRASH,op.INVALID])
 	driver.accept(input.sample(g,1./60.,false),0.)
-	expect(driver.pressed==0 and driver.terminal==[op.OPEN,op.FLIGHT,op.INVALID],"three commands keep their order and never push the gauge")
+	expect(driver.pressed==0 and driver.terminal==[op.OPEN,op.ATTACK,op.CRASH],"three commands keep their order and never push the gauge")
 	driver.accept(input.sample(g,1./60.,false),0.)
-	expect(driver.pressed==0 and driver.terminal.back()==op.CRASH and driver.terminal.size()==4,"hack choice held for next reliable sample")
+	expect(driver.pressed==0 and driver.terminal.back()==op.INVALID and driver.terminal.size()==4,"fourth command held for next reliable sample")

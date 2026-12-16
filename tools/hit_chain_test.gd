@@ -116,8 +116,10 @@ func defenses():
 	pair(3)
 	p.defend(true)
 	step(16)
-	check(t.vibe.p.flight(),"bot equips suit")
-	step(55)
+	t.charge=100.
+	t.cast(2)
+	check(t.vibe.suit.active,"bot equips suit")
+	step(100)
 	check(t.vibe.suit.active and p.hp==100.,"equipping the suit does no damage")
 	step(60)
 	check(t.vibe.suit.volleys==2 and p.guard and p.hp<100. and p.hp>97.,"bot launches and guard reduces volley damage")

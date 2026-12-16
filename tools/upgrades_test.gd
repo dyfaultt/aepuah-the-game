@@ -83,7 +83,9 @@ func start(kind:int,lv:int):
 		expect(rows.size()==(3 if kind==3 and slot==1 else 2) and not POWERS.NAMES[kind][slot].is_empty(),"upgrade card data")
 		for key in rows:
 			var row=rows[key]
-			expect(row.size()==4 and row[1]!=row[2] and row[2]!=row[3],"distinct values "+key)
+			if kind==3 and slot==2 and key=="Flight":
+				expect(row==["s",12,12,12],"flight time stays fixed at every rank")
+			else:expect(row.size()==4 and row[1]!=row[2] and row[2]!=row[3],"distinct values "+key)
 			near(hero.power(slot,key),row[lv],key)
 			expect(POWERS.format_stat(row,lv)==str(row[lv])+row[0],"display units "+key)
 	if lv>1:
@@ -271,39 +273,18 @@ func dylan_m():
 		near(hero.hp-60.,amount if option==1 else 0.,"healing for option %d"%option)
 		expect(rival.hit_chain.hits==0,"hack cannot start a combo")
 	position_target(8.)
-	expect(p.flight() and p.busy(),"flight command during hack cooldown")
-	near(suit.overhealth,30.,"rank-independent bonus health")
-	near(suit.duration-suit.ACTIVATE-suit.RELEASE,12.,"fixed piloting time")
-	step(60)
-	hero.cast(1)
-	expect(suit.volleys==2,"F fires in flight")
-	step(roundi(suit.duration*60.)-60)
+	ultimate(1.5+12.+.45)
+	expect(suit.active and not p.busy(),"suit and Quick Hacks have independent resources")
+	near(suit.overhealth,24.+6.*level,"bonus health scales with Overdrive")
+	near(suit.remaining(),12.,"fixed piloting time")
+	step(91)
+	hero.cast(2)
+	expect(suit.volleys==2,"R fires in flight")
+	step(roundi(suit.duration*60.)-91)
 	near(rival.hp,82.,"same volley damage at each level")
 	expect(not p.busy() and not suit.active and suit.overhealth==0.,"release removes temporary health")
-	near(suit.cooldown,45.,"flight cooldown starts on release")
+	expect(hero.charge<100. and hero.ult==0.,"Overdrive needs a fresh meter")
 	expect(rival.hit_chain.hits==0,"missiles cannot start a combo")
-	position_target(8.)
-	ultimate(8.)
-	expect(p.sub_hp==[12.,12.,12.,12.],"four projections at full health")
-	# Isolate the turret. Other helpers have independent clocks and health.
-	for slot in range(2,6):hero.vibe.damage(slot,12.)
-	var shots:=ceili(60.*hero.ULT_CAST_TIME)
-	step(shots)
-	near(100.-rival.hp,3.+level,"first turret shot")
-	var interval:float=[1.,.9,.8][level-1]
-	var gap:=roundi(interval*60.)
-	step(gap-1)
-	near(100.-rival.hp,3.+level,"no early turret recast")
-	step(1)
-	near(100.-rival.hp,2.*(3.+level),"turret fires on cooldown")
-	expect(p.sub_hp==[0.,0.,0.,0.],"subagents stay knocked out")
-	hero.walk=Vector3.RIGHT
-	var chair_start:Vector3=hero.position
-	step(16)
-	expect(hero.ult>0. and hero.position.x>chair_start.x+.25,"drive chair without ending automation")
-	hero.walk=Vector3.ZERO
-	step(480-shots-gap-16+1)
-	expect(hero.ult<=0. and not p.busy(),"turret retires at eight seconds")
 
 func run():
 	seed(7597)

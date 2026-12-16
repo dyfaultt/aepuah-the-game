@@ -172,7 +172,7 @@ func draw(h):
 	h._bar(24,135,279,33,h.INK,8)
 	h._keycap("RIGHT" if pad else "T",62 if pad else 53,151,54 if pad else 36,h.LIGHT)
 	h._type("FAR" if distant else "CLOSE",98 if pad else 86,151,16,h.LIGHT,64)
-	h._keycap("X" if pad else "P",196,151,32,accent)
+	h._keycap("X" if pad and not (d.kind==3 and d.ult>0.) else "P",196,151,32,accent)
 	h._type("RESET",227,151,16,h.LIGHT,65)
 	if best or d.stats.damage>0.:
 		h._bar(24,171,272,31,Color(h.INK,.91),8)

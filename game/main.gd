@@ -776,8 +776,8 @@ func start_swing():
 	if not web_seeking:player.cast(0)
 
 func look_pitch(value:float)->float:
-	if first_person:return clampf(value,-1.42,1.42)
-	var flight:bool=player.gear.flight.on or (player.vibe and player.vibe.suit.active)
+	if first_person or (player.vibe and player.vibe.suit.active):return clampf(value,-1.42,1.42)
+	var flight:bool=player.gear.flight.on
 	return clampf(value,-1.31 if flight else -.92,1.05 if player.kind==0 and not flight else .5)
 
 func _dash():
@@ -855,6 +855,9 @@ func _input(e):
 	if e is InputEventKey:k=e.physical_keycode;pad=false
 	elif e is InputEventJoypadButton:b=e.button_index;pad=true
 	else:return
+	if mode=="game" and player.vibe and player.vibe.suit.active and (k==KEY_E or b==JOY_BUTTON_X):
+		player.vibe.suit.lift.toggle()
+		return
 	if mode=="game" and combo_practice and combo_practice.input(self,k,b):return
 	if mode=="game" and swing_practice and (k==KEY_P or b==JOY_BUTTON_X):
 		swing_practice.begin(self)
@@ -966,6 +969,7 @@ func drive(dt):
 	player.facing=Vector3.FORWARD.rotated(Vector3.UP,yaw)
 	player.walk=_movement()
 	player.mantle.held=key(KEY_SPACE)>0. or (mode=="game" and Input.is_joy_button_pressed(0,JOY_BUTTON_A))
+	if player.vibe:player.vibe.suit.pitch=pitch
 	player.suit_down=key(KEY_CTRL)>0. or (mode=="game" and Input.is_joy_button_pressed(0,JOY_BUTTON_B))
 	player.want_run=key(KEY_SHIFT)>0. or Input.is_joy_button_pressed(0,JOY_BUTTON_LEFT_STICK)
 	# Match a gentle left-stick tilt without reducing ordinary traversal speed.
@@ -1002,11 +1006,7 @@ func camera_step(dt):
 	var tilt=maxf(-1.48,pitch-.118*combat_view*(1.-flow)-.062*clampf(player.position.y,0.,2.)-.19*air_view*(1.-flow))
 	if player.kind==1:tilt=minf(1.48,tilt+.12*wind+.14*fling)
 	var desk:float=player.vibe.framing if player.vibe else 0.
-	var chair:float=smoothstep(.0,.52,player.ult_age)*smoothstep(.0,.43,player.ult) if player.vibe else 0.
-	var reveal:=chair*smoothstep(.29,1.1,player.ult_age)*(1.-smoothstep(2.14,3.14,player.ult_age))
-	if player.vibe:
-		tilt=lerpf(tilt,-.28,desk)-chair*.081
-		tilt=lerpf(tilt,.04,reveal*.67)
+	if player.vibe:tilt=lerpf(tilt,-.28,desk)
 	# Sweep around the helmet as the plates lock. Keep gameplay yaw
 	# untouched, including when the player starts steering during assembly.
 	var suit=player.vibe.suit if player.vibe else null
@@ -1017,12 +1017,12 @@ func camera_step(dt):
 	var bank:=0.
 	if suit and suit.active:
 		powered=smoothstep(0.,.45,suit.age)*smoothstep(0.,suit.RELEASE,suit.left)
-		pan=powered*(1.-smoothstep(.61,1.39,suit.age))
+		pan=powered*(1.-smoothstep(1.06,suit.ACTIVATE,suit.age))
 		thrust=powered*smoothstep(4.,15.,player.flat(player.velocity).length())
 		shot=powered*(1.-smoothstep(.0,.34,suit.salvo_age))
 		bank=-.045*thrust*clampf(player.velocity.dot(right)/15.,-1.,1.)
-		tilt=lerpf(tilt+.12*powered,.037,pan)
-	var orbit:=2.69*pan
+		tilt=lerpf(lerpf(tilt,pitch,powered),.056,pan)
+	var orbit:=2.39*pan
 	var look=Vector3.FORWARD.rotated(Vector3.RIGHT,tilt).rotated(Vector3.UP,yaw+orbit)
 	var pivot=player.position+Vector3.UP*(camera_height()-.51*air_view*(1.-flow))
 	if player.twister and player.twister.flight_time==0.:
@@ -1030,11 +1030,14 @@ func camera_step(dt):
 	var retreat=maxf(air_view,combat_view)
 	var back:float=CAMERA_BACK+wind*2.25+.64*combat_view+1.34*air_view*(1.-flow)+1.36*swing_view+.63*rush
 	if player.vibe:
-		# Preserve the aim vector and leave the ground visible below the jets.
-		back+=.35+.63*chair-.48*desk-.48*reveal
-		pivot.y+=.176*chair-.08*reveal-.31*desk
-		back=lerpf(back,3.16,pan)
-		pivot.y=lerpf(pivot.y,player.position.y+.99,pan)
+		back=lerpf(back+.35-.48*desk,5.2+.55*thrust,powered)
+		pivot.y=lerpf(pivot.y-.31*desk,player.position.y+1.18,powered)
+		back=lerpf(back,3.03,pan)
+		pivot.y=lerpf(pivot.y,player.position.y+1.02,pan)
+		# Keep the chase camera above the street without displacing the
+		# aim line when the pilot looks straight up after takeoff.
+		if look.y>.01 and powered>0.:
+			back=lerpf(back,minf(back,maxf(1.05,(pivot.y-.4)/look.y)),powered)
 	var end=pivot-look*back+right.rotated(Vector3.UP,orbit)*(CAMERA_SIDE-.16*retreat-.22*flow-.77*desk)*(1.-pan)
 	if dj:
 		end+=dylan_view.drift+look*dylan_view.hit
@@ -1063,7 +1066,7 @@ func camera_step(dt):
 		if v.cue=="blink":
 			var jolt:=1.-smoothstep(.02,.31,v.cue_age)
 			lens+=jolt*15.
-		lens+=chair*4.2-2.8*desk
+		lens-=2.8*desk
 		lens=lerpf(lens,55.+9.*thrust-11.*pan+4.*shot,powered)
 	cam.fov=lerpf(cam.fov,lens,1. if dt<=0 else 1.-exp(-dt*9.))
 	if flash>.1:cam.position+=Vector3(sin(local_clock*88.),cos(local_clock*69.),0)*.06*flash
@@ -1269,7 +1272,6 @@ func duel(a,target,distance:float)->bool:
 		if a.hitting<=0 or randf()<.46:a.strike()
 	if distance<1.55:
 		a.walk=a.facing.rotated(Vector3.UP,a.angle_bias*1.82)*.65 if distance>1.3 else -a.facing*.53
-		if a.kind==3 and a.ult>0:a.walk=Vector3.ZERO
 		return true
 	return false
 
@@ -1289,8 +1291,7 @@ func steer(a,goal:Vector3,distance:float,fight:bool,urgent:bool):
 	a.walk=(dir.normalized()+separation).normalized()
 	a.facing=a.walk
 	a.want_run=urgent or (fight and distance>5. and a.stamina>26.)
-	if a.stamina<12. or a.kind==3 and a.ult>0:a.want_run=false
-	if a.kind==3 and a.ult>0:a.walk=Vector3.ZERO
+	if a.stamina<12.:a.want_run=false
 
 func route_direction(a,goal:Vector3,direct:Vector3)->Vector3:
 	# Share a path search budget between bots. Follow successive points on

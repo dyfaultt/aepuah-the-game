@@ -274,20 +274,6 @@ func begin():
 			send(KEY_3)
 			expect(p.vibe.hacks.effect==3 and p.cds[1]==18.,"Crash selected")
 		await frames(110)
-		if p.vibe:
-			var suit=p.vibe.suit
-			send(KEY_X)
-			for letter in "FLIGHT":
-				send(letter.unicode_at(0))
-				send(letter.unicode_at(0),false)
-			send(KEY_ENTER)
-			await frames(60)
-			expect(suit.flying and suit.overhealth>0.,"flight prompt launches while Quick Hacks recharges")
-			send(KEY_F,false)
-			send(KEY_F)
-			expect(suit.volleys==2 and suit.missiles.size()==3,"F recast fires")
-			await frames(ceili(suit.left*60.)+1)
-			expect(not suit.active and suit.cooldown>44.,"flight resolves before Night Shift")
 		if i==1:
 			var target=g.fighters[4]
 			target.position=p.position+p.facing*7.
@@ -298,6 +284,12 @@ func begin():
 		expect(p.ult>0,"Ultimate %d"%i)
 		await frames(110)
 		expect(p.ult>0,"Ultimate in progress")
+		if p.vibe:
+			var suit=p.vibe.suit
+			expect(suit.piloting() and suit.overhealth>0.,"R launches during the hack cooldown")
+			send(KEY_R,false)
+			send(KEY_R)
+			expect(suit.volleys==2 and suit.missiles.size()==3,"R recast fires")
 		if i==1:expect(g.fighters[4].twister!=null,"R lifted the aimed rival")
 		send(KEY_ESCAPE)
 		expect(g.mode=="pause","Paused")

@@ -64,11 +64,14 @@ func key(down: bool, pad := false):
 	game.survey = true
 
 func overdrive():
-	expect(powers.flight(), "flight prompt starts suit")
+	dylan.charge = 100.
+	dylan.cast(2)
 	var suit = dylan.vibe.suit
-	expect(suit.active and not dylan.vibe.available(1) and dylan.cds[1] == 0., "Codex committed before cooldown")
+	expect(suit.active and dylan.charge == 0. and dylan.stats.ultimates == 1, "Overdrive spends ultimate charge")
+	expect(dylan.vibe.available(1) and dylan.cds[1] == 0., "Quick Hacks has independent cooldown")
 	expect(not suit.fire() and suit.volleys == 3, "no volley during assembly")
-	step(hz)
+	step(roundi(hz * suit.ACTIVATE))
+	expect(suit.piloting() and is_equal_approx(suit.remaining(), 12.), "twelve usable seconds after assembly")
 	expect(suit.flying and dylan.position.y > BASE.y + .8, "automatic lift")
 
 func physical(code: int, down: bool):
@@ -221,18 +224,9 @@ func ranges():
 		iggy.position = dylan.position + line * 38.12
 		expect(not suit.fire() and suit.volleys == 3 and suit.reload == 0., "no charge consumed beyond 38 m")
 		iggy.position = dylan.position + line * 37.88
-		expect(suit.target() == iggy and suit.fire(), "F%d locks just inside 38 m" % level)
+		expect(suit.target() == iggy and suit.fire(), "R with hack level %d locks just inside 38 m" % level)
 		step(roundi(1.5 * hz))
 		expect(iggy.hp == 82., "outer-range volley arrives before reload")
-	setup()
-	dylan.charge = 100.
-	iggy.position = dylan.position + line * 24.12
-	dylan.cast(2)
-	step(hz)
-	expect(dylan.ult > 0. and iggy.hp == 100., "Night Shift ignores opponents beyond 24 m")
-	iggy.position = dylan.position + line * 23.88
-	step(hz)
-	expect(iggy.hp < 100., "Night Shift reacquires a rival entering 24 m")
 
 func prompt_attack():
 	for distance in [7., 64.88]:
@@ -314,28 +308,35 @@ func prompt_seek():
 			"a blocked return releases the item at its original location")
 	box.used = true
 
-func night_seek():
-	setup()
-	var box: Dictionary = game.place_pickup(BASE, "protein", 1)
-	place_loot(box, 34.12)
-	dylan.charge = 100.
-	dylan.cast(2)
-	step(hz)
-	expect(dylan.ult > 0. and powers.sub_pos[1].distance_to(dylan.position) < 3.,
-			"Night Shift's courier ignores loot beyond 34 m")
-	place_loot(box, 33.88)
-	var origin: Vector3 = box.at
-	step(2 * hz)
-	expect(box.get("moving", false) and box.node.position != origin, "Night Shift fetches just inside 34 m")
-	var other: Dictionary = game.place_pickup(BASE, "protein", 1)
-	place_loot(other, 6.)
-	expect(not dylan.vibe.seek(0), "one courier per fighter even when a second pickup is available")
-	dylan.vibe.damage(3, 12.)
-	step(1)
-	expect(box.at == origin and box.node.position == origin and game.available(dylan, box, false),
-			"fetch subagent knockout restores the original pickup")
-	box.used = true
-	other.used = true
+func aim_flight():
+	for yaw: float in [0., 1.1, -2.4]:
+		setup()
+		overdrive()
+		var s = dylan.vibe.suit
+		game.yaw = yaw
+		game.pitch = .86
+		physical(KEY_W, true)
+		game.drive(1. / hz)
+		step(hz)
+		game.camera_step(0.)
+		var forward := Vector3.FORWARD.rotated(Vector3.RIGHT, game.pitch).rotated(Vector3.UP, yaw)
+		expect(dylan.velocity.normalized().dot(forward) > .999, "W follows camera pitch and yaw")
+		expect((-game.cam.global_basis.z).dot(forward) > .999, "chase camera and thrust align")
+		physical(KEY_W, false)
+		game.drive(1. / hz)
+		step(hz)
+		expect(dylan.velocity.is_zero_approx(), "release all controls to hover")
+		dylan.walk = -dylan.facing
+		step(roundi(.4 * hz))
+		expect(dylan.velocity.normalized().dot(-forward) > .999, "S reverses flight")
+		dylan.walk = dylan.facing.cross(Vector3.UP)
+		step(roundi(.4 * hz))
+		expect(is_zero_approx(dylan.velocity.y), "strafe keeps altitude")
+		dylan.walk = dylan.facing
+		s.pitch = -.78
+		step(roundi(.3 * hz))
+		expect(dylan.velocity.y < -6., "aim down and W to descend")
+	game.pitch = 0.
 
 func quick_hacks():
 	setup()
@@ -439,17 +440,19 @@ func quick_hacks():
 	dylan.cast(1)
 	expect(h.selecting and h.select(3), "reopen at eighteen seconds")
 	step(hz)
-	expect(h.target == null and is_equal_approx(dylan.cds[1], 17.) and powers.flight(), "flight is independent of F cooldown")
-	step(hz)
-	dylan.cast(1)
-	expect(dylan.vibe.suit.volleys == 2 and is_equal_approx(dylan.cds[1], 16.), "F fires in flight without changing hack cooldown")
+	dylan.charge = 100.
+	dylan.cast(2)
+	expect(h.target == null and is_equal_approx(dylan.cds[1], 17.) and dylan.vibe.suit.active, "R independent of F cooldown")
+	step(hz * 2)
+	dylan.cast(2)
+	expect(dylan.vibe.suit.volleys == 2 and is_equal_approx(dylan.cds[1], 15.), "R fires without changing hack cooldown")
 
 func suit_flight():
 	setup()
 	overdrive()
 	var suit = dylan.vibe.suit
 	dylan.levels[1] = 3
-	expect(is_equal_approx(suit.duration, 13.2) and suit.max_overhealth == 30., "upgrades do not extend the current flight")
+	expect(is_equal_approx(suit.duration, 13.95) and suit.max_overhealth == 30., "upgrades do not extend the current flight")
 	dylan.mantle.held = true
 	dylan.walk = Vector3.RIGHT
 	step(hz)
@@ -472,21 +475,24 @@ func suit_flight():
 	expect(dylan.hp == 92. and suit.overhealth == 0., "only excess damage affects base health")
 	dylan.strike()
 	expect(is_equal_approx(dylan.attack_damage, dylan.MOVES.STRINGS[3][0][5] * 1.35), "35% stronger basic attack")
-	step(roundi(8.2 * hz) - 1)
-	expect(suit.active and dylan.cds[1] == 0., "cooldown waits for release")
+	step(roundi(suit.remaining() * hz) - 1)
+	expect(suit.piloting() and suit.active, "flight still controlled on the last frame")
 	step(1)
-	expect(not powers.busy() and dylan.vibe.available(1) and suit.cooldown == 45. and dylan.cds[1] == 0., "45 second cooldown after twelve seconds plus transitions")
-	expect(not powers.flight(), "cooldown blocks flight reactivation")
+	expect(not suit.piloting() and suit.active, "twelve seconds then automatic shutdown")
+	step(ceili(suit.RELEASE * hz))
+	expect(not suit.active and dylan.vibe.available(1) and dylan.ult == 0. and dylan.cds[1] == 0., "no extra cooldown")
+	dylan.cast(2)
+	expect(not suit.active, "empty ultimate meter blocks reactivation")
 	dylan.cast(1)
-	expect(dylan.vibe.hacks.selecting and not suit.active, "Quick Hacks works while flight recharges")
+	expect(dylan.vibe.hacks.selecting and not suit.active, "Quick Hacks works after landing")
 
 func missiles():
 	setup()
 	overdrive()
 	var suit = dylan.vibe.suit
-	key(true, true)
-	key(false, true)
-	expect(suit.missiles.size() == 3 and suit.volleys == 2, "RB recasts a three-missile volley")
+	physical(KEY_R, true)
+	physical(KEY_R, false)
+	expect(suit.missiles.size() == 3 and suit.volleys == 2, "R recasts a three-missile volley")
 	iggy.walk = Vector3.RIGHT
 	step(hz)
 	iggy.walk = Vector3.ZERO
@@ -530,25 +536,27 @@ func missiles():
 func cancellation():
 	setup()
 	dylan.vibe.damage(1, 25.)
-	expect(not powers.flight(), "knocked-out Codex rejects flight")
+	dylan.charge = 100.
+	dylan.cast(2)
+	expect(not dylan.vibe.suit.active and dylan.charge == 100., "offline Codex rejects flight without wasting charge")
 	dylan.cast(1)
 	expect(not powers.busy() and dylan.cds[1] == 0., "Codex must be online to assemble")
 	setup()
 	overdrive()
 	var suit = dylan.vibe.suit
 	dylan.vibe.damage(1, 25.)
-	expect(suit.active and dylan.vibe.hp[1] == 25., "integrated agent has no separate hitbox")
-	dylan.cast(1)
+	expect(suit.active and dylan.vibe.hp[1] == 0., "losing Codex mid-flight disables hacks without losing flight")
+	dylan.cast(2)
 	iggy.die(null)
 	step(1)
 	expect(suit.missiles.is_empty() and suit.active, "target loss clears only the volley")
 	setup()
 	overdrive()
-	dylan.cast(1)
+	dylan.cast(2)
 	dylan.die(null)
 	expect(not powers.busy() and suit.overhealth == 0. and suit.missiles.is_empty() and iggy.hp == 100., "death clears armor and live missiles")
 	setup()
-	expect(not suit.flying and not suit.active and suit.cooldown == 0. and dylan.cds[1] == 0., "clean retry")
+	expect(not suit.flying and not suit.active and dylan.cds[1] == 0., "clean retry")
 
 func run():
 	seed(433)
@@ -580,7 +588,7 @@ func run():
 		ranges()
 		prompt_attack()
 		prompt_seek()
-		night_seek()
+		aim_flight()
 		quick_hacks()
 		suit_flight()
 		missiles()

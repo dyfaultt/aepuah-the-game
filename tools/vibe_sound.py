@@ -143,8 +143,8 @@ c.impact(.29, 1.07, 62)
 c.add(.302, .19, 226, .27, 108, fm=.4)
 c.save(.1)
 
-# Night Shift. The existing power attack covers frame zero. Two magnetic
-# latches close as the throne forms at .45 s, then its lift settles at 1.15 s.
+# Codex Overdrive. The existing power attack covers frame zero. Two magnetic
+# latches meet at .45 s, then the visor flashes at 1.15 s.
 c = Clip("boot", 2.50)
 for side in (-1, 1):
     c.add(.04, .416, 480, .67, 3700, side*.8, side*.12, .395, .28, air=True)
@@ -159,7 +159,7 @@ c.impact(.448, 1.08, 55.)
 c.add(.455, .74, 117., .43, 55., attack=.03, fm=.33)
 c.add(.455, .74, 234., .31, 110., attack=.04, fm=.47)
 # A whirring rotor climbs a fifth. Its harmonics peel outward in stereo
-# as the chair rises. The brightness grows but leaves space for the voices.
+# as the suit assembles. The brightness grows but leaves space for the voices.
 for i in range(round(.73*RATE)):
     t = i/RATE
     u = t/.73

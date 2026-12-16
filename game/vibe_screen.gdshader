@@ -31,7 +31,7 @@ void fragment() {
 		rgb += mix(accent.rgb,vec3(1.),seed)*front*beam*amount*1.12;
 	}
 	if (shift>.0) {
-		// Night Shift changes the local grade only. Protect the bright,
+		// The suit-up changes the local grade only. Protect the bright,
 		// saturated agents and combat tells against the indigo shadows.
 		float luma = dot(rgb,vec3(.299,.587,.114));
 		vec3 violet = vec3(.065,.035,.22);
@@ -40,7 +40,7 @@ void fragment() {
 		night = mix(night,rgb,.9*smoothstep(.44,.81,energy)*smoothstep(.58,.94,max(rgb.r,rgb.b)));
 		night *= 1.-.34*edge;
 		night += edge*edge*mix(vec3(.155,.013,.26),vec3(.01,.15,.265),UV.x);
-		rgb = mix(rgb,night,shift*(.79+.21*edge));
+		rgb = mix(rgb,night,shift*(.46+.46*edge));
 	}
 	COLOR = vec4(rgb,1.);
 }

@@ -26,6 +26,7 @@ var watching:=0
 var order:=PackedInt32Array()
 var _last_alive:=4
 var _suit_online:=false
+var _passenger
 var _hack_menu:=false
 var _web_down:=false
 var _web_time:=0.
@@ -92,6 +93,7 @@ func _leave_stall():
 
 func close():
 	_leave_stall()
+	if g.fighters.size()==4:g.fighters[3].vibe.suit.lift.reset()
 	replica.clear()
 	for camera in cameras:
 		if camera!=g.cam:camera.queue_free()
@@ -234,11 +236,13 @@ func _host_step(dt:float):
 		g.alive=4-order.size()
 		if g.alive<=1:_finish()
 	var suited:bool=g.fighters[3].vibe.suit.active
+	var passenger=g.fighters[3].vibe.suit.lift.target
 	var choosing:bool=g.fighters[3].vibe.hacks.selecting
 	var important:bool=suited!=_suit_online or finished or g.alive!=_last_alive or g.frame_index==1 or (counting and countdown<=0.)
-	important=important or choosing!=_hack_menu or (was_occupied and not occupied())
+	important=important or passenger!=_passenger or choosing!=_hack_menu or (was_occupied and not occupied())
 	if important or g.frame_index%2==0:
 		_suit_online=suited
+		_passenger=passenger
 		_hack_menu=choosing
 		var fighters:=[]
 		for a in g.fighters:fighters.append(replica.capture(a))
@@ -284,7 +288,17 @@ func _rank_hacks():
 func _drive(a,d,dt:float):
 	if age-d.last_seen>.4:
 		d.stop()
-		if a.vibe and a.vibe.hacks.selecting:a.vibe.hacks.cancel()
+		if a.vibe:
+			a.vibe.hacks.cancel()
+			a.vibe.suit.lift.interrupt()
+	if a.carried_by:
+		# Discard input edges while suspended, including a pending web release.
+		d.stop()
+		if a.kind==0 and _web_down:cancel_web()
+		a.walk=Vector3.ZERO
+		a.want_run=false
+		a.mantle.held=false
+		return
 	a.suit_down=false
 	if d.drive_prompt(a):return
 	a.facing=Vector3.FORWARD.rotated(Vector3.UP,d.yaw)
@@ -292,6 +306,7 @@ func _drive(a,d,dt:float):
 	a.want_run=bool(d.held&Controls.RUN)
 	a.mantle.held=bool(d.held&Controls.CLIMB)
 	var suited:bool=a.vibe!=null and a.vibe.suit.active
+	if a.vibe:a.vibe.suit.pitch=d.pitch
 	a.suit_down=suited and bool(d.held&Controls.DESCEND)
 	a.defend(bool(d.held&Controls.GUARD) or bool(d.pressed&Controls.GUARD_DOWN))
 	if a!=g.player:
@@ -315,6 +330,7 @@ func _drive(a,d,dt:float):
 	if a.kind==0:_web(a,p,bool(d.held&Controls.WEB),dt)
 	elif p&Controls.FIRST:d.cast_q(a)
 	if a.vibe and a.vibe.hacks.selecting:return
+	if suited and p&Controls.GRAB:a.vibe.suit.lift.toggle()
 	if p&Controls.SECOND:a.cast(1)
 	if p&Controls.ULTIMATE:a.cast(2)
 
@@ -394,6 +410,7 @@ func hud(data:Dictionary):
 	data.goal=g.zone
 	var cast=g.fighters[1].heel_cast
 	data.banner="TWISTER!   DODGE ON LANDING" if cast and cast.target==g.player else ""
+	if g.player.carried_by:data.banner="AIRLIFT   /   CARRIED BY DYLAN M"
 	if not data.banner and g.kind==3 and g.player.levels[1]>1:
 		var rank:int=g.player.levels[1]
 		if g.elapsed-(rank-1)*HACK_RANK_SECONDS<2.:data.banner="QUICK HACKS   /   LEVEL %d"%rank

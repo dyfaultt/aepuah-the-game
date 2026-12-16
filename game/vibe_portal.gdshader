@@ -1,4 +1,4 @@
-// Open-centred transfer gates, the Night Shift dial and the hard stop glyph.
+// Open-centred transfer gates, the launch dial and the hard stop glyph.
 // Everything is in metres in the world. Occluders and targets still win depth.
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;

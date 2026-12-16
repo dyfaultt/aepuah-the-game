@@ -9,12 +9,12 @@ const WEB:=16
 const PAD:=32
 const DESCEND:=64
 # Motion bits 7..19 hold a Q heading sampled on press. The action word
-# keeps eleven combat/stall buttons plus three ordered commands.
+# keeps twelve combat/stall buttons plus three ordered commands.
 # All packed integers fit exactly into the existing float32 datagram.
 const ANGLES:=4096
-enum Operation { OPEN=1, CLOSE, SHIELD, SEEK, ATTACK, FLIGHT, INVALID,
+enum Operation { OPEN=1, CLOSE, SHIELD, SEEK, ATTACK, INVALID,
 	CANCEL_HACK, SIPHON, CORRUPT, CRASH }
-const COMMANDS:=["shield","seek","attack","flight"]
+const COMMANDS:=["shield","seek","attack"]
 const JUMP:=1
 const DASH:=2
 const STRIKE:=4
@@ -26,7 +26,8 @@ const GUARD_DOWN:=128
 const PUSH_DOWN:=256
 const PUSH_UP:=512
 const PUSH_CANCEL:=1024
-const ACTION_BITS:=11
+const GRAB:=2048
+const ACTION_BITS:=12
 const ACTION_MASK:=(1<<ACTION_BITS)-1
 const OP_BITS:=4
 const OP_MASK:=(1<<OP_BITS)-1
@@ -154,8 +155,8 @@ func hack_event(v,e:InputEvent)->bool:
 	else:
 		if e is InputEventKey:
 			var key:int=e.physical_keycode if e.physical_keycode else e.keycode
-			return key in [KEY_X,KEY_F,KEY_R,KEY_G]
-		return e is InputEventJoypadButton and e.button_index==JOY_BUTTON_RIGHT_SHOULDER
+			return key in [KEY_E,KEY_X,KEY_F,KEY_R,KEY_G]
+		return e is InputEventJoypadButton and e.button_index in [JOY_BUTTON_X,JOY_BUTTON_RIGHT_SHOULDER]
 	v.a.arena.pad=e is InputEventJoypadButton
 	return true
 
@@ -269,6 +270,7 @@ func event(g,e):
 		else:last_shift=now
 	if k==KEY_F or b==JOY_BUTTON_RIGHT_SHOULDER:pressed|=SECOND
 	if k==KEY_R:pressed|=ULTIMATE
+	if (k==KEY_E or b==JOY_BUTTON_X) and g.player.vibe and g.player.vibe.suit.active:pressed|=GRAB
 
 func sample(g,dt:float,enabled:bool)->PackedFloat32Array:
 	serial+=1
@@ -290,7 +292,9 @@ func sample(g,dt:float,enabled:bool)->PackedFloat32Array:
 	var offset:Vector3=g.cam.position-g.player.position
 	var flags:=held | (PAD if g.pad else 0) | (_heading << 7)
 	_heading=0
-	var packet:=PackedFloat32Array([walk.x,walk.z,g.yaw,g.cam.rotation.x,flags,serial,
+	# Pilot from the player's aim, independent of the suit-up orbit or camera shake.
+	var pitch:float=g.pitch if g.player.vibe else g.cam.rotation.x
+	var packet:=PackedFloat32Array([walk.x,walk.z,g.yaw,pitch,flags,serial,
 		offset.x,offset.y,offset.z,g.cam.rotation.y,g.cam.fov])
 	# Send both guard edges reliably. A quick tap can begin and end between
 	# physics frames, or both packets can reach the host in the same poll.

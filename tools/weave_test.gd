@@ -114,8 +114,8 @@ func full_string(kind:int,slot:int,pad:bool):
 	if kind==3 and slot==2:
 		step(75)
 		attack(pad,false)
-		expect(p.model.prior=="command" and p.model.vibe_chair and p.model.position.y>.2,label+" hovering chair after prompt")
-		expect(not p.queued and p.hitting<=0. and p.sequence==1 and p.ult>0.,label+" hand off to agents")
+		expect(p.model.overdrive==p.vibe.armor and p.vibe.suit.active,label+" armor assembles after combo")
+		expect(not p.queued and p.hitting<=0. and p.sequence==1 and p.ult>0.,label+" assembly ends the queued chain")
 		return
 	if kind==0 and slot==0:
 		step(12)
@@ -275,7 +275,7 @@ func successive():
 	expect(p.vibe.hacks.effect==3 and p.sequence==2 and p.hitting>0. and p.combo==2,"Crash resumes the queued third beat")
 	step(90)
 	p.cast(2)
-	expect(p.stats.casts==3 and p.ult>0. and p.hitting<=0.,"Night Shift can start after the combo")
+	expect(p.stats.casts==3 and p.ult>0. and p.hitting<=0.,"Overdrive can start after the combo")
 	start(0)
 	p.begin_beat(3)
 	p.cast(2)

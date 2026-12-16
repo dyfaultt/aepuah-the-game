@@ -1,15 +1,12 @@
 extends RefCounted
 ## The host simulates the suit. Guests draw the same paths from snapshots,
 ## without running target selection, movement or damage for the missiles.
-const DURATION := 12.
-const OVERHEALTH := 30.
-const ACTIVATE := .75
+const ACTIVATE := 1.5
 const RELEASE := .45
 const RANGE := 38.
 const RELOAD := 1.6
-const COOLDOWN := 45.
 const VOLLEYS := 3
-const CEILING := 16.
+const CEILING := 32.
 const CRUISE := 10.
 const BOOST := 15.
 const DAMAGE := 6.
@@ -39,7 +36,8 @@ var overhealth := 0.
 var max_overhealth := 0.
 var volleys := 0
 var reload := 0.
-var cooldown := 0.
+var pitch := 0.
+var lift
 var missiles: Array[Bolt] = []
 var _ceiling := CEILING
 var _auto_fire := 0.
@@ -49,8 +47,10 @@ var _impacts: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 
 func _init(fighter):
 	actor = fighter
+	lift = preload("res://airlift.gd").new(actor)
 
 func _disarm():
+	lift.reset()
 	active = false
 	age = 0.
 	duration = 0.
@@ -64,20 +64,20 @@ func _disarm():
 
 func reset():
 	_disarm()
-	cooldown = 0.
+	pitch = 0.
 	_remote = false
 	missiles.clear()
 	_impacts.fill(Vector3.ZERO)
 	for glyph in _glyphs: glyph.hide()
 
 func start() -> bool:
-	if active or not actor.active() or cooldown > 0. or actor.ult > 0.: return false
-	if not actor.vibe.available(1) or actor.gear.flight.on or actor.item_busy(): return false
+	if not actor.active() or actor.ult > 0. or not actor.vibe.can_start_ultimate(): return false
+	if actor.item_busy(): return false
 	reset()
 	active = true
-	duration = ACTIVATE + DURATION + RELEASE
+	duration = ACTIVATE + actor.power(2, "Flight") + RELEASE
 	left = duration
-	max_overhealth = OVERHEALTH
+	max_overhealth = actor.power(2, "Overhealth")
 	overhealth = max_overhealth
 	volleys = VOLLEYS
 	_auto_fire = ACTIVATE + .25
@@ -94,16 +94,17 @@ func _bot() -> bool:
 	return not actor.human or actor.arena.autoplay
 
 func update(dt: float):
-	cooldown = maxf(0., cooldown - dt)
-	if cooldown < .00001: cooldown = 0.
 	if active:
 		age += dt
 		left = maxf(0., duration - age)
+		actor.ult = left
+		actor.ult_age = age
+		lift.update(dt)
 		reload = maxf(0., reload - dt)
 		salvo_age += dt
 		if left <= .00001:
 			_disarm()
-			cooldown = COOLDOWN
+			actor.ult = 0.
 		elif _bot() and volleys > 0 and reload <= .00001 and age >= _auto_fire:
 			_auto_fire = age + .25
 			fire()
@@ -113,44 +114,57 @@ func update(dt: float):
 		var bolt := missiles[i]
 		if not _advance(bolt, dt): missiles.remove_at(i)
 
+func piloting() -> bool:
+	return active and age + .00001 >= ACTIVATE and left > RELEASE + .00001
+
+func remaining() -> float:
+	return clampf(left - RELEASE, 0., maxf(0., duration - ACTIVATE - RELEASE))
+
 func motion(dt: float):
 	var a = actor
-	var v: Vector3 = a.velocity
-	var bot := _bot()
-	var steer: bool = a.stun <= 0. and a.gear.frozen <= 0.
-	var lift := 0.
-	var speed := 0.
-	if steer:
+	if a.stun > 0. or a.gear.frozen > 0.:
+		a.velocity.y -= dt * 23.
+		if a.hit_chain.linked: a.hit_chain.follow_air(a, dt)
+		flying = not a.is_on_floor()
+		return
+	var desired := Vector3.ZERO
+	if age + .00001 < ACTIVATE:
+		# Hold the pilot in frame until the last shells seal, then lift
+		# the real capsule before the twelve seconds of control begin.
+		desired.y = 6.4 * sin(PI * smoothstep(.94, ACTIVATE, age))
+	elif left <= RELEASE + .00001:
+		desired.y = -6. * smoothstep(0., RELEASE, RELEASE - left)
+	else:
+		var bot := _bot()
 		var boost: bool = (a.want_run or bot) and not a.guard and a.hitting <= 0.
-		speed = (BOOST if boost else CRUISE) * a.gear.stats
+		var speed: float = (BOOST if boost else CRUISE) * a.gear.stats
 		if a.guard: speed *= .44
 		if a.hitting > 0.: speed *= .64
-		speed *= smoothstep(.12, ACTIVATE, age)
-		if age < ACTIVATE:
-			lift = 3.6 * sin(PI * smoothstep(.16, ACTIVATE, age))
-		elif left < RELEASE:
-			lift = -6. * smoothstep(0., RELEASE, RELEASE - left)
-		elif bot:
-			# Bots stay in melee reach and land after expending their charges.
-			if volleys == 0: lift = -4.
-		else:
-			lift = 8. * (float(a.mantle.held) - float(a.suit_down))
-		# Brake near the top and hover on release. Body collision still owns
-		# ceilings, landing and horizontal movement in narrow spaces.
-		lift = minf(lift, 8. * maxf(0., _ceiling - a.position.y))
-		v.y = move_toward(v.y, lift, dt * 62.)
-	else:
-		v.y -= dt * 23.
-	var horizontal := Vector3(v.x, 0., v.z).move_toward(a.walk * speed, dt * 62.)
-	a.velocity = Vector3(horizontal.x, v.y, horizontal.z)
-	if not steer and a.hit_chain.linked: a.hit_chain.follow_air(a, dt)
-	flying = not a.is_on_floor() or v.y > .02
+		# Tilt just the forward component of the camera-relative input.
+		# This preserves analog speed, lateral strafing and diagonal aim.
+		var forward: Vector3 = a.flat(a.facing).normalized()
+		var right := forward.cross(Vector3.UP)
+		var climb := int(a.mantle.held) - int(a.suit_down)
+		var angle := 0. if bot or climb else clampf(pitch, -1.48, 1.48)
+		var aim := forward * cos(angle) + Vector3.UP * sin(angle)
+		desired = (aim * a.walk.dot(forward) + right * a.walk.dot(right)) * speed
+		if climb: desired.y = 8. * climb
+		if bot and volleys == 0: desired.y = -4.
+	desired.y = minf(desired.y, 8. * maxf(0., _ceiling - a.position.y))
+	# Brake faster than we accelerate. Let go to park in midair, including
+	# after a steep climb. Collision resolution stays in move_and_slide.
+	var velocity: Vector3 = a.velocity
+	var planar := Vector3(desired.x, 0., desired.z)
+	var horizontal := Vector3(velocity.x, 0., velocity.z).move_toward(planar, dt * (96. if planar.is_zero_approx() else 69.))
+	var vertical := move_toward(velocity.y, desired.y, dt * (96. if is_zero_approx(desired.y) else 69.))
+	a.velocity = Vector3(horizontal.x, vertical, horizontal.z)
+	flying = not a.is_on_floor() or vertical > .02
 
 func target():
 	return actor.vibe.nearest(RANGE, false, false, true)
 
 func fire() -> bool:
-	if not active or age + .00001 < ACTIVATE or left <= RELEASE or reload > .00001: return false
+	if not piloting() or reload > .00001 or actor.vibe.hacks.selecting: return false
 	if volleys <= 0:
 		if not _bot(): actor.vibe.say("Missiles depleted", .66)
 		return false
@@ -260,7 +274,7 @@ func capture(data: PackedFloat32Array):
 	data.append_array(PackedFloat32Array([float(active), age, duration, float(flying),
 		salvo_age, overhealth, max_overhealth, volleys, reload]))
 	data.resize(offset + SNAPSHOT_SIZE)
-	data[offset + SNAPSHOT_SIZE - 1] = cooldown
+	data[offset + SNAPSHOT_SIZE - 1] = lift.target.number if is_instance_valid(lift.target) else -1
 	for i in COUNT:
 		var p: Vector3 = _impacts[i]
 		if p == Vector3.ZERO: continue
@@ -278,8 +292,10 @@ func capture(data: PackedFloat32Array):
 		data[k + 4] = bolt.pos.z
 
 func receive(data: PackedFloat32Array, offset: int):
-	cooldown = data[offset + SNAPSHOT_SIZE - 1]
+	var passenger := int(data[offset + SNAPSHOT_SIZE - 1])
 	var equipped := data[offset] >= .5
+	var roster: Array = actor.arena.fighters
+	lift.sync_passenger(roster[passenger] if equipped and passenger >= 0 and passenger < roster.size() else null)
 	if not equipped and not active and missiles.is_empty(): return
 	var fresh := equipped and (not active or age > data[offset + 1] or volleys != int(data[offset + 7]))
 	if fresh:

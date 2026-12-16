@@ -51,7 +51,7 @@ Use **core rules** as the default for ordinary changes. A request to tune damage
 ### What counts toward the limit
 
 - **Count the available actions.** A contextual branch belongs to the original slot when it shares that slot's input, identity and upgrade choice. Dylan J's tap grapple has its own short timer, while holding the same button spends web starts. Both are part of Web Swing.
-- **Dylan M trades safety for delegation.** He must stand still and type `shield`, `seek`, `attack` or `flight` while the fight continues. Damage interrupts entry. Each active assistant recovers 2.5 HP per second up to 25 HP. A knockout takes the assistant offline for five seconds before a full reboot. Outside Overdrive, each basic checks availability as it starts. One free assistant preserves each attack’s full reach (4.55 / 4.96 / 6.20 / 6.55 m) but deals 70% damage. With both busy or offline, the HUD shows **WEAK MELEE** and Dylan switches to 1.8–2.1 m laptop swings. Prompt Engineering has no chapter upgrade. Only the `flight` command activates Overdrive. Quick Hacks and Overdrive have separate cooldowns and both require a free Codex.
+- **Dylan M trades safety for delegation.** He must stand still and type `shield`, `seek` or `attack` while the fight continues. Damage interrupts entry. Each active assistant recovers 2.5 HP per second up to 25 HP. A knockout takes the assistant offline for five seconds before a full reboot. Outside Overdrive, each basic checks availability as it starts. One free assistant preserves each attack’s full reach (4.55 / 4.96 / 6.20 / 6.55 m) but deals 70% damage. With both busy or offline, the HUD shows **WEAK MELEE** and Dylan switches to 1.8–2.1 m laptop swings. Prompt Engineering has no chapter upgrade. Quick Hacks and Overdrive both need Codex free at activation. The F cooldown and the R meter are independent.
 - **Count basic moves separately from impacts.** An area attack can hit several rivals. A pet can hit after its owner misses. An ability can land between beats. None creates a fifth basic attack.
 - **Keep ordinary movement and defense available to every playable character.** Walking, sprinting, jumping, mantling, rolling, air dashing, guarding and parrying are shared systems. Dylan J’s Double Jump passive extends the shared jump input without taking a power or equipment slot.
 - **Keep equipment in the inventory.** A cape uses the shared active-item input. A pet, passive, heal, timed effect or summoned helper occupies its existing category. Giving a hero a permanent independent cast through an item key would change the kit even if the HUD still displayed three power cards.
@@ -90,13 +90,15 @@ Use [rival.gd](game/rival.gd) for action state, [target_read.gd](game/target_rea
 
 An attacker owns an animation sequence. Each defender owns a separate [hit chain](game/hit_chain.gd). Only a qualifying contact can refresh the defender's response window. The current attacker can spend one manual damaging power extension. A third fighter can damage the defender without taking over that window. Automatic helpers, pets and repeated cloud ticks cannot keep the chain open.
 
-Cut & Paste can hit a rival at both ends of a short blink. Count at most one contact toward the chain for that rival. Quick Hacks, Overdrive missiles, Prompt Engineering and Night Shift grant no extensions.
+Cut & Paste can hit a rival at both ends of a short blink. Count at most one contact toward the chain for that rival. Quick Hacks, Overdrive missiles, grabs and Prompt Engineering grant no extensions.
 
 **[Quick Hacks](docs/CHARACTERS.md#quick-hacks)** gives Dylan 4 s to choose an effect while moving. F / RB locks onto the nearest visible rival within 38 m, excluding summons. Siphon steals up to 12 / 15 / 18 HP, capped by damage dealt. Corrupt deals six hits of 6 / 7 / 8 damage at one-second intervals, starting after 1 s. Crash deals 24 / 28 / 32 damage immediately. Choose with 1, 2 or 3 on the keyboard or left, up or right on the D-pad. Esc / B cancels. The 18 s cooldown starts when Dylan chooses a hack.
 
-**[Codex Overdrive](docs/CHARACTERS.md#codex-overdrive) gives Dylan a burst of aerial mobility.** With Codex free, the `flight` prompt assembles the suit in 0.75 s. The pilot gets 12 s of flight and 30 temporary HP at every level. Basic attacks deal 135% damage. Space climbs, Ctrl descends and Shift boosts. Releasing the vertical controls holds altitude.
+**[Codex Overdrive](docs/CHARACTERS.md#codex-overdrive)** uses the full ultimate meter. With Codex free, R / LT assembles the suit over 1.5 s. The flight clock starts after assembly, giving 12 s of control at every rank. The suit grants 30 / 36 / 42 temporary HP and 35% stronger basics. W follows the camera in three dimensions, S reverses and strafing holds altitude. Release movement to hover. Space climbs, Ctrl descends and Shift boosts.
 
-During Overdrive, F fires up to three volleys of three homing missiles. Each hit deals 6 base damage. Target the nearest visible rival within 38 m, excluding summons. A missing target costs no volley. Leave 1.6 s between volleys. After 0.45 s of shutdown the remaining overhealth expires and the 45 s cooldown starts.
+During flight, E / controller X grabs one visible rival within 4.5 m. A dodge or a guard facing Dylan can stop the grab. Press again to release the rival into a normal fall, with 1.5 s of protection against a repeat grab. A hit that interrupts the pilot, an obstruction that separates them or the end of flight also releases the rider. Both capsules respect the play area. Blink becomes available again after release.
+
+F still opens Quick Hacks. Each additional R press can fire a volley of three homing missiles at the nearest visible rival within 38 m, excluding summons. Each hit deals 6 base damage. A missing target costs no volley. Allow three volleys at least 1.6 s apart. After the 0.45 s shutdown, remaining overhealth expires and the ultimate meter can build again.
 
 The finisher closes the link. Release briefly protects the defender against being locked into another chain. The defender can still take damage during that protection. Airborne follow-ups require real contact and still respect floors, walls and ceilings.
 
@@ -138,7 +140,7 @@ Movement gives the player three ways to handle pressure. Close distance to conte
 
 ### Four-player LAN
 
-All four players use the same build. Guests discover nearby rooms or connect by IP to a host reachable over UDP 28404. No relay sits between them. Each computer has independent controls, aim, camera and feedback. The host plays and resolves combat, including Quick Hacks, flight, missile locks and overhealth.
+All four players use the same build. Guests discover nearby rooms or connect by IP to a host reachable over UDP 28404. No relay sits between them. Each computer has independent controls, aim, camera and feedback. The host plays and resolves combat, including Quick Hacks, flight, grabs, drops, missile locks and overhealth.
 
 Everyone uses Standard timing and starts with level 1 powers. With no chapter cards available, Dylan M’s Quick Hacks reach level 2 after 50 s and level 3 after 100 s. A rematch resets them to level 1. An effect such as Iggy’s decoy can still fool a player, but it never adds a competitor.
 
@@ -189,7 +191,7 @@ The [match reference](docs/MATCH_RULES.md#loot-upgrades-and-inventory) distingui
 | Hit pause | The affected fighter pauses part of its action. The rest of the encounter continues. Gear timers can still run. |
 | Free walk | The player, rooms and camera update without a normal encounter. |
 | Campus Tour | The player moves between preset views and lighting states. No round runs. |
-| Combo Lab and Swing Practice | Both use live movement and combat without the ordinary round’s hazards or loot deck. Dylan M’s lab starts with full charge and one Protein Powder pickup for Seek. F opens Quick Hacks and the `flight` prompt equips Overdrive. K cycles hack levels and P resets the attempt. |
+| Combo Lab and Swing Practice | Both use live movement and combat without the ordinary round’s hazards or loot deck. Dylan M’s lab starts with full charge and one Protein Powder pickup for Seek. F opens Quick Hacks and R equips Overdrive. K cycles hack levels and P resets the attempt. |
 | Results | Match simulation ends. A victory presentation can continue. |
 
 ## 6. Communication and visual identity

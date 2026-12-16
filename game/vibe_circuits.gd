@@ -3,13 +3,10 @@ extends RefCounted
 ## No timers or tweens can leak into a retry, hit pause or the next match.
 const DIAL = preload("res://vibe_portal.gdshader")
 const TRACES = preload("res://vibe_traces.gdshader")
-const THRONE = preload("res://vibe_throne.gdshader")
-enum { AMBER, CYAN, NIGHT, STOP, SHIELD }
+enum { AMBER, CYAN, DRIVE, STOP, SHIELD }
 const SEEK_VIEW := 104.
 static var plane: QuadMesh
 static var ribbons: ArrayMesh
-static var drive: CylinderMesh
-static var hologram: QuadMesh
 static var sling: QuadMesh
 var cargo: MeshInstance3D
 var wake: MeshInstance3D
@@ -19,12 +16,11 @@ var handoff_style := AMBER
 var trailing := Vector3.ZERO
 var gates: Array[MeshInstance3D]
 var bridge: MeshInstance3D
-var orbit: MeshInstance3D
 var disc: MeshInstance3D
-var crown: MeshInstance3D
-var diadem: MeshInstance3D
-var jets: Array[MeshInstance3D]
-var pulses: Array[MeshInstance3D]
+var lock_ring: MeshInstance3D
+var vortex: MeshInstance3D
+var tether: MeshInstance3D
+var cuff: MeshInstance3D
 var shield: MeshInstance3D
 var stop: MeshInstance3D
 var style := AMBER
@@ -34,7 +30,7 @@ var stop_age := 1.
 var armored := false
 
 # Four tapered paths share a surface. The shader bends it around the actual
-# flight vector for Cut & Paste, or the four subagent lanes for Night Shift.
+# flight vector for Cut & Paste, a rising suit-up helix or a cargo tether.
 static func _paths() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -110,30 +106,16 @@ func _init(drawer):
 		plane.material.shader = DIAL
 		ribbons = _paths()
 		sling = _sling()
-		hologram = QuadMesh.new()
-		hologram.size = Vector2(2., 2.)
-		hologram.material = ShaderMaterial.new()
-		hologram.material.shader = THRONE
-		drive = CylinderMesh.new()
-		drive.top_radius = .108
-		drive.bottom_radius = .164
-		drive.height = 1.
-		drive.radial_segments = 20
-		drive.rings = 1
-		drive.cap_top = false
-		drive.cap_bottom = false
-		drive.material = hologram.material
 	for i in 2:
 		gates.append(drawer._mesh(plane, "Gate%d" % i))
 	bridge = drawer._mesh(ribbons, "DataTunnel")
-	orbit = drawer._mesh(ribbons, "Orbit")
-	orbit.custom_aabb = AABB(Vector3(-2., -1.52, -2.), Vector3(4., 2.25, 4.))
-	disc = drawer._mesh(plane, "NightDial")
-	crown = drawer._mesh(plane, "NightBoot")
-	diadem = drawer._mesh(hologram, "Diadem")
-	for i in 2:
-		jets.append(drawer._mesh(drive, "Emitter%d" % i))
-		pulses.append(drawer._mesh(hologram, "Lift%d" % i))
+	disc = drawer._mesh(plane, "Ignition")
+	lock_ring = drawer._mesh(plane, "Assembly")
+	vortex = drawer._mesh(ribbons, "Intake")
+	vortex.custom_aabb = AABB(Vector3(-1.6,-.25,-1.6), Vector3(3.2,3.,3.2))
+	tether = drawer._mesh(ribbons, "Grip")
+	tether.custom_aabb = AABB(Vector3(-.36,-.36,-5.), Vector3(.72,.72,5.))
+	cuff = drawer._mesh(plane, "GripRing")
 	shield = drawer._mesh(plane, "Cache")
 	stop = drawer._mesh(plane, "ForceQuit")
 	cargo = drawer._mesh(sling, "SeekCargo")
@@ -225,63 +207,48 @@ func _carry(v, view: Basis, clock: float, eye: Vector3, dt: float):
 	wake.custom_aabb = AABB(Vector3(-1.2,-1.2,-length), Vector3(2.4,2.4,length))
 	wake.set_instance_shader_parameter(&"phase", Vector4(clock,role,.88*smoothstep(.1,.56,length)*(1.-smoothstep(32.,52.,distance)),length))
 
-func _hover(a, view: Basis, t: float, glow: float):
-	# The diadem follows the reclining head through the swivel. Keep its
-	# silhouette clear of the face even from a high shoulder camera.
-	var model = a.model
-	var head: Vector3 = model._bones[model.HEAD].to_global(Vector3.UP * .20)
-	var build := smoothstep(.57, .96, t)
-	var snap := sin(PI * build)
-	diadem.position = head + view.y * (.255 + .017 * sin(t * 4.5) + .048 * snap)
-	_dial(diadem, view, .38 * (.42 + .58 * build + .32 * snap),
-			Vector4(t, 0., glow * build, 0.))
-
-	# Match the two actual nozzles through the spin. The chair rises in
-	# model space while its fighter and ground dial stay on the pavement.
-	var lift := smoothstep(.0, .29, model.position.y) * glow
-	for i in 2:
-		var side := 2. * i - 1.
-		var jet := jets[i]
-		jet.visible = lift > .006
-		if jet.visible:
-			var nozzle: Vector3 = model._chair.to_global(Vector3(.34 * side, .115, .02))
-			var length := clampf(nozzle.y - a.position.y - .045, .025, .86)
-			jet.position = nozzle - Vector3.UP * (.5 * length)
-			jet.scale = Vector3(1., length, 1.)
-			jet.set_instance_shader_parameter(&"phase", Vector4(t, 1., lift, i))
-		# Descending, expanding pressure waves leave open space between
-		# the throne's hull and the existing concentric ground markings.
-		var u := fposmod((t - .45) * 1.12 + i * .5, 1.)
-		var alpha := smoothstep(.0, .16, u) * (1. - smoothstep(.62, 1., u))
-		pulses[i].position = a.position + Vector3.UP * (.08 + model.position.y * (1. - u))
-		_dial(pulses[i], Basis(Vector3.RIGHT, -PI * .5), .55 + .61 * u,
-				Vector4(t, 2., lift * alpha, i))
-
-func _night(a, jobs, view: Basis):
-	var t: float = a.ult_age
+func _assemble(a, suit):
+	# The guide ring tracks the order of the actual armor plates. Collapse
+	# the ring onto the visor before the boots send out a wide shockwave.
+	var t: float = suit.age
+	var u: float = t / suit.ACTIVATE
 	var feet: Vector3 = a.position
-	var glow := smoothstep(.0, .23, a.ult)
-	var rise := smoothstep(.02, .49, t)
-	var boot := 1. - smoothstep(.52, 1.32, t)
-	_hover(a, view, t, glow)
-	# An upright overshoot behind the chair resolves into a smaller dial
-	# under the hover jets. The two planes are perpendicular in world space.
-	crown.position = feet + Vector3.UP * (.71 + .34 * rise) - view.z * .68
-	_dial(crown, view, .53 + rise * 1.73, Vector4(t, NIGHT, rise * boot * glow, 1.))
-	disc.position = feet + Vector3.UP * .078
-	_dial(disc, Basis(Vector3.RIGHT,-PI*.5), rise * (1.88 + .65 * boot + .054 * sin(t*8.)),
-			Vector4(t, NIGHT, .90 * glow * rise, -1.))
-	orbit.position = feet + Vector3.UP * jobs.ORBIT_HEIGHT
-	var active := Vector4.ZERO
-	for i in 4:
-		# An agent that is fetching loot, infecting or intercepting leaves
-		# its orbit. Never draw a ghost trail for a destroyed or absent job.
-		var angle := t * 1.65 + i * PI * .5
-		var expected := orbit.position + Vector3(cos(angle)*1.68, .16 + sin(2.*angle)*.22, sin(angle)*1.68)
-		if jobs.sub_hp[i] > 0. and expected.distance_squared_to(jobs.sub_pos[i]) < .07: active[i] = 1.
-	orbit.visible = active != Vector4.ZERO
-	orbit.set_instance_shader_parameter(&"phase", Vector4(t, NIGHT, glow * rise, 0.))
-	orbit.set_instance_shader_parameter(&"jobs", active)
+	var horizontal := Basis(Vector3.RIGHT,-PI*.5)
+	var start := smoothstep(.0, .16, u)
+	var end := smoothstep(.57, .72, u)
+	var blast := smoothstep(.74, 1.15, u)
+	var power := start * (1. - end)
+	var height := smoothstep(.13, .76, u)
+	var fade := 1. - smoothstep(.97, 1.23, u)
+	disc.position = feet + Vector3.UP * .064
+	_dial(disc, horizontal, start * (1.62 + blast*2.14), Vector4(t, DRIVE, start*fade, -1.))
+	lock_ring.position = feet + Vector3.UP * (.13 + 1.61*height)
+	var radius := .81 + .42*sin(height*PI) - .51*end
+	_dial(lock_ring, horizontal, radius, Vector4(t, CYAN, power*.84, 1.))
+	vortex.visible = power > .005
+	if vortex.visible:
+		vortex.position = feet
+		vortex.set_instance_shader_parameter(&"phase", Vector4(t, DRIVE, power, height))
+
+# Draw from the real left gauntlet to the carried fighter's chest after
+# posing. Only the simulation positions the two bodies, including on LAN.
+func grip(a, suit):
+	var person = suit.lift.target
+	if not is_instance_valid(person):
+		tether.hide()
+		cuff.hide()
+		return
+	var hand: Vector3 = a.model.limb_global("hand_l")
+	var chest: Vector3 = person.position + Vector3.UP * 1.24
+	var span := chest - hand
+	var distance := span.length()
+	tether.visible = distance > .03
+	if tether.visible:
+		var pole := Vector3.RIGHT if absf(span.y) > distance*.99 else Vector3.UP
+		tether.transform = Transform3D(Basis.looking_at(span, pole), hand)
+		tether.set_instance_shader_parameter(&"phase", Vector4(suit.age, 3., .96, distance))
+	cuff.position = chest
+	_dial(cuff, Basis(Vector3.RIGHT,-1.43), .74, Vector4(suit.age, CYAN, .94, 1.))
 
 func update(v, view: Basis, dt: float, clock: float, eye: Vector3):
 	var a = v.a
@@ -297,14 +264,15 @@ func update(v, view: Basis, dt: float, clock: float, eye: Vector3):
 	if gate_age < .78:
 		gate_age += dt
 		_transfer(view)
-	if a.ult > 0.: _night(a, v.p, view)
-	elif disc.visible or orbit.visible or crown.visible or diadem.visible:
+	if v.suit.active and v.suit.age < v.suit.ACTIVATE * 1.25:
+		_assemble(a, v.suit)
+	elif disc.visible or lock_ring.visible or vortex.visible:
 		disc.hide()
-		orbit.hide()
-		crown.hide()
-		diadem.hide()
-		for node in jets: node.hide()
-		for node in pulses: node.hide()
+		lock_ring.hide()
+		vortex.hide()
+	if not v.suit.active and cuff.visible:
+		tether.hide()
+		cuff.hide()
 	if stop_age < .48:
 		stop_age += dt
 		var t := stop_age

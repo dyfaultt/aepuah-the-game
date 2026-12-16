@@ -85,10 +85,6 @@ var overdrive
 var vibe_live := false
 var vibe_smack := false
 var vibe_typing := false
-var vibe_chair := false
-var _chair: MeshInstance3D
-var _seat := 0.
-var _command_time := 0.
 var _tap := 0.
 var _tap_side := 0
 var _motion:=preload("res://pose_blend.gd").new()
@@ -123,13 +119,9 @@ func setup(index:int)->void:
 	overdrive=null
 	vibe_live=false
 	vibe_smack=false
-	vibe_chair=false
 	vibe_typing=false
-	_seat=0.
-	_command_time=0.
 	_tap=0.
 	_tap_side=0
-	if _chair:_chair.hide()
 	_bank=0.
 	gait.reset()
 	_cable_age=0.
@@ -180,8 +172,6 @@ func _load_rig(index:int):
 	if is_instance_valid(body):body.queue_free()
 	if is_instance_valid(rope):rope.queue_free()
 	rope=null
-	if is_instance_valid(_chair):_chair.queue_free()
-	_chair=null
 	if is_instance_valid(_cube):_cube.queue_free()
 	_cube=null
 	if is_instance_valid(_pad):_pad.queue_free()
@@ -236,10 +226,6 @@ func _load_rig(index:int):
 	if kind==3:
 		_helpers=ACCENTS.helpers(body)
 		_laptop_home=joints.Laptop.transform
-		_chair=ACCENTS.place(self,PROPS.chair())
-		_chair.name="NightShift"
-		_chair.visibility_range_end=74.
-		_chair.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	for part in PARTS:_bones.append(joints[part])
 	if default_extra:
 		_skin=SKIN.new()
@@ -549,28 +535,6 @@ func _laptop_swing(side:float, wind:float, strike:float, finish:bool):
 		var grip:=deck.transform*Vector3(s*.217,.018,.04)
 		_reach(i,CENTRE+_rot[TORSO]*grip,Vector3(s,-1,.2))
 		_turn_palm(i,_rot[TORSO]*(deck.basis*Vector3(-s,0.,0.)),1.)
-
-# A palm-up summons, a quick sweep and a deliberate closing of the fist.
-# Hold the other wrist over its armrest as the shoulders shift with the order.
-func _order() -> float:
-	var t := fposmod(_command_time, 2.42)
-	return smoothstep(.30, .57, t) * (1. - smoothstep(.72, 1.39, t))
-
-func _command():
-	var b:=sin(breath)
-	var order_value:=_order()
-	var watch:=sin(_command_time*2.6)
-	_lift=-.323
-	_joint(TORSO,.31+.014*b-.078*order_value,.043+.103*order_value,-.027+.027*order_value)
-	_joint(HEAD,-.296-.029*order_value,.062*watch+.049*order_value,-.032-.047*order_value)
-	_reach(0,Vector3(-.555+.117*order_value,1.469+.04*watch-.095*order_value,-.217-.236*order_value),
-			Vector3(-1.,-1.,.21))
-	_turn_palm(0,Vector3(.18,.86-.53*order_value,-.38-.62*order_value),1.)
-	_reach(1,Vector3(.446,1.184,-.358),Vector3(.84,-1.,.17))
-	_turn_palm(1,Vector3(-.13,-1.,0.),1.)
-	# A planted-looking, wide stance with the boots hanging free of the hull.
-	_leg(0,1.577,-1.344,-.11+.024*b,.085,-.411)
-	_leg(1,1.63,-1.257,-.121-.022*b,.066,-.362)
 
 func make_barbell(parent:Node3D)->Node3D:
 	return GYM.weight(parent,true)
@@ -1138,9 +1102,6 @@ func _glance(dt:float,mode:String):
 				gaze=.76*tanh(4.*sin(32.*t+.9))
 				raise=.82*smoothstep(.62,.99,cos(11.*t-.54))
 		gaze+=.16*tanh(5.*cos(41.*t))
-	elif mode=="command":
-		focus=.91
-		gaze=.31*sin(_command_time*2.6)+.27*_order()
 	elif mode=="show":
 		raise=.52+.29*cos(39.*t)
 	elif mode=="gainer":
@@ -1207,7 +1168,6 @@ func _fingers(dt:float,mode:String):
 			curl[_web_hand]=1.
 			if _dylan:curl[1-_web_hand]=.14+.86*_dylan.brace
 		"uppercut","stomp":curl=Vector2.ONE
-		"command":curl=Vector2(.09+.71*_order(),.37)
 		"terminal":curl[_tap_side]=.14+.22*sin(PI*_tap/.17)
 		"gaming":curl=Vector2.ONE*(.22+.47*smoothstep(.064,.238,flip))
 		"cast","airdash":curl=Vector2.ONE if kind==0 else Vector2(.06,.06)
@@ -1259,14 +1219,7 @@ func pose(dt:float,speed:float,grounded:bool,action:String,progress:float)->void
 	_slamming=maxf(0.,_slamming-dt)
 	if kind==3:
 		_tap=maxf(0.,_tap-dt)
-		_command_time=_command_time+dt if vibe_chair else 0.
-		_seat=move_toward(_seat,1. if vibe_chair else 0.,dt*5. if dt>0. else 1.)
-		_chair.visible=_seat>.001
-		if _chair.visible:
-			_chair.scale=Vector3.ONE*(_height*smoothstep(0.,.85,_seat))
-			_chair.set_instance_shader_parameter(&"cadence",_command_time)
-		if vibe_chair:action="command"
-		elif vibe_typing:action="terminal"
+		if vibe_typing:action="terminal"
 	var mode:=action
 	var tag:=-1
 	if _ground and not grounded:
@@ -1303,7 +1256,7 @@ func pose(dt:float,speed:float,grounded:bool,action:String,progress:float)->void
 			obj.position=Vector3(side*(.389+.018*bob),1.626-i*.195+.036*bob,-.084)
 			obj.rotation=Vector3(-.05,PI+side*.18,.23*side+.053*b)
 			obj.scale=Vector3.ONE*.44*(smoothstep(.32,.55,p) if action=="intro" else 1.)
-		var typing:=action in ["cast","intro","show","hit","airdash","terminal"] or (not vibe_live and action=="idle" and weight<.05 and grounded)
+		var typing:bool=not overdrive and (action in ["cast","intro","show","hit","airdash","terminal"] or (not vibe_live and action=="idle" and weight<.05 and grounded))
 		# The hands leave the deck on the first running frame. Retire the
 		# prop with that pose and keep the opening effect on the return.
 		_lap_amount=move_toward(_lap_amount,1.,dt*8. if dt>0. else 1.) if typing else 0.
@@ -1326,7 +1279,6 @@ func pose(dt:float,speed:float,grounded:bool,action:String,progress:float)->void
 		joints.Flies.position.y=1.801+.056*b if action=="show" else 1.57+b*.18
 		joints.Flies.scale=Vector3.ONE*(.72 if action=="show" else 1.+.21*frenzy*sin(PI*p))
 	match action:
-		"command":_command()
 		"terminal":_typing()
 		"show","intro":
 			_perform(p,action=="intro")
@@ -1413,7 +1365,9 @@ func pose(dt:float,speed:float,grounded:bool,action:String,progress:float)->void
 			else:
 				mode="gaming"
 				_gaming()
-	if overdrive:mode=overdrive.pose(self,mode,dt)
+	if overdrive:
+		mode=overdrive.pose(self,mode,dt)
+		if mode=="overdrive":tag=-1
 	if _ouch>0.:_recoil(dt)
 	var root:=Transform3D(_pivot,_delta+Vector3.UP*_lift*_height)
 	var striding:=stride_pose and mode in ["run","idle"]
@@ -1438,7 +1392,7 @@ func pose(dt:float,speed:float,grounded:bool,action:String,progress:float)->void
 	var arc:=center-base.basis*center
 	body.transform=Transform3D(base.basis,arc+base.origin)
 	var height:=base.origin.y
-	if is_inside_tree() and grounded and mode!="command" and (not striding or _motion.floor_fade<1.):
+	if is_inside_tree() and grounded and (not striding or _motion.floor_fade<1.):
 		var inverted:=mode=="hang" or (base.basis.y.y<.51 and mode!="dodge")
 		var foot_y:=_floor_offset(mode=="dodge" or inverted)
 		var support:=1.-smoothstep(.12,.47,flip) if mode=="hang" else 1.
