@@ -558,6 +558,9 @@ func power(a,slot:int):
 			var flight=Vector3(a.facing).rotated(Vector3.UP,rng.randf_range(-.55,.55))*4.+Vector3.UP*2.
 			_p(start,flight,CYAN if i%2 else ROSE,.32+.07*i,.35,NOTE)
 	elif a.kind==2:
+		# Form casts have their own fly-built windups and arrival effects.
+		# The normal anchor can be stale after transforming; never spray it.
+		if a.is_swarm():return
 		if slot==1:
 			for i in 19:
 				var spray=_direction(i*TAU/19.)*rng.randf_range(.7,4.3)+Vector3.UP*rng.randf_range(.85,4.5)

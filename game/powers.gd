@@ -4,7 +4,7 @@ extends RefCounted
 const NAMES=[
 	["WEB SWING","LEG DAY","BEAST MODE"],
 	["SOUND CHECK","THROW YOUR VOICE","TRIPLE TWISTER"],
-	["PERSONAL SPACE","REVIEW BOMB","LORD OF THE FLIES"],
+	["PERSONAL SPACE","FUNK DOUBLE","LORD OF THE FLIES"],
 	["CLAUDE, COVER ME","CHATGPT, HANDLE THIS","RUN IN PARALLEL"]]
 const STATS=[
 	[
@@ -17,14 +17,25 @@ const STATS=[
 		{"Target range":[" m",18,22,26],"Landing damage":["",38,48,58]}
 	],[
 		{"Cloud radius":[" m",5.2,6.5,8],"Duration":["s",5,6,7]},
-		{"Damage":["",18,24,30],"Stun":["s",.34,.55,.8]},
-		{"Duration":["s",8,10,12],"Damage per tick":["",6,8,10]}
+		{"Cloud life":["s",8,9,10],"Target range":[" m",12,14,16]},
+		{"Duration":["s",20,20,20],"Lifesteal":["%",18,22,26]}
 	],[
 		{"Duration":["s",3,4,5],"Damage blocked":["%",82,88,94]},
 		{"Target range":[" m",16,20,24],"Damage":["",28,34,40]},
 		{"Time per cast":["s",1.1,.94,.78],"Damage per cast":["",16,19,22]}
 	]
 ]
+const BRAEDEN_SWARM_NAMES=["HIVE SPEAR","CYCLONE SHIFT","LORD OF THE FLIES"]
+const BRAEDEN_SWARM_STATS=[
+	{"Target range":[" m",14,16,18],"Damage":["",26,32,38]},
+	{"Blink range":[" m",8,10,12],"Damage":["",28,34,40]}
+]
+
+static func names_for(kind:int,swarm:=false)->Array:
+	return BRAEDEN_SWARM_NAMES if kind==2 and swarm else NAMES[kind]
+
+static func stats_for(kind:int,slot:int,swarm:=false)->Dictionary:
+	return BRAEDEN_SWARM_STATS[slot] if kind==2 and swarm and slot<2 else STATS[kind][slot]
 
 static func format_stat(row:Array,level:int)->String:
 	return str(row[level])+row[0]

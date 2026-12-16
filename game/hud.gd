@@ -42,7 +42,7 @@ const MOVES=POWERS.NAMES
 const HINTS := [
 	["Hold to swing. Tap on a rival to grapple.","Uppercut on foot. Stomp in the air.","Chain leaps and recover stamina"],
 	["Knock them back with a note","Send out a singing decoy","Launch one rival across the map"],
-	["Surround yourself in toxic fog","Stun nearby rivals with a can","Spread a second cloud of flies"],
+	["Damage around you and your double","Place a cloud. Recast to swap positions.","20s swarm form: new moves and lifesteal"],
 	["Summon an amber guard","Send a spirit to contest a spot","Deploy both assistants at once"]]
 const FACES := [Rect2(159,108,206,206),Rect2(471,102,184,184),Rect2(789,119,213,213),Rect2(1183,181,209,209)]
 const SKILLS := ["Q","F","R"]
@@ -179,7 +179,31 @@ func _pic(id: int,x: float,y: float,w: float):
 	draw_texture_rect_region(ATLAS,Rect2(x,y,w,w),FACES[id])
 
 func _glyph(i: int,x: float,y: float,w: float):
+	if kind==2 and (i==1 or (i==0 and data.get("swarm_form",false))):
+		_braeden_glyph(i,x,y,w)
+		return
 	draw_texture_rect_region(ICONS,Rect2(x,y,w,w),Rect2(i*200,kind*200,200,200))
+
+func _braeden_glyph(i:int,x:float,y:float,w:float):
+	var tint:Color=COLORS[2]
+	draw_set_transform(Vector2(x,y),0.,Vector2.ONE*w/50.)
+	if i==0:
+		draw_line(Vector2(9,39),Vector2(32,16),tint,4.,true)
+		draw_colored_polygon(PackedVector2Array([Vector2(25,13),Vector2(43,7),Vector2(37,25),Vector2(33,17)]),LIGHT)
+		for p:Vector2 in [Vector2(9,26),Vector2(16,15),Vector2(24,37)]:
+			draw_circle(p,2.,tint,true,-1,true)
+	else:
+		var swarm:bool=data.get("swarm_form",false)
+		for j in 2:
+			var at:=Vector2(14.+22.*j,18.+14.*j)
+			if swarm:
+				draw_arc(at,9.,-.7,4.7,20,tint,3.,true)
+				draw_arc(at,5.,1.,6.2,16,LIGHT,2.,true)
+			else:
+				for off:Vector2 in [Vector2(-5,1),Vector2(0,-3),Vector2(5,2)]:draw_circle(at+off,5.,tint,true,-1,true)
+		draw_polyline(PackedVector2Array([Vector2(19,10),Vector2(35,10),Vector2(31,6)]),LIGHT,2.5,true)
+		draw_polyline(PackedVector2Array([Vector2(31,40),Vector2(15,40),Vector2(19,44)]),LIGHT,2.5,true)
+	draw_set_transform(Vector2.ZERO)
 
 func _stamp(text: String,x: float,y: float,w: float,col: Color):
 	_bar(x+3,y+5,w,35,INK)
@@ -233,6 +257,7 @@ func _menu():
 		_type(MOVES[kind][i],122,y-10,19,LEMON if i==2 else LIGHT,330)
 		_copy(HINTS[kind][i],122,y+13,16,GHOST,false,335)
 		_keycap((PAD_SKILLS if pad else SKILLS)[i],483,y,43,col)
+	if kind==2:_copy("PASSIVE: 3 FUNK  /  NEXT BASIC +18",122,646,14,accent,false,360)
 	_button("play","PLAY SOLO",44,663,430,72,"A" if pad else "ENTER",50 if pad else 82)
 	_copy("D-PAD   Select       •       Menu   Pause" if pad else "←  →   Select     /     Esc   Pause for controls",51,776,16,GHOST)
 	# Place player label below the 3D idle pose.
@@ -590,6 +615,8 @@ func _abilities():
 		var locked:bool=(data.webs==0 if web else cooldown>0.) if i<2 else data.charge<99.99 and data.ult<=0.
 		if web and (data.get("web_chain",false) or data.has("grapple_point") or data.get("web_held",false)):locked=false
 		if kind==0 and i==1 and data.get("can_drop",false):locked=false
+		var swap:bool=kind==2 and i==1 and not data.get("swarm_form",false) and data.get("swap_ready",false)
+		if swap:locked=false
 		var tint:=GHOST if locked else LEMON if i==2 else LIGHT
 		_bar(x,698,76,66,INK,12)
 		_bar(x+3,701,70,60,Color("452368") if i==2 else NAVY,11)
@@ -598,6 +625,7 @@ func _abilities():
 		if locked:
 			label="%ds"%ceili(cooldown) if i<2 else "%d%%"%floori(data.charge)
 			_bar(x+3,701,70,60,Color(INK,.53),11)
+		elif swap:label="SWAP"
 		elif i==2 and data.ult>0.:label="%.1fs"%data.ult
 		elif web and data.get("web_chain",false):label="LINK"
 		elif web and data.levels[i]>1 and data.webs>0:label="×%d"%data.webs
@@ -781,6 +809,8 @@ func _upgrade():
 	var box=data.upgrade
 	if not box:return
 	var accent:Color=COLORS[kind]
+	var swarm:bool=kind==2 and data.get("swarm_form",false)
+	var names:Array=POWERS.names_for(kind,swarm)
 	_bar(514,549,412,44,Color(INK,.95))
 	_item_icon(box.id,551,571,39)
 	_type(LOOT.title(box.id),582,570,19,LOOT.INK[1],188)
@@ -801,12 +831,13 @@ func _upgrade():
 		draw_rect(Rect2(x,y,269,142),col if picked else Color("475478"),false,3 if picked else 1)
 		draw_rect(Rect2(x+1,y+1,267,61),Color(accent,.21 if picked else .08))
 		_glyph(i,x+7,y+6,50)
-		_type(MOVES[kind][i],x+62,y+20,19,col,193)
+		_type(names[i],x+62,y+20,19,col,193)
 		_keycap((PAD_SKILLS if pad else SKILLS)[i],x+83,y+46,39,col)
 		_copy("MAX LEVEL" if full else "LEVEL %d   →   %d"%[lv,lv+1],x+115,y+45,15,col)
 		var row_y:=y+85
-		for label in POWERS.STATS[kind][i]:
-			var row:Array=POWERS.STATS[kind][i][label]
+		var stats:Dictionary=POWERS.stats_for(kind,i,swarm)
+		for label in stats:
+			var row:Array=stats[label]
 			_copy(label,x+14,row_y,16,GHOST,false,124)
 			_copy(POWERS.format_stat(row,lv),x+(216 if full else 162),row_y,16,LIGHT,true,50)
 			if not full:
@@ -814,6 +845,7 @@ func _upgrade():
 				_copy(POWERS.format_stat(row,lv+1),x+233,row_y,17,MINT,true,51)
 			row_y+=32
 	_button("leave","LEAVE",639,757,162,35,"X" if pad else "ESC",51,true)
+	if kind==2:_copy("Q and F upgrades improve both forms.",720,800,14,GHOST,true)
 
 func _cheese():
 	# Keep the reticle and the middle of the fight clear. The two short

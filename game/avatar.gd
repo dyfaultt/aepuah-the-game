@@ -28,6 +28,9 @@ var skill := 0
 var default_extra := false
 var beaming := false
 var aim_pitch := 0.
+var swarm_form := false
+var local_player := false
+var funk_stacks := 0
 
 var kind := 0
 var joints: Dictionary = {}
@@ -76,6 +79,10 @@ var _bells:Array[MeshInstance3D]=[]
 var _bell_pop:=0.
 var _scent:MeshInstance3D
 var _aura:MultiMeshInstance3D
+const BRAEDEN_FORM=preload("res://braeden_form.gd")
+var _swarm_body:BRAEDEN_FORM
+var _funk_trail:Node3D
+var _braeden_visual_state:=-1
 var _helpers:Array[MeshInstance3D]=[]
 var _laptop_home:Transform3D
 var _motion:=preload("res://pose_blend.gd").new()
@@ -125,6 +132,12 @@ func setup(index:int)->void:
 	skill=0
 	beaming=false
 	aim_pitch=0.
+	swarm_form=false
+	local_player=false
+	funk_stacks=0
+	if is_instance_valid(_funk_trail):_funk_trail.clear()
+	_braeden_visual_state=-1
+	if is_instance_valid(_swarm_body):_swarm_body.reset()
 	phase=0.
 	weight=0.
 	rest=0.
@@ -160,6 +173,9 @@ func _load_rig(index:int):
 	_pad=null
 	if is_instance_valid(_aura):_aura.queue_free()
 	_aura=null
+	if is_instance_valid(_swarm_body):_swarm_body.queue_free()
+	_swarm_body=null
+	_braeden_visual_state=-1
 	if is_instance_valid(_bar):_bar.queue_free()
 	for bell in _bells:bell.queue_free()
 	_bar=null
@@ -209,6 +225,10 @@ func _load_rig(index:int):
 		_helpers=ACCENTS.helpers(body)
 		_laptop_home=joints.Laptop.transform
 	for part in PARTS:_bones.append(joints[part])
+	if kind==2 and not default_extra:
+		_swarm_body=BRAEDEN_FORM.new()
+		add_child(_swarm_body)
+		_swarm_body.bind_rig(_bones)
 	if default_extra:
 		_skin=SKIN.new()
 		_rig.add_child(_skin)
@@ -544,7 +564,7 @@ func _squat_throw(p:float):
 	_leap=.041*sin(PI*smoothstep(.21,.58,p))
 
 func _attack_feet(p:float,speed:float,grounded:bool):
-	var kick:=(kind==1 and combo_stage>=2) or (kind==2 and combo_stage==2) or (default_extra and combo_stage==3)
+	var kick:=(kind==1 and combo_stage>=2) or (kind==2 and not swarm_form and combo_stage==2) or (default_extra and combo_stage==3)
 	var locked:=smoothstep(.02,.21,p)*(1.-smoothstep(.71,.97,p)) if kick else 0.
 	if not grounded:
 		# Carry jump momentum through the torso while the legs scissor to balance.
@@ -622,6 +642,9 @@ func _mantle(p:float):
 		_rot[FOOT+i]=ankle.slerp(_rot[FOOT+i],land)
 
 func _air_dash(p:float):
+	if kind==2 and swarm_form:
+		STYLES[2].swarm_evade(self,p,true)
+		return
 	var path:=Vector3(dodge_vec.x,0,dodge_vec.z).normalized()
 	if path.is_zero_approx():path=Vector3.FORWARD
 	var side:=1. if path.x>=0. else -1.
@@ -677,6 +700,9 @@ func _parried(p:float,grounded:bool):
 	_delta.x=.105*sway
 
 func _strike(p:float):
+	if kind==2 and swarm_form:
+		STYLES[2].swarm_strike(self,p)
+		return
 	# Each clip has distinct preload, extension, follow-through and guard return.
 	var stage:=clampi(combo_stage,0,3)
 	var wind:=smoothstep(.0,.21,p)*(1.-smoothstep(.19,.43,p))
@@ -793,6 +819,9 @@ func _kick(i:int,p:float,wind:float,energy:float,follow:float,high:bool):
 	_delta.x=-side*.092*tuck
 
 func _evade(p:float):
+	if kind==2 and swarm_form:
+		STYLES[2].swarm_evade(self,p,false)
+		return
 	var path:=Vector3(dodge_vec.x,0,dodge_vec.z).normalized()
 	if path.is_zero_approx():path=Vector3.FORWARD
 	var axis:=Vector3.UP.cross(path).normalized()
@@ -854,6 +883,9 @@ func _evade(p:float):
 		_leap=.13*sin(PI*spin)
 
 func _special(p:float):
+	if kind==2 and swarm_form:
+		STYLES[2].swarm_special(self,p)
+		return
 	var wind:=sin(PI*smoothstep(0.,.50,p))
 	var hit:=smoothstep(.18,.48,p)*(1.-smoothstep(.70,1.,p))
 	match kind:
@@ -1119,6 +1151,9 @@ func _fingers(dt:float,mode:String):
 func pose(dt:float,speed:float,grounded:bool,action:String,progress:float)->void:
 	gait.plant=-1
 	if not is_instance_valid(body):return
+	_update_funk_trail(dt)
+	# Visibility changes must not wait for the distant animation stride.
+	if kind==2:_sync_braeden_visibility()
 	# The throw's release point depends on the authored hand positions.
 	var throwing:=kind==0 and not default_extra and combo_stage==3 and action=="hit"
 	if dt>0. and not throwing:
@@ -1268,9 +1303,11 @@ func pose(dt:float,speed:float,grounded:bool,action:String,progress:float)->void
 			_rot[HEAD]*=Quaternion.from_euler(Vector3(-.083*anticipation+.076*push,-.116*side*push,0))
 			_rate=58.
 	if _dylan:_dylan.sample(self,dt,speed,grounded,mode,p)
+	if kind==2 and swarm_form and mode in ["idle","run","jump"]:
+		STYLES[2].swarm_locomotion(self,mode,speed)
 	if action=="hit":tag=combo_stage
 	elif action=="cast":tag=skill
-	var waiting:=allow_idle and grounded and action=="idle" and speed<.05 and _ouch<=0. and _slamming<=0.
+	var waiting:=allow_idle and not swarm_form and grounded and action=="idle" and speed<.05 and _ouch<=0. and _slamming<=0.
 	rest=rest+dt if waiting else 0.
 	if _slamming>0. and grounded and action in ["run","idle"]:
 		mode="impact"
@@ -1336,4 +1373,30 @@ func pose(dt:float,speed:float,grounded:bool,action:String,progress:float)->void
 			laptop.position.y+=lift
 			laptop.rotation=laptop.rotation.lerp(Vector3(.078,-.45,-.063),mix_hand)
 	if is_instance_valid(_bar) and is_inside_tree():_grips(action=="hit",p,dt)
+	if kind==2:
+		# The form uses sibling instances, so hiding the original torso does
+		# not hide the fly body or interrupt the source rig's articulation.
+		if is_instance_valid(_swarm_body) and _swarm_body.visible:
+			_swarm_body.follow(self,mode,p,dt)
+		if swarm_form:
+			if _scent:_scent.hide()
+			if _pad:_pad.hide()
+			if _aura:_aura.hide()
 	prior=action
+
+func _sync_braeden_visibility():
+	var state:=int(swarm_form)
+	if state==_braeden_visual_state:return
+	_braeden_visual_state=state
+	for mesh in _meshes:mesh.visible=not swarm_form
+	if _aura:_aura.visible=not swarm_form
+	if _swarm_body:
+		_swarm_body.visible=swarm_form
+		if swarm_form:_swarm_body.erupt()
+
+func _update_funk_trail(dt:float):
+	if funk_stacks>0 and not is_instance_valid(_funk_trail):
+		_funk_trail=preload("res://braeden_funk_trail.gd").new()
+		add_child(_funk_trail)
+	if is_instance_valid(_funk_trail):
+		_funk_trail.advance(dt,funk_stacks,global_position)

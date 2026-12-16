@@ -29,6 +29,14 @@ const STRINGS=[
 		["BOOT",.68,2.56,"line",.83,18.,"foot_r"]
 	]
 ]
+# Lord of the Flies replaces the four-beat sequence for the active form.
+# Its footprint still goes through the ordinary guard and hit-chain rules.
+const BRAEDEN_SWARM=[
+	["FLY CLAW",.32,2.40,"arc",70.,13.,"hand_r"],
+	["WING SWEEP",.38,3.40,"arc",105.,16.,"hand_l"],
+	["BROOD RUSH",.44,4.20,"line",.90,18.,"hand_r"],
+	["DEVOUR",.64,5.10,"circle",2.50,29.,"hand_r"]
+]
 const COST=[8.,9.,11.,15.]
 const RELEASE=.46
 const FLIGHT=.43
