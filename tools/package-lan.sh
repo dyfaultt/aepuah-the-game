@@ -8,7 +8,7 @@ mkdir "$stage/licenses"
 cp game/art/Anton-LICENSE.txt "$stage/licenses/"
 cp game/companions/LICENSE.txt "$stage/licenses/Companions-LICENSE.txt"
 cp heroic/blender/neutral/NOTICE.md "$stage/licenses/Neutral-head-NOTICE.md"
-cp tools/lan-readme.txt "$stage/README.txt"
+cp "${3:-tools/lan-readme.txt}" "$stage/README.txt"
 cd "$stage"
 COPYFILE_DISABLE=1 zip -q -X -y -r "$archive" .
 unzip -tq "$archive"

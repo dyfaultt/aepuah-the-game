@@ -68,16 +68,29 @@ func power(pad:bool,slot:int,down:=true):
 		trigger(JOY_AXIS_TRIGGER_LEFT,true)
 		trigger(JOY_AXIS_TRIGGER_LEFT,false)
 
-func wait_cast():
+func wait_cast(pad:=false):
 	for i in 60:
 		if p.casting>0.:return
+		if p.vibe and p.vibe.hacks.selecting:
+			step(4)
+			expect(p.vibe.hacks.selecting and p.hitting<=0. and p.cds[1]==0.,"wait for a hack choice between beats")
+			if pad:
+				var button:=InputEventJoypadButton.new()
+				button.button_index=JOY_BUTTON_DPAD_RIGHT
+				button.pressed=true
+				send(button)
+			else:
+				var key:=InputEventKey.new()
+				key.physical_keycode=KEY_3
+				key.pressed=true
+				send(key)
 		step()
 	expect(false,"missing power %s / beat %s"%[p.kind,p.combo])
 
 func full_string(kind:int,slot:int,pad:bool):
 	start(kind)
 	var twister:=kind==1 and slot==2
-	if twister:
+	if twister or (kind==3 and slot==1):
 		var target=game.fighters[4]
 		target.spawn_delay=0.
 		target.position=p.position+Vector3.FORWARD*7.
@@ -87,14 +100,23 @@ func full_string(kind:int,slot:int,pad:bool):
 	power(pad,slot)
 	step(4)
 	expect(p.sequence==0 and p.stats.casts==0 and p.charge==100. and p.cds==[0.,0.],label+" no early spend")
-	wait_cast()
+	wait_cast(pad)
 	expect(p.sequence==1 and p.hitting==0. and p.combo==0,label+" resolve opener before cast")
-	expect(p.cue==null and p.assistants.is_empty(),label+" retire attack effects")
+	expect(p.cue==null and p.contact_done,label+" retire attack effects")
 	expect(p.model.skill==slot and p.stats.casts==1,label+" activation")
 	var pose:String=["swing","uppercut","cast"][slot] if kind==0 else "cast"
 	if twister:pose="heels"
+
 	expect(p.model.prior==pose,label+" ability pose")
+	if kind==3 and slot==1:
+		expect(p.vibe.hacks.effect==3 and p.cds[1]>17.,label+" Crash commits at the choice")
 	expect(p.charge==0. and p.stats.ultimates==1 if slot==2 else p.cds[slot]>0.,label+" charge or cooldown")
+	if kind==3 and slot==2:
+		step(75)
+		attack(pad,false)
+		expect(p.model.overdrive==p.vibe.armor and p.vibe.suit.active,label+" armor assembles after combo")
+		expect(not p.queued and p.hitting<=0. and p.sequence==1 and p.ult>0.,label+" assembly ends the queued chain")
+		return
 	if kind==0 and slot==0:
 		step(12)
 		expect(p.swing>0. and p.web.caught and not p.is_on_floor(),label+" hold through takeoff")
@@ -237,19 +259,23 @@ func successive():
 	target.spawn_delay=0.
 	target.position=p.position+Vector3.FORWARD*2.
 	p.strike()
-	for slot in 3:
+	for slot in 2:
 		step(3)
 		p.cast(slot)
 		wait_cast()
 		expect(p.sequence==slot+1 and p.stats.casts==slot+1,"power on successive beats "+str(slot))
 		if slot==0:expect(p.landed==1 and target.hp<100.,"contact survives hit stop")
+		if slot==1:break
 		p.strike()
 		for i in 40:
 			if p.hitting>0.:break
 			step()
 		expect(p.combo==slot+1 and p.hitting>0.,"resume successive beats "+str(slot))
-	step(55)
-	expect(p.sequence==4 and p.stats.casts==3,"complete three-power string")
+	step(20)
+	expect(p.vibe.hacks.effect==3 and p.sequence==2 and p.hitting>0. and p.combo==2,"Crash resumes the queued third beat")
+	step(90)
+	p.cast(2)
+	expect(p.stats.casts==3 and p.ult>0. and p.hitting<=0.,"Overdrive can start after the combo")
 	start(0)
 	p.begin_beat(3)
 	p.cast(2)

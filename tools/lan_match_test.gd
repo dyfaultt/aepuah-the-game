@@ -31,6 +31,11 @@ func tap(code:int):
 	key(code)
 	key(code,false)
 
+func prompt(command:String):
+	tap(KEY_X)
+	for c in command.to_upper():tap(c.unicode_at(0))
+	tap(KEY_ENTER)
+
 func click():
 	var event:=InputEventMouseButton.new()
 	event.button_index=MOUSE_BUTTON_LEFT
@@ -167,6 +172,7 @@ func storm_finish(m):
 func run():
 	var args:=OS.get_cmdline_user_args()
 	hero=int(args[0])
+	var overdrive_test:="--overdrive" in args
 	# The first digit hosts. Keep the original four-player invocation valid.
 	var lineup:="0312" if "--host-dylan" in args else "3012"
 	for arg in args:
@@ -196,10 +202,16 @@ func run():
 		expect(not g.lan_lobby.ip.is_visible_in_tree(),"return to nearby games")
 		while g.lan_lobby.discovery.rooms.is_empty():await process_frame
 		expect(g.lan_lobby.selected_ip=="127.0.0.1","automatically select discovered host")
+		if overdrive_test:
+			tap(KEY_J)
+			g.lan_lobby.ip.text="127.0.0.1"
 		tap(KEY_ENTER)
 	while g.lan.players.size()<selected.size():await process_frame
 	expect(g.lan.players[g.lan.local_id].hero==hero,"preferred fighter")
 	tap(KEY_SPACE)
+	if overdrive_test:
+		await play_overdrive()
+		return
 	for round_index in (1 if practice else 2):
 		while not g.lan_match or g.lan_match.finished:await process_frame
 		expect(g.lan_lobby.discovery._socket==null,"stop discovery in match")
@@ -257,3 +269,155 @@ func run():
 	expect(g.fighters.filter(func(a):return a.human).size()==1,"solo bot roles restored")
 	print("LAN MATCH CHECKS ",checks," roster=",lineup," host=",host," hero=",hero," failed ",failures)
 	quit(0 if failures.is_empty() else 1)
+
+# A remote Dylan M pilots the suit against another remote player. Everyone
+# observes the same host-owned aim, pickup, drop, volleys and overhealth.
+func play_overdrive():
+	while not g.lan_match:await physics_frame
+	var m=g.lan_match
+	while m.countdown>0.:await physics_frame
+	var a=g.fighters[3]
+	var b=g.fighters[1]
+	var suit=a.vibe.suit
+	if hero==host:
+		# Leave room for both curved paths beside the plaza scenery.
+		a.position=g.ground(Vector2(-4.,15.))
+		b.position=g.ground(Vector2(7.,15.))
+		# Grant the host-side meter so the test can exercise R during the opening.
+		a.charge=100.
+		a.vibe.damage(0,15.)
+		a.vibe.damage(1,15.)
+	if hero==3:prompt("shield")
+	while a.vibe.shield<=0. and g.elapsed<2.:await physics_frame
+	expect(a.vibe.shield>0. and not a.vibe.typing,"remote prompt accepted by host")
+	while g.elapsed<.7:await physics_frame
+	if hero==3:tap(KEY_R)
+	while not suit.active and g.elapsed<3.:await physics_frame
+	var activated:float=g.elapsed-suit.age
+	expect(suit.active and not a.vibe.typing and suit.overhealth==30. and suit.volleys==3 and a.charge==0.,"remote R spends the meter and deploys a rank one suit")
+	expect(is_equal_approx(suit.duration-suit.ACTIVATE-suit.RELEASE,12.),"twelve pilot seconds beyond startup and landing")
+	while suit.active and suit.age<suit.ACTIVATE+.18:await physics_frame
+	var hover:float=a.position.y
+	if hero==3:
+		tap(KEY_X)
+		key(KEY_SPACE)
+	if hero==host:
+		a.take(b,8.,0.)
+		expect(a.vibe.shield==0. and suit.overhealth==30.,"shield protects overhealth")
+		a.take(b,8.,0.)
+	while suit.active and suit.age<suit.ACTIVATE+1.:await physics_frame
+	var high:float=a.position.y
+	expect(high>hover+1. and a.dodge<=0. and not a.vibe.typing,"Space climbs instead of jumping and prompts stay closed")
+	expect(a.hp==100. and suit.overhealth==22. and a.vibe.shield==0.,"overhealth loss replicated exactly once")
+	if hero==3:
+		key(KEY_SPACE,false)
+		key(KEY_CTRL)
+	while suit.active and suit.age<suit.ACTIVATE+1.75:await physics_frame
+	if hero==3:key(KEY_CTRL,false)
+	# Allow remote interpolation to settle after the pilot releases Ctrl.
+	while suit.active and suit.age<3.65:await physics_frame
+	expect(a.position.y<high-1. and a.dodge==0.,"Ctrl descends without dodging")
+	if hero==3:tap(KEY_R)
+	var saw_shots:=false
+	while suit.active and suit.age<5.3:
+		if not suit.missiles.is_empty():saw_shots=true
+		await physics_frame
+	expect(m.occupied() and not g.fighters[0].active(),"closer Dylan J stays protected while the guest pilot fires")
+	expect(saw_shots and suit.volleys==2,"one R recast sends a visible volley")
+	expect(b.hp==82. and a.stats.damage==18. and a.stats.hits==3,"only the nearest rival takes the three hits")
+	expect(g.fighters[0].hp==100. and g.fighters[2].hp==100.,"no stray damage to bystanders")
+	# F must still open Quick Hacks in flight. Cancel, then move into grab range.
+	if hero==3:tap(KEY_F)
+	while not a.vibe.hacks.selecting and suit.age<6. and suit.active:await physics_frame
+	expect(a.vibe.hacks.selecting and a.vibe.hacks.target==b and suit.volleys==2,"F opens Quick Hacks in flight")
+	while suit.age<5.95 and suit.active:await physics_frame
+	if hero==3:tap(KEY_ESCAPE)
+	while suit.age<6.3 and suit.active:await physics_frame
+	expect(not a.vibe.hacks.selecting and a.cds[1]==0.,"midair cancellation leaves Quick Hacks ready")
+	await airlift(a,b)
+	while suit.active and g.elapsed<activated+15.:await physics_frame
+	expect(not suit.active and suit.overhealth==0. and a.cds[1]==0. and a.ult<=0.,"suit expires while Quick Hacks stays available")
+	expect(absf(g.elapsed-activated-(suit.ACTIVATE+12.+suit.RELEASE))<.22,"all peers see the full duration")
+	while g.elapsed<activated+15.:await physics_frame
+	expect(not m.occupied() and g.fighters[0].active(),"stall exit replicates alongside Overdrive shutdown")
+	expect(a.vibe.hp==[25.,25.],"both agents recover to full during flight")
+	await quick_hacks(a,b)
+	# Skip the quiet part of the round once each peer has seen the final tick.
+	for seconds in [50.,100.]:
+		if hero==host:
+			await create_timer(.65).timeout
+			g.elapsed=seconds
+		while g.elapsed<seconds or a.levels[1]<(2 if seconds==50. else 3):await physics_frame
+		expect(a.levels[1]==(2 if seconds==50. else 3),"timed upgrade at %d seconds"%seconds)
+	print("OVERDRIVE hero=",hero," hover=",hover," high=",high," damage=",a.stats.damage," level=",a.levels[1])
+	if hero==host:await create_timer(.5).timeout
+	g.leave_lan()
+	print("LAN MATCH CHECKS ",checks," hero=",hero," failed ",failures)
+	quit(int(not failures.is_empty()))
+
+# Only one peer sends input. The guest being carried must see the same
+# movement as the other observers, even when trying to jump or cast.
+func airlift(a,b):
+	var suit=a.vibe.suit
+	if hero==3:
+		g.yaw=-PI*.5
+		g.pitch=-.35
+		key(KEY_W)
+		while suit.active and suit.age<7.5 and a.xz().distance_to(b.xz())>3.:await physics_frame
+		key(KEY_W,false)
+		while suit.active and suit.age<7.65 and suit.lift.candidate()!=b:await physics_frame
+		expect(suit.lift.candidate()==b,"guest sees the pickup available before pressing E")
+		tap(KEY_E)
+	while suit.active and suit.age<7.85 and not suit.lift.target:await physics_frame
+	expect(suit.lift.target==b and b.carried_by==a,"host selects and replicates a single passenger")
+	if hero==1 and b.carried_by:
+		tap(KEY_SPACE)
+		tap(KEY_Q)
+	var origin:Vector3=a.position
+	while suit.active and suit.age<8.:await physics_frame
+	if hero==3:
+		g.yaw=PI
+		g.pitch=.79
+		key(KEY_W)
+	# Slow guests may receive the final hover and drop in the same poll.
+	# Observe the passenger throughout the climb, then compare positions.
+	var airborne:=false
+	while suit.active and suit.age<9.6:
+		if hero==3 and suit.age>=8.92 and Input.is_physical_key_pressed(KEY_W):key(KEY_W,false)
+		if b.carried_by==a and b.position.y>2. and b.position.distance_to(a.position)<3.:airborne=true
+		await physics_frame
+	if hero==3:key(KEY_W,false)
+	expect(a.position.y>origin.y+3. and a.position.z>origin.z+3.,"forward thrust follows yaw and pitch")
+	expect(airborne and b.cds[0]==0.,"passenger follows the climb and cannot cast")
+	var drop:Vector3=b.position
+	if hero==3:tap(KEY_E)
+	while suit.active and suit.age<10.85:await physics_frame
+	expect(not suit.lift.target and not b.carried_by and b.position.y<drop.y-1.,"E drops the passenger into free fall")
+	expect(a.position.y>origin.y+3. and b.xz().distance_to(Vector2(drop.x,drop.z))<2.,"pilot hovers over the drop point")
+
+func quick_hacks(a,target):
+	var h=a.vibe.hacks
+	var start:float=g.elapsed
+	var hp:float=target.hp
+	if hero==3:tap(KEY_F)
+	while not h.selecting and g.elapsed<start+1.:await physics_frame
+	expect(h.selecting and h.target==target and h.left>3. and not a.vibe.suit.active,"F targets the closest active rival after landing")
+	while g.elapsed<start+.5:await physics_frame
+	if hero==3:
+		tap(KEY_X)
+		tap(KEY_ESCAPE)
+	while h.selecting and g.elapsed<start+1.5:await physics_frame
+	expect(not h.selecting and not a.vibe.typing and not g.lan_match.menu_open and a.cds[1]==0.,"Escape closes the selector without spending cooldown")
+	while g.elapsed<start+1.:await physics_frame
+	if hero==3:tap(KEY_F)
+	while not h.selecting and g.elapsed<start+2.:await physics_frame
+	expect(h.selecting and h.target==target,"the pilot can immediately acquire another lock")
+	while g.elapsed<start+1.5:await physics_frame
+	if hero==3:tap(KEY_2)
+	while h.effect==0 and g.elapsed<start+2.5:await physics_frame
+	expect(not h.selecting and h.effect==2 and h.target==target and a.cds[1]>17.,"remote choice commits Corrupt and starts its own cooldown")
+	while h.effect==2 and h.ticks<3 and g.elapsed<start+6.:await physics_frame
+	expect(h.ticks==3 and target.hp==hp-18. and h.age>=2.95,"three host pulses reach the selected client")
+	while h.effect==2 and g.elapsed<start+9.:await physics_frame
+	expect(h.effect==0 and h.target==null and target.hp==hp-36. and a.stats.damage==54.,"six host pulses, no guest damage, lock released")
+	expect(a.cds[1]>11. and a.cds[1]<12.2 and a.charge<100.,"Quick Hacks cooldown and recharge remain independent")

@@ -5,7 +5,7 @@ const NAMES=[
 	["WEB SWING","LEG DAY","BEAST MODE"],
 	["SOUND CHECK","THROW YOUR VOICE","TRIPLE TWISTER"],
 	["PERSONAL SPACE","REVIEW BOMB","LORD OF THE FLIES"],
-	["CLAUDE, COVER ME","CHATGPT, HANDLE THIS","RUN IN PARALLEL"]]
+	["CUT & PASTE","QUICK HACKS","CODEX OVERDRIVE"]]
 const STATS=[
 	[
 		{"Charges":["",1,2,3],"Recharge":["s",7,6,5]},
@@ -20,9 +20,9 @@ const STATS=[
 		{"Damage":["",18,24,30],"Stun":["s",.34,.55,.8]},
 		{"Duration":["s",8,10,12],"Damage per tick":["",6,8,10]}
 	],[
-		{"Duration":["s",3,4,5],"Damage blocked":["%",82,88,94]},
-		{"Target range":[" m",16,20,24],"Damage":["",28,34,40]},
-		{"Time per cast":["s",1.1,.94,.78],"Damage per cast":["",16,19,22]}
+		{"Distance":[" m",14,17,20],"Burst damage":["",8,10,12]},
+		{"Siphon":[" HP",12,15,18],"Corrupt":["/s",6,7,8],"Crash":[" HP",24,28,32]},
+		{"Flight":["s",12,12,12],"Overhealth":[" HP",30,36,42]}
 	]
 ]
 

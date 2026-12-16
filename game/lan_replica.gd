@@ -22,8 +22,9 @@ const MOVE_SHIFT:=14
 enum Web { STOCK=EXTRA, SWING, ANCHOR, ANCHOR_Y, ANCHOR_Z, FLIGHT, TENSION, SLACK,
 	COOLDOWN, PURSUIT, UPPERCUT, RIVAL, AGE, TRAVEL, TOSS, BAR, BAR_Y, BAR_Z, END }
 enum Voice { ACTIVE=EXTRA, POINT, POINT_Y, POINT_Z, ANGLE, END }
-enum Helper { FLYING=EXTRA, DURATION, START, START_Y, START_Z, GOAL, GOAL_Y, GOAL_Z, END }
-const HERO_END:=[Web.END,Voice.END,EXTRA+3,Helper.END]
+const VIBE=preload("res://vibe_replica.gd")
+const HERO_END:=[Web.END,Voice.END,EXTRA+3,EXTRA]
+var vibe:=VIBE.new()
 
 class Track:
 	var goal:Vector3
@@ -60,6 +61,7 @@ func clear():
 				a.model._dylan.trick=-1
 				a.gainer_time=0.
 	tracks.clear()
+	vibe.clear()
 
 func grounded(a)->bool:
 	return tracks[a].floor if tracks.has(a) else a.is_on_floor()
@@ -110,9 +112,7 @@ func capture(a)->PackedFloat32Array:
 			var at:Vector3=echo.position if echo else Vector3.ZERO
 			data.append_array(PackedFloat32Array([int(echo!=null),at.x,at.y,at.z,echo.rotation.y if echo else 0.]))
 		2:data.append_array(PackedFloat32Array([a.last_can.x,a.last_can.y,a.last_can.z]))
-		3:
-			data.append_array(PackedFloat32Array([a.flying,a.helper_duration,
-				a.from_point.x,a.from_point.y,a.from_point.z,a.endpoint.x,a.endpoint.y,a.endpoint.z]))
+		3:vibe.capture(a,data)
 	if pose in ["mantle","dodge","airdash"]:
 		var direction:Vector3=a.model.ledge if pose=="mantle" else a.model.dodge_vec
 		data.append_array(PackedFloat32Array([direction.x,direction.y,direction.z]))
@@ -134,6 +134,7 @@ func receive(a,d:PackedFloat32Array):
 	if trick< -1 or (trick>=0 and (trick>=a.model._dylan.QUIPS.size() or not (bits & COAST))):return
 	var direction:=pose in ["mantle","dodge","airdash"]
 	var offset:int=HERO_END[a.kind]
+	if a.kind==3:offset+=VIBE.SIZE
 	if d.size()!=offset+int(direction)*3+int(bool(bits & LINK))*6+int(bool(bits & SPIN))*5:return
 	var first:=not tracks.has(a)
 	if first:tracks[a]=Track.new()
@@ -153,7 +154,9 @@ func receive(a,d:PackedFloat32Array):
 	t.fraction=d[FRACTION]
 	t.remaining=INTERVAL
 	t.age=0.
-	if first or a.position.distance_squared_to(t.goal)>144.:
+	var origin:Vector3=a.position
+	var blink:bool=a.kind==3 and not first and d[CD_Q]>a.cds[0]+.1 and origin.distance_squared_to(t.goal)>.01
+	if first or blink or a.position.distance_squared_to(t.goal)>144.:
 		a.position=t.goal
 		a.rotation.y=t.yaw
 	if first or pose!=a.pose_action or trick!=t.trick or a.combo!=int(d[COMBO]):a.pose_fraction=t.fraction
@@ -214,17 +217,24 @@ func receive(a,d:PackedFloat32Array):
 		a.twister.flight_time=d[offset+1]
 		a.twister.center=_vec(d,offset+2)
 	elif a.twister:a.clear_twister()
-	_health(a,d[HP],bool(bits & ALIVE))
+	var armor_loss:=0.
+	if a.kind==3:
+		var suit=a.vibe.suit
+		var before:float=suit.overhealth
+		a.alive=bool(bits & ALIVE)
+		vibe.receive(a,d,EXTRA,blink,origin)
+		if suit.active:armor_loss=maxf(0.,before-suit.overhealth)
+	_health(a,d[HP],bool(bits & ALIVE),armor_loss)
 	_melee(a,d,bits)
 	_abilities(a,d,bits,cast)
 
-func _health(a,hp:float,alive:bool):
-	if hp<a.hp:
+func _health(a,hp:float,alive:bool,armor_loss:=0.):
+	if hp<a.hp or armor_loss>0.:
 		a.health.lose(a.hp,hp)
 		a.model.hurt()
 		if a.shield and (a.guard or a.stamina<=2.):a.shield.impact(a.stamina/a.gear.max_hp(),not a.guard)
 		if a==a.arena.player or a.backing.visible:
-			a.fx.action_fx.readout.damage_bursts.push(a,a.hp-hp)
+			a.fx.action_fx.readout.damage_bursts.push(a,a.hp-hp+armor_loss)
 			a.fx.audio("guard" if a.guard else "hit",-4.)
 		if a==a.arena.player:a.arena.flash=.55
 		a.fx.burst(a.position+Vector3.UP,a.color,6 if alive else 21)
@@ -244,17 +254,19 @@ func _melee(a,d:PackedFloat32Array,bits:int):
 	a.model.combo_stage=a.combo
 	a.attack_dir=Vector3(d[DIR_X],0.,d[DIR_Z])
 	if a.hitting<=0. or not a.alive:
-		if a.cue or not a.assistants.is_empty():a.clear_move()
+		if a.cue:a.clear_move()
 		return
 	if began:
 		a.clear_move()
 		a.previous_limb=Vector3.ZERO
-		var step:Array=MOVES.STRINGS[a.style][a.combo]
+		var step:Array=a.vibe.MELEE[a.combo] if a.vibe and a.model.vibe_smack else MOVES.STRINGS[a.style][a.combo]
 		a.hit_length=step[1]
 		a.move_title=step[0]
 		a.limb=step[6]
 		a.footprint.configure(step,a.gear.reach())
 		var area=a.footprint
+		if a.vibe and a.combo==3 and not a.model.vibe_smack and not a.contact_done:
+			a.vibe.event("deploy",a.position,a.position+a.attack_dir*(area.reach-area.width))
 		if not a.contact_done:
 			a.cue=a.fx.tell(a.position,a.attack_dir,area.reach,area.half,a.color,a.hit_length*MOVES.RELEASE,a,area.shape,area.width)
 		if a==a.arena.player:a.fx.audio("miss",-8.)
@@ -328,15 +340,6 @@ func _abilities(a,d:PackedFloat32Array,bits:int,cast:bool):
 			elif a.double_halo:
 				a.fx.release(a.double_halo)
 				a.double_halo=null
-		3:
-			a.helper_duration=d[Helper.DURATION]
-			a.from_point=_vec(d,Helper.START)
-			a.endpoint=_vec(d,Helper.GOAL)
-			if a.flying<=0. and d[Helper.FLYING]>0.:a.fx.beam(a.from_point,a.endpoint,a.fx.MINT,a.helper_duration)
-			if a.flying>0. and d[Helper.FLYING]<=0.:a.fx.ring(a.endpoint-Vector3.UP,2.9,a.fx.MINT,.55)
-			a.flying=d[Helper.FLYING]
-			a.fx.present(a.helper,a.alive and (a.aura>0. or a.ult>0.))
-			a.fx.present(a.helper2,a.alive and a.flying>0.)
 	if cast and not (a.kind==0 and a.model.skill==0):
 		a.fx.power(a,a.model.skill)
 		if a==a.arena.player:a.fx.audio("power",-5.)
@@ -377,7 +380,9 @@ func render(a,dt:float):
 		a.gainer_time=(1.-a.pose_fraction)*a.GAINER_DURATION if a.pose_action=="gainer" else 0.
 		a.model._dylan.replicated=true
 		a.model._dylan.trick=t.trick
+	elif a.kind==3:vibe.render(a,dt,blend)
 	a.model.pose(dt,pace,t.floor,a.pose_action,a.pose_fraction)
+	if a.vibe:a.vibe.presentation(dt)
 	if not stale and distance<900.:a.pose_effects(pace,t.floor,distance)
 	if a.heel_cast and a.pose_action=="heels":
 		for i in TWISTER.HEELS.CLICKS.size():
@@ -404,16 +409,6 @@ func render(a,dt:float):
 		a.rope.material_override.set_shader_parameter("stress",tension)
 		a.rope.material_override.set_shader_parameter("sag",0. if a.duel.active or not a.web.caught else minf(.64,a.web.slack*3.4)*(1.-tension))
 	if a.halo:a.halo.position=a.position+Vector3.UP*.12
-	if a.kind==3:
-		if not stale and distance<900. and a.hitting>0. and a.pose_action=="hit" and a.pose_fraction<.76:
-			a.move_assistants(a.pose_fraction)
-		elif not a.assistants.is_empty():a.clear_assistants()
-		if a.helper.visible:
-			a.helper.position.y=1.4+.12*sin(a.arena.elapsed*6.)
-			a.helper.look_at(eye,Vector3.UP,true)
-		if a.flying>0.:
-			a.helper2.position=a.from_point.lerp(a.endpoint,1.-a.flying/a.helper_duration)
-			a.helper2.look_at(eye,Vector3.UP,true)
 	var flip:bool=a.gainer_time>0. and (a.pose_fraction<.25 or a.pose_fraction>.68)
 	if not stale and (a.dodge>0. or flip):a.fx.afterimages.sample(a,dt)
 	if not stale and distance<1600.:a.fx.thrusters(a,dt)

@@ -55,6 +55,8 @@ func objective(h):
 		elif a.alive:
 			h._bar(136,y+12,77,7,h.NAVY,2)
 			h._bar(136,y+12,maxf(.5,.77*a.hp),7,tint,2)
+			if a.vibe and a.vibe.suit.overhealth>0.:
+				h._bar(136,y+6,.77*a.vibe.suit.overhealth,4,Color("63ffe4"),2)
 		else:h._type("OUT",177,y+14,14,h.GHOST,62,true)
 		if i==game.kind:h._type("YOU",228,y+15,11,h.LIGHT,23,true)
 	h._type("ESC   OPTIONS",38,93+game.fighters.size()*35,13,h.LIGHT,133,false,4)

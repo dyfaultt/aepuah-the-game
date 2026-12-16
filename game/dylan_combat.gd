@@ -350,10 +350,10 @@ func _contact(a):
 			score=rank
 			best=b
 	if not best:return
-	var before:float=best.hp
+	var before:float=best.combat_hp()
 	var guarded:bool=best.guarding(a.position)
 	best.take(a,a.power(1,"Damage"),2.9,false,null,a.CHAIN.POWER,LAUNCH_POSE)
-	if best.hp>=before or (guarded and best.guard):return
+	if best.combat_hp()>=before or (guarded and best.guard):return
 	a.fx.duel_event(a,"launch",best.position+Vector3.UP*1.25)
 	a.velocity=a.velocity.limit_length(2.6)
 	if a.human:a.impact_pause=.034

@@ -132,6 +132,9 @@ func reset():
 	cooldown=0.
 
 func toggle():
+	if fighter.vibe and fighter.vibe.suit.active:
+		if _player():fighter.vibe.say("Suit active",.85)
+		return
 	if on:
 		if not _navy and not slamming and fighter.stun<=0. and fighter.gear.frozen<=0.:_dive()
 		return

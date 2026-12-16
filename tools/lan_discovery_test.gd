@@ -54,7 +54,7 @@ func run():
 
 	# Invalid announcements cannot add a room, replace its name or extend its lifetime.
 	var before:int=guest._seen["127.0.0.1"]
-	var bad:=[ "AEPUAH/3 ROOM 1 OLD",DISCOVERY.REPLY+"0 VACANT",DISCOVERY.REPLY+"5 EXTRA",
+	var bad:=[ "AEPUAH/4 ROOM 1 OLD",DISCOVERY.REPLY+"0 VACANT",DISCOVERY.REPLY+"5 EXTRA",
 		DISCOVERY.REPLY+"1 BAD\nNAME",DISCOVERY.REPLY+"2 "+"A".repeat(32),DISCOVERY.REPLY+"1 "]
 	for text:String in bad:
 		expect(not guest._receive("127.0.0.1",text.to_ascii_buffer(),before+100),"reject "+text)

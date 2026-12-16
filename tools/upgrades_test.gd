@@ -80,10 +80,12 @@ func start(kind:int,lv:int):
 	expect(hero.gear.passives.is_empty() and hero.gear.active=="" and hero.buff<=0.,"no unrelated gear bonus")
 	for slot in 3:
 		var rows=POWERS.STATS[kind][slot]
-		expect(rows.size()==2 and not POWERS.NAMES[kind][slot].is_empty(),"upgrade card data")
+		expect(rows.size()==(3 if kind==3 and slot==1 else 2) and not POWERS.NAMES[kind][slot].is_empty(),"upgrade card data")
 		for key in rows:
 			var row=rows[key]
-			expect(row.size()==4 and row[1]!=row[2] and row[2]!=row[3],"distinct values "+key)
+			if kind==3 and slot==2 and key=="Flight":
+				expect(row==["s",12,12,12],"flight time stays fixed at every rank")
+			else:expect(row.size()==4 and row[1]!=row[2] and row[2]!=row[3],"distinct values "+key)
 			near(hero.power(slot,key),row[lv],key)
 			expect(POWERS.format_stat(row,lv)==str(row[lv])+row[0],"display units "+key)
 	if lv>1:
@@ -233,35 +235,56 @@ func braeden():
 	expect(not hero.halo and not hero.double_halo,"both clouds released")
 
 func dylan_m():
-	position_target(2.)
+	var p=hero.vibe.p
+	var origin:Vector3=hero.position
+	var distance:=11.+3.*level
+	var burst:=6.+2.*level
+	position_target(1.2)
+	var arrival=game.fighters[5]
+	arrival.spawn_delay=0.
+	arrival.position=origin+Vector3.BACK*(distance+1.)
 	hero.cast(0)
-	near(hero.aura,2.+level,"cover duration")
+	near(hero.position.distance_to(origin),distance,"neutral blink travels backward")
+	expect(hero.position.z>origin.z,"neutral blink direction")
+	near(hero.cds[0],11.-level,"blink cooldown")
+	near(100.-rival.hp,burst,"departure contact")
+	near(100.-arrival.hp,burst,"arrival contact")
 	hero.take(rival,50.,0.)
-	near(100.-hero.hp,50.*.82*(.24-.06*level),"front damage reduction")
-	step((2+level)*60+1)
-	expect(hero.aura<=0. and hero.helper.visible,"shield protection expires before fade")
-	step(16)
-	expect(not hero.helper.visible,"shield fades")
-	var reach:=12.+4.*level
-	position_target(reach-.1)
-	hero.cast(1)
-	expect(hero.endpoint.distance_to(rival.position+Vector3.UP)<.01,"target at outer edge")
-	step(33)
-	near(100.-rival.hp,22.+6.*level,"manual helper hit")
-	position_target(3.)
-	ultimate(8.)
-	step(1)
-	var interval:float=[1.1,.94,.78][level-1]
-	near(hero.tick,interval,"automatic helper interval")
-	step(32)
-	near(100.-rival.hp,13.+3.*level,"automatic helper hit")
-	step(ceili(interval*60.)-33)
-	expect(hero.flying<=0.,"no early automatic recast")
-	step(2)
-	expect(hero.flying>0.,"automatic recast on schedule")
-	hero.walk=Vector3.RIGHT
-	step(1)
-	expect(hero.ult<=0.,"movement interrupts Run in Parallel")
+	near(hero.hp,100.,"blink avoids attacks in transit")
+	arrival.spawn_delay=99.
+	step(24)
+	hero.take(rival,10.,0.)
+	expect(hero.hp<100.,"transit ends")
+	var suit=hero.vibe.suit
+	var hacks=hero.vibe.hacks
+	near(hero.power(1,"Siphon"),9.+3.*level,"Siphon card")
+	near(hero.power(1,"Corrupt"),5.+level,"Corrupt per second card")
+	near(hero.power(1,"Crash"),20.+4.*level,"Crash card")
+	for option in range(1,4):
+		position_target(8.)
+		hero.hp=60.
+		hero.cds[1]=0.
+		hero.cast(1)
+		expect(hacks.selecting and hacks.target==rival and hero.cds[1]==0.,"menu with no cooldown")
+		expect(hacks.select(option) and hero.cds[1]==18.,"commit option %d"%option)
+		step(360 if option==2 else 60)
+		var amount:float=[9.+3.*level,6.*(5.+level),20.+4.*level][option-1]
+		near(100.-rival.hp,amount,"ranked hack damage %d"%option)
+		near(hero.hp-60.,amount if option==1 else 0.,"healing for option %d"%option)
+		expect(rival.hit_chain.hits==0,"hack cannot start a combo")
+	position_target(8.)
+	ultimate(1.5+12.+.45)
+	expect(suit.active and not p.busy(),"suit and Quick Hacks have independent resources")
+	near(suit.overhealth,24.+6.*level,"bonus health scales with Overdrive")
+	near(suit.remaining(),12.,"fixed piloting time")
+	step(91)
+	hero.cast(2)
+	expect(suit.volleys==2,"R fires in flight")
+	step(roundi(suit.duration*60.)-91)
+	near(rival.hp,82.,"same volley damage at each level")
+	expect(not p.busy() and not suit.active and suit.overhealth==0.,"release removes temporary health")
+	expect(hero.charge<100. and hero.ult==0.,"Overdrive needs a fresh meter")
+	expect(rival.hit_chain.hits==0,"missiles cannot start a combo")
 
 func run():
 	seed(7597)

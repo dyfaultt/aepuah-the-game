@@ -71,6 +71,10 @@ func after_pose():
 		caster.ult_age=99.
 		if caster.human:caster.arena.announce("TWISTER MISSED",.8)
 		return
+	if target.vibe and target.vibe.absorb():
+		caster.ult=0.
+		caster.ult_age=99.
+		return
 	_catch()
 
 func _catch():

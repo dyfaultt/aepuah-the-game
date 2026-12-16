@@ -163,7 +163,7 @@ func _draw():
 	draw_texture_rect(dot_tile,Rect2(0,0,1440,510),true,Color(1,1,1,.085))
 	_type("PLAY WITH FRIENDS",92,77,69,LIGHT,505,false,9,.28,-.025)
 	_stamp(session.room_name if lobby else "1–%d PLAYERS"%session.CAPACITY,627,56,214,LEMON)
-	var hint := "Host a room to practice alone or play with friends on the same Wi-Fi."
+	var hint := "Practice alone, join a nearby room or enter the host’s reachable IP address."
 	var exit_title := "BACK" if manual else "SOLO MENU"
 	if connecting:
 		hint = "Connecting to the host. Your fighter will be reserved automatically."
@@ -222,7 +222,7 @@ func _card(hero:int,owner:int,selected:bool,editable:bool):
 func _connect_options():
 	_type("START A ROOM",98,573,25,GHOST,410)
 	_button("host","HOST GAME",92,614,434,63,"H",49,false,MINT)
-	_copy("Friends on your Wi-Fi will see your room.",98,717,18,GHOST,false,442)
+	_copy("Direct connection uses UDP 28404.",98,717,18,GHOST,false,442)
 	draw_line(Vector2(578,558),Vector2(578,735),Color("37416a"),2)
 	_type("JOIN BY ADDRESS" if manual else "NEARBY GAMES",639,573,25,GHOST,327)
 	var rooms := discovery.rooms

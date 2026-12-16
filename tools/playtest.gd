@@ -37,6 +37,7 @@ func test_reach(p):
 	near.position.z-=reach+BODY-.03
 	far.position.z-=reach+BODY+.03
 	side.position.x+=1.30
+	if p.vibe:p.vibe.remember(near) # fighting a rival takes priority over a closer bystander
 	p.strike()
 	var cue=g.fx.action_fx.waves.back()
 	expect(is_equal_approx(cue.material_override.get_shader_parameter("radius"),reach),"Footprint radius")
@@ -261,8 +262,17 @@ func begin():
 			send(KEY_Q,false)
 			expect(p.swing==0.,"Web release")
 		await frames(73)
+		if p.vibe:
+			var host=g.fighters[4]
+			host.position=p.position+p.facing*3.
+			host.next_think=90.
+			host.spawn_delay=0.
 		send(KEY_F)
-		expect(p.cds[1]>0,"Secondary ability %d"%i)
+		expect(p.vibe.hacks.selecting if p.vibe else p.cds[1]>0,"Secondary ability %d"%i)
+		if p.vibe:
+			send(KEY_F,false)
+			send(KEY_3)
+			expect(p.vibe.hacks.effect==3 and p.cds[1]==18.,"Crash selected")
 		await frames(110)
 		if i==1:
 			var target=g.fighters[4]
@@ -274,6 +284,12 @@ func begin():
 		expect(p.ult>0,"Ultimate %d"%i)
 		await frames(110)
 		expect(p.ult>0,"Ultimate in progress")
+		if p.vibe:
+			var suit=p.vibe.suit
+			expect(suit.piloting() and suit.overhealth>0.,"R launches during the hack cooldown")
+			send(KEY_R,false)
+			send(KEY_R)
+			expect(suit.volleys==2 and suit.missiles.size()==3,"R recast fires")
 		if i==1:expect(g.fighters[4].twister!=null,"R lifted the aimed rival")
 		send(KEY_ESCAPE)
 		expect(g.mode=="pause","Paused")

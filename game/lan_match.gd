@@ -5,6 +5,7 @@ extends RefCounted
 const Controls=preload("res://lan_input.gd")
 const ROUND_SECONDS:=150.
 const COUNTDOWN:=3.
+const HACK_RANK_SECONDS:=50.
 const OPEN_RADIUS:=46.
 const SPAWNS:=[Vector2(0,17),Vector2(17,0),Vector2(0,-17),Vector2(-17,0)]
 const FINISH:=Vector2(0,7)
@@ -26,6 +27,9 @@ var finished:=false
 var menu_open:=false
 var watching:=0
 var order:=PackedInt32Array()
+var _suit_online:=false
+var _passenger
+var _hack_menu:=false
 var _web_down:=false
 var _web_time:=0.
 var _web_mark
@@ -97,6 +101,7 @@ func _leave_stall():
 
 func close():
 	_leave_stall()
+	if by_hero.has(3):by_hero[3].vibe.suit.lift.reset()
 	replica.clear()
 	for camera in cameras:
 		if camera!=g.cam:camera.queue_free()
@@ -115,6 +120,7 @@ func command(key:String):
 func _menu(value:bool):
 	menu_open=value
 	local.reset()
+	if value and g.kind==3:local.cancel_hack()
 	if occupied() and g.kind==0:
 		_push_key=0
 		local.pressed=Controls.PUSH_CANCEL
@@ -128,6 +134,8 @@ func release_controls():
 func input(e):
 	var k:int=e.physical_keycode if e is InputEventKey else -1
 	var b:int=e.button_index if e is InputEventJoypadButton else -1
+	if not finished and not menu_open and countdown<=0. and g.player.active():
+		if local.hack_event(g.player.vibe,e) or local.prompt_event(g,e):return
 	if e.is_pressed() and not e.is_echo():
 		var back:=k==KEY_ESCAPE or b==JOY_BUTTON_START
 		var accept:=k in [KEY_ENTER,KEY_KP_ENTER] or b==JOY_BUTTON_A
@@ -226,6 +234,7 @@ func _host_step(dt:float):
 	else:
 		g.elapsed+=dt
 		_ring()
+		_rank_hacks()
 		if occupied() and stall.advance(dt,g.fx if g.kind==0 else null):_leave_stall()
 		for a in g.fighters:
 			if a.active():_drive(a,drivers[a.number],dt)
@@ -241,9 +250,17 @@ func _host_step(dt:float):
 	if practice:
 		if finished:net.finish_round()
 		return
+	var vibe=by_hero[3].vibe if by_hero.has(3) else null
+	var suited:bool=vibe!=null and vibe.suit.active
+	var passenger=vibe.suit.lift.target if suited else null
+	var choosing:bool=vibe!=null and vibe.hacks.selecting
 	var important:bool=finished or g.alive!=previous_alive or g.frame_index==1 or (counting and countdown<=0.)
 	important=important or (was_occupied and not occupied())
+	important=important or suited!=_suit_online or passenger!=_passenger or choosing!=_hack_menu
 	if important or g.frame_index%2==0:
+		_suit_online=suited
+		_passenger=passenger
+		_hack_menu=choosing
 		var fighters:=[]
 		for a in g.fighters:fighters.append(replica.capture(a))
 		var packet:={"fighters":fighters,"elapsed":g.elapsed,"waiting":waiting,
@@ -279,12 +296,36 @@ func _ring():
 	g.zone=Vector2.ZERO.lerp(FINISH,smoothstep(35.,120.,g.elapsed))
 	g.radius=lerpf(OPEN_RADIUS,.35,smoothstep(10.,ROUND_SECONDS,g.elapsed))
 
+# LAN has no upgrade cards. Timed upgrades affect Quick Hacks. Flight stays independent.
+func _rank_hacks():
+	if not by_hero.has(3):return
+	var a=by_hero[3]
+	var rank:=clampi(1+floori(g.elapsed/HACK_RANK_SECONDS),1,3)
+	if a.alive and rank>a.levels[1]:a.levels[1]=rank
+
 func _drive(a,d,dt:float):
-	if age-d.last_seen>.4:d.stop()
+	if age-d.last_seen>.4:
+		d.stop()
+		if a.vibe:
+			a.vibe.hacks.cancel()
+			a.vibe.suit.lift.interrupt()
+	if a.carried_by:
+		# Discard input edges while suspended, including a pending web release.
+		d.stop()
+		if a.kind==0 and _web_down:cancel_web()
+		a.walk=Vector3.ZERO
+		a.want_run=false
+		a.mantle.held=false
+		return
+	a.suit_down=false
+	if d.drive_prompt(a):return
 	a.facing=Vector3.FORWARD.rotated(Vector3.UP,d.yaw)
 	a.walk=d.walk
 	a.want_run=bool(d.held&Controls.RUN)
 	a.mantle.held=bool(d.held&Controls.CLIMB)
+	var suited:bool=a.vibe!=null and a.vibe.suit.active
+	if a.vibe:a.vibe.suit.pitch=d.pitch
+	a.suit_down=suited and bool(d.held&Controls.DESCEND)
 	a.defend(bool(d.held&Controls.GUARD) or bool(d.pressed&Controls.GUARD_DOWN))
 	if a!=g.player:
 		var cam:Camera3D=cameras[a.number]
@@ -300,12 +341,14 @@ func _drive(a,d,dt:float):
 		cam.position.y=maxf(.4,cam.position.y)
 	var p:int=d.pressed
 	d.pressed=0
-	if p&Controls.JUMP:a.jump()
-	if p&Controls.DASH:a.request_dash(a.walk if a.walk.length_squared()>.01 else a.facing)
+	if not suited and p&Controls.JUMP:a.jump()
+	if not suited and p&Controls.DASH:a.request_dash(a.walk if a.walk.length_squared()>.01 else a.facing)
 	if p&Controls.STRIKE:a.strike()
 	if d.held&Controls.ATTACK and (a.combo>0 or a.walk_age>=.25):a.buffer_follow()
 	if a.kind==0:_web(a,p,bool(d.held&Controls.WEB),dt)
-	elif p&Controls.FIRST:a.cast(0)
+	elif p&Controls.FIRST:d.cast_q(a)
+	if a.vibe and a.vibe.hacks.selecting:return
+	if suited and p&Controls.GRAB:a.vibe.suit.lift.toggle()
 	if p&Controls.SECOND:a.cast(1)
 	if p&Controls.ULTIMATE:a.cast(2)
 
@@ -385,6 +428,10 @@ func hud(data:Dictionary):
 	data.goal=g.zone
 	var cast=by_hero[1].heel_cast if by_hero.has(1) else null
 	data.banner="TWISTER!   DODGE ON LANDING" if cast and cast.target==g.player else ""
+	if g.player.carried_by:data.banner="AIRLIFT   /   CARRIED BY DYLAN M"
+	if not data.banner and g.kind==3 and g.player.levels[1]>1:
+		var rank:int=g.player.levels[1]
+		if g.elapsed-(rank-1)*HACK_RANK_SECONDS<2.:data.banner="QUICK HACKS   /   LEVEL %d"%rank
 	data.fine=""
 	data.kills=g.player.stats.kills
 	if not g.player.alive or menu_open or finished or (g.kind==0 and occupied()):
