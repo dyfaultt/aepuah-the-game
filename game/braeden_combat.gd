@@ -108,12 +108,13 @@ func swarm_stat(slot:int,label:String)->float:
 func show_teleport(committed:=false):
 	if not fighter.human or fighter.arena.autoplay:return
 	var preview:=teleport_preview()
+	preview.committed=committed
 	if committed and prepared.is_finite():
 		preview.point=prepared
 		preview.valid=true
 		preview.ready=true
 		preview.reason=""
-	fighter.fx.action_fx.readout.teleport.show_preview(fighter,preview,.55)
+	fighter.fx.action_fx.readout.teleport.show_preview(fighter,preview,1.1)
 
 func teleport_preview()->Dictionary:
 	if not is_instance_valid(fighter) or fighter.kind!=2 or not fighter.active():return {}
