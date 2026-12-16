@@ -3,7 +3,7 @@ extends SceneTree
 ## physics world and connects through the same lobby and RPCs as a laptop.
 var g
 var hero:int
-var host:=3
+var host:int
 var failures:=[]
 var checks:=0
 
@@ -43,13 +43,13 @@ func click():
 # and the snapshots on each machine, without setting any minigame state.
 func opening(m,rematch:bool):
 	var dylan=g.fighters[0]
-	var iggy=g.fighters[1]
+	var rivals:Array=g.fighters.slice(1)
 	expect(m.occupied() and m.stall!=null and not dylan.active(),"Dylan occupied at GO")
 	if not m.stall:return
 	expect(m.stall.count==0 and m.stall.pressure==0. and m.stall.held==0 and m.stall.exit_time<0.,"fresh gauge at GO")
-	for i in range(1,4):
-		expect(g.fighters[1+i%3].can_hit(g.fighters[i]),"fighter %d targetable at GO"%i)
-	if hero==host:dylan.take(iggy,10.,0.)
+	for rival in rivals:
+		expect(rival.active() and dylan.can_hit(rival),"fighter %d targetable at GO"%rival.kind)
+	if hero==host and not rivals.is_empty():dylan.take(rivals[0],10.,0.)
 	if hero==0:
 		tap(KEY_TAB) # Solo skip must not work in LAN.
 		tap(KEY_F)
@@ -66,17 +66,16 @@ func opening(m,rematch:bool):
 	var successes:=-1
 	while m.occupied() and m.stall:
 		var s=m.stall
-		if dylan.active() or iggy.can_hit(dylan) or dylan.hp!=100. or dylan.stats.casts!=0 or dylan.position.distance_to(start)>.1:
+		if dylan.active() or rivals.any(func(a):return a.can_hit(dylan)) or dylan.hp!=100. or dylan.stats.casts!=0 or dylan.position.distance_to(start)>.1:
 			protected_until_exit=false
 		if walking and g.elapsed>=.32:
 			walking=false
 			key(KEY_W,false)
 			if hero!=0:click()
 		if not rematch and g.elapsed<1.:
-			for i in range(1,4):
-				var a=g.fighters[i]
-				if a.xz().distance_to(m.SPAWNS[i])>.25:moved[i]=true
-				if a.hitting>0.:struck[i]=true
+			for a in rivals:
+				if a.xz().distance_to(m.SPAWNS[a.kind])>.25:moved[a.kind]=true
+				if a.hitting>0.:struck[a.kind]=true
 		if s.exit_time>=0. and flush_at<0.:
 			flush_at=g.elapsed-s.exit_time
 			successes=s.count
@@ -94,25 +93,95 @@ func opening(m,rematch:bool):
 	if walking:key(KEY_W,false)
 	if pressing:key(KEY_SPACE,false)
 	expect(protected_until_exit,"only Dylan stays protected and locked until exit")
-	expect(not m.occupied() and m.stall==null and iggy.can_hit(dylan),"Dylan rejoins combat")
+	expect(not m.occupied() and m.stall==null and dylan.active() and rivals.all(func(a):return a.can_hit(dylan)),"Dylan rejoins combat")
 	if rematch:
 		expect(successes==0 and absf(flush_at-12.)<.15,"rematch auto-flush after 12 seconds")
 	else:
 		expect(successes==3 and flush_at>0. and flush_at<12.,"three successful releases before timeout")
-		for i in range(1,4):
-			expect(moved[i] and struck[i],"fighter %d can move and attack in the first second"%i)
+		for a in rivals:
+			expect(moved[a.kind] and struck[a.kind],"fighter %d can move and attack in the first second"%a.kind)
 	expect(flush_at>=0. and absf(g.elapsed-flush_at-1.28)<.2,"full exit with running round clock")
 	print("STALL host=",host," hero=",hero," count=",successes," flush=",flush_at," out=",g.elapsed)
 
+# A hero ID identifies a kit, not its position in a partial roster.
+func exercise_controls():
+	var jumped:={}
+	var origins:={}
+	for a in g.fighters:origins[a.kind]=a.xz()
+	var out_at:float=g.elapsed
+	var release_at:=out_at+.42
+	key(KEY_W)
+	tap(KEY_SPACE)
+	while g.elapsed<release_at+1.:
+		if g.elapsed>=release_at and Input.is_physical_key_pressed(KEY_W):key(KEY_W,false)
+		for a in g.fighters:
+			if a.position.y>.18 and a.xz().distance_to(origins[a.kind])>.25:jumped[a.kind]=true
+		await physics_frame
+	key(KEY_W,false)
+	for a in g.fighters:expect(jumped.has(a.kind),"move and jump %d"%a.kind)
+	# Use Braeden's thrown can instead of a lingering cloud when he's to
+	# deliver the next melee hit. The cloud alone could eliminate the host.
+	tap(KEY_F if hero<2 or (hero==2 and not origins.has(1)) else KEY_Q)
+	while g.elapsed<out_at+4. and g.fighters.any(func(a):return a.stats.casts==0):await physics_frame
+	for a in g.fighters:expect(a.stats.casts>0,"cast replicated %d"%a.kind)
+	expect(g.echoes.size()==int(origins.has(1)),"decoy only with Iggy")
+
+func guest_wins(m,by_hero:Dictionary):
+	var attacker
+	for candidate in [1,2,0,3]:
+		if candidate!=host and by_hero.has(candidate):
+			attacker=by_hero[candidate]
+			break
+	var owner=by_hero[host]
+	var deadline:float=g.elapsed+5.
+	if hero==host:
+		while attacker.casting>0. or owner.casting>0.:await physics_frame
+		attacker.position=Vector3(1,0.1,10)
+		owner.position=attacker.position+attacker.facing*1.55
+		owner.hp=1.
+	if hero==attacker.kind:
+		while owner.hp>1. and g.elapsed<deadline:await physics_frame
+		click()
+	while owner.alive and g.elapsed<deadline:await physics_frame
+	expect(g.alive==by_hero.size()-1 and not owner.alive and attacker.stats.kills==1,"remote attack eliminates host")
+	if hero==host and by_hero.size()>2:
+		await physics_frame
+		expect(g.fighters[m.watching].alive and not m.finished,"host spectates a survivor")
+		await create_timer(1.).timeout
+		for a in g.fighters:
+			if a.alive and a!=attacker:a.fined(200.)
+	while not m.finished:await physics_frame
+	expect(g.alive==1 and attacker.alive and g.won==(hero==attacker.kind),"common winner")
+	expect(m.order[0]==host and (hero!=host or g.place==by_hero.size()),"host placed last")
+
+func storm_finish(m):
+	# The first fighter may be a guest, and may not be Dylan J.
+	var survivor=g.fighters[0]
+	if hero==host:
+		await create_timer(.5).timeout
+		survivor.position=g.ground(m.FINISH)
+		g.elapsed=m.ROUND_SECONDS
+	while not m.finished:await physics_frame
+	expect(survivor.alive and g.alive==1 and g.won==(hero==survivor.kind),"storm and winner replicated")
+
 func run():
-	hero=int(OS.get_cmdline_user_args()[0])
-	if "--host-dylan" in OS.get_cmdline_user_args():host=0
+	var args:=OS.get_cmdline_user_args()
+	hero=int(args[0])
+	# The first digit hosts. Keep the original four-player invocation valid.
+	var lineup:="0312" if "--host-dylan" in args else "3012"
+	for arg in args:
+		if arg.begins_with("--heroes="):lineup=arg.trim_prefix("--heroes=")
+	host=int(lineup[0])
+	var selected:=[]
+	for digit in lineup:selected.append(int(digit))
+	selected.sort()
+	var practice:=selected.size()==1
 	g=load("res://main.tscn").instantiate()
 	root.add_child(g)
 	create_timer(60.).timeout.connect(timeout)
 	await physics_frame
 	await physics_frame
-	if "--expect-lobby" in OS.get_cmdline_user_args():
+	if "--expect-lobby" in args:
 		expect(g.mode=="lan_lobby","shareable build opens in the lobby")
 	else:tap(KEY_L)
 	tap(KEY_1+hero)
@@ -128,88 +197,63 @@ func run():
 		while g.lan_lobby.discovery.rooms.is_empty():await process_frame
 		expect(g.lan_lobby.selected_ip=="127.0.0.1","automatically select discovered host")
 		tap(KEY_ENTER)
-	while g.lan.players.size()<4:await process_frame
+	while g.lan.players.size()<selected.size():await process_frame
 	expect(g.lan.players[g.lan.local_id].hero==hero,"preferred fighter")
 	tap(KEY_SPACE)
-	for round_index in 2:
+	for round_index in (1 if practice else 2):
 		while not g.lan_match or g.lan_match.finished:await process_frame
 		expect(g.lan_lobby.discovery._socket==null,"stop discovery in match")
 		var m=g.lan_match
-		expect(g.fighters.size()==4 and g.player==g.fighters[hero],"four human slots and local view")
-		for i in 4:
-			expect(g.fighters[i].kind==i and (hero!=host or g.fighters[i].human),"no rookie or bot")
-		expect(g.crates.is_empty() and g.alive==4,"clean start")
+		var by_hero:={}
+		for a in g.fighters:by_hero[a.kind]=a
+		expect(g.fighters.map(func(a):return a.kind)==selected,"only selected fighters spawn in hero order")
+		for i in g.fighters.size():
+			var fighter=g.fighters[i]
+			expect(fighter.number==i and fighter.xz().distance_to(m.SPAWNS[fighter.kind])<.1,"dense index and original spawn")
+		expect(g.player==by_hero.get(hero) and g.player.human,"local fighter and controls")
+		expect(g.fighters[m.watching]==g.player,"camera starts on local fighter")
+		if hero==host:expect(g.fighters.all(func(a):return a.human),"no bot fills a free slot")
+		expect(g.crates.is_empty() and g.alive==selected.size(),"clean start")
+		expect(m.countdown>0. and g.elapsed==0. and not m.finished,"room has a countdown")
+		expect(m.occupied()==selected.has(0),"outhouse only for a selected Dylan J")
 		if round_index==1:
 			while m.countdown>1.:await physics_frame
 			expect(g.player.hp==100. and m.order.is_empty(),"rematch resets deaths")
 		while m.countdown>0.:await physics_frame
-		await opening(m,round_index==1)
-		if round_index==1:
-			if hero==host:
-				# Let every guest observe the exit before advancing the ring.
-				await create_timer(.5).timeout
-				# Move the clock to sudden death. Three stand outside,
-				# the last player is on the safe path.
-				g.fighters[0].position=g.ground(m.FINISH)
-				g.elapsed=m.ROUND_SECONDS
-			while not m.finished:await physics_frame
-			expect(g.fighters[0].alive and g.alive==1 and g.won==(hero==0),"storm and winner replicated")
+		expect(not m.waiting and g.fighters.all(func(a):return a.active() or a.kind==0),"only selected peers needed at GO")
+		if selected.has(0):await opening(m,round_index==1)
+		else:expect(not m.occupied() and m.stall==null,"no phantom outhouse")
+		if round_index==0:
+			await exercise_controls()
+			if practice:
+				var starting_radius:float=g.radius
+				g.elapsed=m.ROUND_SECONDS+1.
+				await physics_frame
+				await physics_frame
+				expect(g.lan.state=="playing" and not m.finished and not g.won and g.alive==1,"no automatic solo winner")
+				expect(g.radius==starting_radius and g.radius>=m.OPEN_RADIUS,"practice has no storm")
+				tap(KEY_ESCAPE)
+				tap(KEY_C)
+				break
+			await guest_wins(m,by_hero)
 		else:
-			# Four processes can render different frames under load. Observe the
-			# whole jump and synchronize each next action to the replicated state.
-			var jumped:=[false,false,false,false]
-			var origins:Array=g.fighters.map(func(a):return a.xz())
-			var out_at:float=g.elapsed
-			var release_at:=out_at+.42
-			key(KEY_W)
-			tap(KEY_SPACE)
-			while g.elapsed<release_at+1.:
-				if g.elapsed>=release_at and Input.is_physical_key_pressed(KEY_W):key(KEY_W,false)
-				for a in g.fighters:
-					if a.position.y>.18 and a.xz().distance_to(origins[a.kind])>.25:jumped[a.kind]=true
-				await physics_frame
-			key(KEY_W,false)
-			for i in 4:expect(jumped[i],"move and jump %d"%i)
-			tap(KEY_F if hero<2 else KEY_Q)
-			while g.elapsed<out_at+4. and g.fighters.any(func(a):return a.stats.casts==0):await physics_frame
-			for a in g.fighters:expect(a.stats.casts>0,"cast replicated %d"%a.kind)
-			expect(g.echoes.size()==1,"Iggy's decoy")
-			if hero==host:
-				# Place the host directly in front of the Iggy guest.
-				while g.fighters[1].casting>0. or g.player.casting>0.:await physics_frame
-				g.fighters[1].position=Vector3(1,0.1,10)
-				g.player.position=Vector3(-.55,0.1,10)
-				g.player.hp=1.
-			if hero==1:
-				while g.fighters[host].hp>1. and g.elapsed<out_at+6.:await physics_frame
-				click()
-			# Observe the reliable elimination, independently of which 30 Hz
-			# sample includes it. Keep the host spectating for a full second.
-			while g.fighters[host].alive and g.elapsed<out_at+8.:await physics_frame
-			if hero==host:
-				await physics_frame
-				expect(m.watching!=hero and not m.finished,"host spectates")
-			expect(g.alive==3 and not g.fighters[host].alive and g.fighters[1].stats.kills==1,"remote attack eliminates host")
-			if hero==host:
-				await create_timer(1.).timeout
-				g.fighters[2].fined(200.)
-				g.fighters[3-host].fined(200.)
-			while not m.finished:await physics_frame
-			expect(g.alive==1 and g.fighters[1].alive and g.won==(hero==1),"common winner")
+			await storm_finish(m)
 		print("ROUND ",round_index," host=",host," hero=",hero," order=",m.order," won=",g.won)
 		expect(g.lan.state=="results","each peer receives the final scoreboard")
+		expect(m.order.size()==selected.size()-1,"only selected rivals eliminated")
+		expect(g.place>=1 and g.place<=selected.size() and g.won==(g.place==1),"place within active roster")
 		if round_index==0:
 			tap(KEY_ENTER)
 			continue
 		if hero==host:
 			await create_timer(.7).timeout
 			tap(KEY_C)
-		while g.mode!="lan_lobby":await process_frame
-		expect(not g.lan_match and g.fighters.is_empty() and not g.lan.players[g.lan.local_id].ready,"back in lobby")
+	while g.mode!="lan_lobby":await process_frame
+	expect(not g.lan_match and g.fighters.is_empty() and not g.lan.players[g.lan.local_id].ready,"back in lobby")
 	if hero==host:await create_timer(.45).timeout
 	g.leave_lan()
 	g.start()
 	expect(g.mode in ["stall","intro"] and g.fighters.size()==24 and g.player==g.fighters[0],"solo still works")
 	expect(g.fighters.filter(func(a):return a.human).size()==1,"solo bot roles restored")
-	print("LAN MATCH CHECKS ",checks," host=",host," hero=",hero," failed ",failures)
+	print("LAN MATCH CHECKS ",checks," roster=",lineup," host=",host," hero=",hero," failed ",failures)
 	quit(0 if failures.is_empty() else 1)

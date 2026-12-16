@@ -65,8 +65,8 @@ func _rooms_changed():
 	# Keep the same room selected as replies arrive in different orders.
 	var rooms := discovery.rooms
 	var current := rooms.find_custom(func(r):return r.ip == selected_ip)
-	if current < 0 or rooms[current].count == 4:
-		var available := rooms.find_custom(func(r):return r.count < 4)
+	if current < 0 or rooms[current].count >= session.CAPACITY:
+		var available := rooms.find_custom(func(r):return r.count < session.CAPACITY)
 		if available >= 0:selected_ip = rooms[available].ip
 		elif current < 0:selected_ip = "" if rooms.is_empty() else rooms[0].ip
 	set_process(is_visible_in_tree() and session.state == "offline" and not manual and rooms.is_empty())
@@ -113,7 +113,7 @@ func _act(key:String):
 				else:session.join_host(joining,preferred)
 			elif _room_index() >= 0:
 				var room:Dictionary = discovery.rooms[_room_index()]
-				if room.count == 4:return
+				if room.count >= session.CAPACITY:return
 				joining = room.name
 				session.join_host(room.ip,preferred)
 		"ready":
@@ -162,8 +162,8 @@ func _draw():
 	_poly([0,296,710,0,789,0],Color("6546c9"))
 	draw_texture_rect(dot_tile,Rect2(0,0,1440,510),true,Color(1,1,1,.085))
 	_type("PLAY WITH FRIENDS",92,77,69,LIGHT,505,false,9,.28,-.025)
-	_stamp(session.room_name if lobby else "4 PLAYERS",627,56,214,LEMON)
-	var hint := "Get on the same Wi-Fi. One player hosts and the other three join the room below."
+	_stamp(session.room_name if lobby else "1–%d PLAYERS"%session.CAPACITY,627,56,214,LEMON)
+	var hint := "Host a room to practice alone or play with friends on the same Wi-Fi."
 	var exit_title := "BACK" if manual else "SOLO MENU"
 	if connecting:
 		hint = "Connecting to the host. Your fighter will be reserved automatically."
@@ -172,7 +172,7 @@ func _draw():
 		hint = "You’re playing as %s. "%NAMES[selected].capitalize()
 		hint += "Your choice is locked. Unready to switch." if locked else "Click a portrait to switch, then ready up."
 		exit_title = "CLOSE LOBBY" if session.hosting else "LEAVE"
-		_type("%d / 4 CONNECTED"%session.players.size(),1000,77,24,MINT,212,true)
+		_type("%d / %d CONNECTED"%[session.players.size(),session.CAPACITY],1000,77,24,MINT,212,true)
 	_copy(hint,98,147,21,LIGHT,false,1160)
 	_button("back",exit_title,1127,50,232,49,"ESC",52,true)
 	for i in 4:
@@ -242,8 +242,8 @@ func _connect_options():
 			_copy("%d / %d"%[slot+1,rooms.size()],1215,573,17,LIGHT,true,112)
 			_button("next",">",1276,552,70,41,"",0,true)
 		var room:Dictionary = rooms[slot]
-		if room.count < 4:
-			_button("join","JOIN %s     %d/4"%[room.name,room.count],636,614,711,63,"ENTER",75)
+		if room.count < session.CAPACITY:
+			_button("join","JOIN %s     %d/%d"%[room.name,room.count,session.CAPACITY],636,614,711,63,"ENTER",75)
 		else:
 			_bar(636,614,711,63,NAVY,17)
 			_type("%s    /    ROOM FULL"%room.name,990,646,26,GHOST,637,true)
@@ -255,8 +255,21 @@ func _room(locked:bool):
 	_type("ROOM NAME",98,573,22,GHOST,430)
 	_type(session.room_name,95,632,56,MINT,500)
 	_copy("Manual join address    "+session.address,98,708,18,GHOST,false,516)
-	_type("%d / 4 READY"%count,690,573,24,GHOST,360)
-	for i in 4:
-		_bar(1107+i*61,564,54,16,MINT if i<count else NAVY,5)
-	_button("ready","UNREADY" if locked else "READY UP",680,607,666,68,"SPACE",82,locked)
-	_copy("The countdown starts as soon as all four players are ready.",690,715,18,LIGHT,false,652)
+	var total:int = session.players.size()
+	_type("%d / %d READY"%[count,total],690,573,24,GHOST,360)
+	var width := 244. / total
+	for i in total:
+		_bar(1107+i*width,564,width-7,16,MINT if i<count else NAVY,5)
+	var title := "UNREADY" if locked else "READY UP"
+	var help := "When everyone here is ready, only the chosen fighters spawn."
+	if session.hosting and total == 1:
+		title = "START PRACTICE"
+		help = "Wait for friends to join, or practice alone with your fighter."
+	elif session.hosting and not locked:
+		if count == total-1:title = "START MATCH"
+		if total == session.CAPACITY:
+			help = "The room is full. The countdown starts when everyone is ready."
+		else:
+			help = "Wait until all your friends have joined. Open slots stay empty."
+	_button("ready",title,680,607,666,68,"SPACE",82,locked)
+	_copy(help,690,715,18,LIGHT,false,652)

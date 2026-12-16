@@ -34,9 +34,45 @@ func run():
 	var guest=peers[1]
 	guest.join_host("bad address")
 	expect(guest.state=="offline" and guest.message!="","bad address")
-	host.host()
+	host.host(3)
 	host.start_match()
-	expect(host.state=="lobby" and not host.can_start(),"cannot launch alone")
+	expect(host.state=="lobby" and not host.can_start(),"unready host stays in lobby")
+	# Simulate a connection between the ENet handshake and hero registration.
+	host._peer_arrived(42)
+	host.toggle_ready()
+	expect(host.state=="lobby" and host.ready_count()==0,"pending join blocks premature solo start")
+	host._peer_left(42)
+	expect(host.state=="lobby","aborted join never starts a game")
+	host.toggle_ready()
+	expect(host.state=="playing" and host.players.size()==1 and host.players[1].hero==3,"host practice")
+	expect(host._peer.refuse_new_connections,"no joins during practice")
+	host.return_lobby()
+	expect(host.state=="lobby" and not host._peer.refuse_new_connections,"host can invite after practice")
+
+	guest.join_host("127.0.0.1",1)
+	while guest.players.size()!=2:await process_frame
+	host.toggle_ready()
+	expect(host.state=="lobby" and host.ready_count()==1,"duel waits for both players")
+	guest.toggle_ready()
+	while guest.state!="playing":await process_frame
+	expect(host.state=="playing" and host.players[guest.local_id].hero==1,"two players launch with sparse heroes")
+	host.finish_round()
+	guest.finish_round()
+	guest.toggle_ready()
+	while host.ready_count()!=1:await process_frame
+	expect(host.state=="results","duel rematch needs both votes")
+	host.toggle_ready()
+	while guest.state!="playing":await process_frame
+	expect(host.players.size()==2 and host.players[1].hero==3,"duel rematch preserves picks")
+	host.return_lobby()
+	while guest.state!="lobby":await process_frame
+	host.toggle_ready()
+	var prior_round:int=host._round_id
+	guest.leave()
+	while host.players.size()!=1 or host._leaving:await process_frame
+	expect(host.state=="lobby" and host.ready_count()==0 and host._round_id>prior_round,"departure clears votes without launching practice")
+
+	host.choose(0)
 	for client in peers.slice(1):client.join_host("127.0.0.1")
 	while not peers.all(func(p):return p.players.size()==4):await process_frame
 	for hero in 4:
@@ -85,7 +121,13 @@ func run():
 	expect(host.players[1].hero==original,"unanimous rematch with same heroes")
 	guest.leave()
 	while not peers.slice(2).all(func(p):return p.state=="lobby"):await process_frame
-	expect(host.players.size()==3 and not host.can_start(),"disconnect aborts round")
+	expect(host.players.size()==3 and host.ready_count()==0 and not host.can_start(),"disconnect aborts round")
+	var trio:=[host,peers[2],peers[3]]
+	for peer in trio:peer.toggle_ready()
+	while not trio.all(func(p):return p.state=="playing"):await process_frame
+	expect(trio.all(func(p):return p.players.size()==3 and p._owner(0)==0),"three remaining players restart without Dylan J")
+	host.return_lobby()
+	while not trio.all(func(p):return p.state=="lobby"):await process_frame
 	guest.join_host("127.0.0.1")
 	while not peers.all(func(p):return p.players.size()==4):await process_frame
 	expect(guest.players[guest.local_id].hero==0,"rejoin vacated slot")
