@@ -12,6 +12,8 @@ var model
 var kind=0
 var number=0
 var human=false
+var pose_action:="idle"
+var pose_fraction:=0.
 var alive=true
 var hp=100.
 var stamina=100.
@@ -101,13 +103,15 @@ var renew_at:=0.
 var sees_player:=false
 var spare_toss
 var bar_height:=0.
-func setup(game,index:int,who:int,p:Vector3):
+func setup(game,index:int,who:int,p:Vector3,controlled:=false):
 	arena=game
 	fx=arena.fx
 	kind=who
 	style=mini(4,kind)
 	number=index
-	human=index==0
+	human=index==0 or controlled
+	pose_action="idle"
+	pose_fraction=0.
 	transform=Transform3D(Basis.IDENTITY,p)
 	if not model:
 		floor_snap_length=.3
@@ -653,7 +657,7 @@ func confirm_hit():
 	landed+=1
 	if human:
 		impact_pause=.052 if combo==3 else .022
-		arena.kick=.097 if combo==3 else .033
+		if self==arena.player:arena.kick=.097 if combo==3 else .033
 		if combo==3 and landed==4:arena.announce(move_title+"!",.69)
 
 func parried(away:Vector3):
@@ -753,7 +757,7 @@ func take(src,damage:float,push:float,no_guard=false,origin=null,hit_type:=0,mov
 	fx.burst(position+Vector3.UP*1.2,src.color,6)
 	src.gain(damage*.82)
 	gain(damage*.35)
-	if human:arena.flash=.55
+	if self==arena.player:arena.flash=.55
 	if hp<=0:die(src)
 
 func restore(amount:float):
@@ -770,7 +774,7 @@ func fined(dmg:float):
 	hp=maxf(0.,hp-dmg)
 	model.hurt_dir=basis.inverse()*Vector3.FORWARD.rotated(Vector3.UP,arena.elapsed*3.4)
 	model.hurt()
-	if human:
+	if self==arena.player:
 		fx.audio("fine")
 		arena.fined()
 	if hp<=0:die(null)
@@ -1318,6 +1322,8 @@ func advance(dt:float):
 	model.vertical_speed=velocity.y
 	var camera_d2=0. if human else arena.cam.global_position.distance_squared_to(position)
 	model.set_distance(camera_d2)
+	pose_action=act
+	pose_fraction=pct
 	model.pose(dt,speed,is_on_floor(),act,pct)
 	if heel_cast:heel_cast.after_pose()
 	# The sound and dirt follow the shoe making contact, including when
@@ -1347,7 +1353,7 @@ func advance(dt:float):
 			fx.limb_trail(previous_limb,pt,color)
 		previous_limb=pt
 	if kind<4 and camera_d2<1600.:fx.thrusters(self,dt)
-	if not human:
+	if self!=arena.player:
 		var d2=arena.player.position.distance_squared_to(position)
 		if d2>441.:sees_player=false
 		elif (arena.frame_index+number)%4==0:sees_player=arena.sees(self,arena.player)

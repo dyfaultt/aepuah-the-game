@@ -308,3 +308,18 @@ func update(player,dt:float):
 		if d.open<=0. and feet.distance_squared_to(d.at)>17.:continue
 		var near:=absf(feet.y-d.at.y)<1.83 and feet.distance_squared_to(d.at)<pow(2.48+minf(d.width,3.)*.22,2.)
 		_animate(d,near,dt)
+
+# A shared door stays open for any living fighter, even when the host
+# is spectating someone on the other side of town. Lights remain local.
+func update_group(fighters:Array,viewed,dt:float):
+	focus(viewed.position+U*1.2)
+	for d in doors:
+		var near:=false
+		for actor in fighters:
+			if not actor.alive:continue
+			var feet:Vector3=actor.position
+			if absf(feet.x-d.at.x)>3.2 or absf(feet.y-d.at.y)>=1.83:continue
+			if feet.distance_squared_to(d.at)<pow(2.48+minf(d.width,3.)*.22,2.):
+				near=true
+				break
+		if near or d.open>0.:_animate(d,near,dt)

@@ -60,6 +60,9 @@ var left_box
 var heal_marks:Array[Vector2]=[]
 var echoes=[]
 var player
+var lan
+var lan_lobby
+var lan_match
 var grid=AStarGrid2D.new()
 var mode="menu"
 var kind=0
@@ -155,7 +158,22 @@ func _ready():
 	podium=load("res://podium.gd").new()
 	canvas.add_child(podium)
 	podium.hide()
+	lan=preload("res://lan_session.gd").new()
+	lan.name="LanSession"
+	add_child(lan)
+	lan_lobby=preload("res://lan_lobby.gd").new()
+	lan_lobby.hide()
+	canvas.add_child(lan_lobby)
+	lan_lobby.setup(lan)
+	lan_lobby.back.connect(leave_lan)
+	lan.started.connect(begin_lan)
+	lan.lobby_returned.connect(open_lan)
+	lan.controls_received.connect(func(hero,packet):
+		if lan_match:lan_match.controls(hero,packet))
+	lan.snapshot_received.connect(func(packet):
+		if lan_match:lan_match.receive(packet))
 	menu()
+	if (OS.has_feature("lan_lobby") or "--lan" in args) and not (survey or test):open_lan()
 	if test:
 		autoplay=true
 		start()
@@ -297,6 +315,36 @@ func menu():
 	select_hero(kind)
 	update_hud()
 
+func open_lan():
+	if lan_match:
+		lan_match.close()
+		lan_match=null
+		menu()
+	set_mode("lan_lobby")
+	hud.hide()
+	lan_lobby.preferred=kind
+	lan_lobby.show()
+
+func leave_lan():
+	lan.leave()
+	lan_lobby.hide()
+	if lan_match:
+		lan_match.close()
+		lan_match=null
+	menu()
+
+func begin_lan():
+	lan_lobby.hide()
+	if lan_match:lan_match.close()
+	kind=lan.players[lan.local_id].hero
+	lan_match=preload("res://lan_match.gd").new()
+	start()
+
+func aim_camera(actor)->Camera3D:
+	if lan_match and lan.hosting and actor!=player:
+		return lan_match.cameras[actor.kind]
+	return cam
+
 func select_hero(k:int):
 	kind=posmod(k,4)
 	if is_instance_valid(preview):preview.hide()
@@ -355,6 +403,9 @@ func start(roam:=false,practice:=false,lab:=false):
 	fx.lighting(0.)
 	outside=0.
 	campus.set_dusk(0.)
+	if lan_match:
+		lan_match.begin(self)
+		return
 	var types=[0,1,2,3]
 	types.erase(kind)
 	types.shuffle()
@@ -624,6 +675,12 @@ func claim(a,box):
 		fx.audio("loot",-2,1.+.12*tier)
 
 func command(key:String):
+	if lan_match:
+		lan_match.command(key)
+		return
+	if key=="lan" and mode=="menu":
+		open_lan()
+		return
 	if mode=="upgrade":
 		if key=="leave":leave_loot()
 		elif key.begins_with("level"):choose(int(key.right(1)))
@@ -661,10 +718,16 @@ func command(key:String):
 
 func _notification(what):
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and not (survey or test):
+		if lan_match:
+			lan_match.release_controls()
+			return
 		end_web_hold()
 		if mode in ["game","upgrade"]:set_mode("pause")
 
 func end_web_hold():
+	if lan_match:
+		lan_match.cancel_web()
+		return
 	web_buttons=0
 	web_seeking=false
 	tap_target=null
@@ -727,6 +790,10 @@ func _shift(pressed:bool,now:int):
 
 func _input(e):
 	if test or survey:return
+	if mode=="lan_lobby":return
+	if lan_match:
+		lan_match.input(e)
+		return
 	# Key-up must also work during hit-stop, while paused and over loot cards.
 	if web_buttons and not e.is_pressed() and web_button(e):
 		web_buttons&=~web_button(e)
@@ -811,6 +878,7 @@ func _input(e):
 			if k==KEY_T or b==JOY_BUTTON_Y:command("tour")
 			if k==KEY_P or b==JOY_BUTTON_X:command("practice")
 			if k==KEY_C or b==JOY_BUTTON_DPAD_UP:command("combo_lab")
+			if k==KEY_L:command("lan")
 		"tour":
 			if k in [KEY_A,KEY_LEFT] or b==JOY_BUTTON_DPAD_LEFT:command("prev_site")
 			if k in [KEY_D,KEY_RIGHT] or b==JOY_BUTTON_DPAD_RIGHT:command("next_site")
@@ -894,7 +962,8 @@ func camera_step(dt):
 	var flow:=dylan_view.travel if dj else 0.
 	var rush:=dylan_view.speed if dj else 0.
 	swing_view=lerpf(swing_view,1. if player.swing>0. or player.web_coast else 0.,1.-exp(-dt*5.5))
-	var aerial=player.twister!=null or (not player.is_on_floor() and player.swing<=0. and not player.gear.flight.on)
+	var grounded:bool=lan_match.replica.grounded(player) if lan_match else player.is_on_floor()
+	var aerial=player.twister!=null or (not grounded and player.swing<=0. and not player.gear.flight.on)
 	# Leave room above the opponent as the funnel opens. Never turn the
 	# player's aim with the spinning character.
 	var wind:=0.
@@ -979,7 +1048,7 @@ func sees(a,b)->bool:
 	return ray(a.position+Vector3.UP,b.position+Vector3.UP).is_empty()
 func aimed_rival(fighter,reach:float,tolerance:float):
 	if not fighter.active():return null
-	var camera:Camera3D = cam
+	var camera:Camera3D = aim_camera(fighter)
 	var use_camera:bool = fighter.human and not autoplay
 	var best = null
 	var score := INF
@@ -1347,6 +1416,10 @@ func finalists()->Array:
 func _physics_process(dt):
 	if survey:return
 	local_clock+=dt
+	if mode=="lan_lobby":return
+	if lan_match:
+		lan_match.tick(dt)
+		return
 	if mode=="intro":
 		if intro.advance(dt):finish_intro()
 		return
@@ -1428,6 +1501,7 @@ func update_hud():
 			"chests":loot_marks,"banner":banner if banner_time>0 else "","fine":fine if fine_time>0 else "",
 			"flash":flash,"won":won,"place":place,"late":late,"misses":misses,"buff":player.buff,"cursor":cursor,"cuts":cuts,"party":party,
 			"obstacles":campus.obstacles,"links":active_hits,"parried":player.parry_time})
+	if lan_match:lan_match.hud(d)
 	hud.data=d
 	hud.queue_redraw()
 

@@ -75,7 +75,7 @@ func target(arena, fighter) -> Vector3:
 	var momentum:=smoothstep(4.,16.,travel.length())
 	travel=travel.normalized()
 	var human:bool=fighter.human and not arena.autoplay
-	var cam:Camera3D=arena.cam
+	var cam:Camera3D=arena.aim_camera(fighter)
 	var center:=Vector2.ZERO
 	var best:=Vector3.INF
 	var cost:=SNAP+T.AIR_ASSIST*momentum if human else INF
@@ -132,7 +132,7 @@ func valid(arena, fighter, point:Vector3) -> bool:
 	if not point.is_finite() or not _in_range(point,at,_reach_for(fighter)):return false
 	if not _clear(arena,at+CHEST,point):return false
 	if not fighter.human or arena.autoplay:return point in arena.campus.swing_points
-	var cam:Camera3D=arena.cam
+	var cam:Camera3D=arena.aim_camera(fighter)
 	var center:=cam.get_viewport().get_visible_rect().size*.5
 	if _screen_cost(cam,center,point)>SNAP+STICK+T.AIR_ASSIST*smoothstep(4.,16.,fighter.flat(fighter.velocity).length()):return false
 	if point in arena.campus.swing_points:return _clear(arena,cam.global_position,point)

@@ -79,7 +79,7 @@ func _catch():
 	b.hit_chain.clear()
 	b.duel.interrupt(b)
 	if b.swing>0.:b.release_web()
-	if b.human:g.end_web_hold()
+	if b.human and b.kind==0:g.end_web_hold()
 	b.web_coast=false
 	b.web_chain=false
 	if b.gear.flight.on:b.gear.flight._stop(true)
@@ -186,7 +186,7 @@ func _release():
 	var at:=launch+Vector3.UP
 	target.fx.burst(at,WIND,26)
 	target.fx.burst(at,caster.color,12)
-	if target.human or caster.human:
+	if target==target.arena.player or caster==target.arena.player:
 		target.arena.kick=.18
 		target.fx.audio("twister_pop",-4.)
 
@@ -249,7 +249,7 @@ func _land():
 		b.velocity.y=0.
 	b.fx.ring(b.position,2.6,WIND,.43,false,true)
 	b.fx.dust(b.position,b.velocity,"land")
-	if b.human:
+	if b==b.arena.player:
 		b.arena.kick=.13
 		b.fx.audio("street_land",-3.)
 	b.take(caster,damage,0.,true)

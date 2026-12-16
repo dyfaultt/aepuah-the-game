@@ -1,6 +1,6 @@
 # AEPUAH! The Game · Game design document
 
-**Playable baseline · v0.16.1 · Orange Circle · Heroic cast**
+**Solo baseline · v0.16.1 · Four-player LAN playtest · Orange Circle · Heroic cast**
 
 [Project guide](README.md) · [Move and power tables](docs/CHARACTERS.md) · [Match, loot and AI rules](docs/MATCH_RULES.md) · [Working instructions](AGENTS.md)
 
@@ -8,9 +8,11 @@
 
 ## The game in one round
 
-A player picks one of four brothers, lands somewhere on a familiar campus and tries to be the last of 24 fighters standing. A shrinking circle forces encounters. Check-ins, upgrades and loot give the player reasons to take risks before the circle forces a move. Better positioning can beat a stronger inventory.
+In **Play Solo**, a player picks one of four brothers, lands somewhere on a familiar campus and tries to be the last of 24 fighters standing. A shrinking circle forces encounters. Check-ins, upgrades and loot give the player reasons to take risks before the circle forces a move. Better positioning can beat a stronger inventory.
 
 An opening choice illustrates the intended trade-off. The player can spend a few seconds upgrading a power at the first chest, pursue a nearby rival, or sprint toward Bibber. The upgrade screen leaves the world running. Sprinting can cost the stamina needed for a roll. Fighting early can put a wounded rival between the player and the next safe route. Each choice has a consequence the player can see.
+
+In **[Four-player LAN](README.md#four-player-lan)**, each of four friends takes a different brother and starts facing the fountain at Orange Circle. The players have their base kits and a shared threat in the shrinking ring. There are no AI competitors or pickups. A player who spends stamina to close the gap may have little left to escape a second opponent.
 
 ### How to use these rules
 
@@ -23,10 +25,11 @@ Use **core rules** as the default for ordinary changes. A request to tune damage
 | Area | Preserve in ordinary work | A change that would redesign the system |
 | --- | --- | --- |
 | Playable character | Four ordered basic attacks on one input, two abilities and one ultimate | A fifth basic, third independent ability, second ultimate or extra always-available skill button |
-| Encounter | One human against 23 AI competitors, including the three other named characters and twenty rookies | Teams, respawns in the normal match, network play or victory by kill count |
+| Solo encounter | One human against 23 AI competitors, including the three other named characters and twenty rookies | Teams, respawns or victory by kill count |
+| LAN encounter | Exactly four humans on separate laptops, one per named fighter. Elimination leads to spectating. | Duplicate fighters, AI substitutes, mid-round entry or a local menu that freezes other players |
 | Progress | Power levels, gear, consumables and temporary boosts belong to the current round | Permanent combat advantages or inventory carried into a rematch |
 | Counterplay | A visible threat, a bounded effect and a way to avoid, interrupt, block or outlast it | Indefinite hit lock, guaranteed looping launches or an invisible damaging area |
-| Space | A fixed, learnable town with fresh arrivals and pickup placements | Shuffling streets or moving a landmark between retries |
+| Space | A fixed, learnable town. Solo varies arrivals and pickups. LAN uses fixed starts around the fountain. | Shuffling streets or moving a landmark between retries |
 | Evidence | Combat resolves in the simulation. The map, effects, animation, audio and HUD explain the result. | An animation, screen overlay or camera angle that independently awards a hit |
 | Art direction | The current four playable rigs use Cast Atelier's Heroic set, with recognizable silhouettes and props | Silently replacing the selected cast with an earlier study or changing collision to fit a costume |
 
@@ -120,6 +123,14 @@ Movement gives the player three ways to handle pressure. Close distance to conte
 
 **Win by being the last roster fighter alive.** Damage, assists, distance traveled, objectives and eliminations tell the story of a match. They never override survival order. A player can win without eliminating anyone. A surviving pet or summoned officer cannot keep a defeated player in contention.
 
+### Four-player LAN
+
+Each laptop has independent controls, aim, camera and feedback. The host plays and resolves combat for all four players. The same Standard timing, defensive options and level 1 powers apply to everyone. An effect such as Iggy’s decoy can still fool a player, but it never adds a competitor.
+
+Once all four players are ready and loaded, the countdown begins. A single ring closes toward the path south of the fountain. The fight continues after the host’s elimination. If the last fighters fall on the same simulation step and nobody survives, the result is a draw. Four rematch votes start a fresh round with the same fighters. See [LAN match rules](docs/MATCH_RULES.md#four-player-lan) and [regression checks](README.md#lan-regression-checks).
+
+### Solo progression
+
 | Part of the round | Decision for the player | Design consequence |
 | --- | --- | --- |
 | Roster and opening | Pick a kit and learn the starting location | The normal match waits for GO. The lift and Dylan J's timing sequence cannot give opponents a head start. |
@@ -143,7 +154,7 @@ The [match reference](docs/MATCH_RULES.md#loot-upgrades-and-inventory) distingui
 
 ## 5. The world and opponents
 
-**The town stays familiar. The opening changes.** Orange Circle anchors the street plan. Buildings, doors, landmarks, web anchors and the map must agree. The game reshuffles starting positions and pickups on retry. Learnable shortcuts and sightlines give value to practice and exploration.
+**The town stays familiar.** Orange Circle anchors the street plan. Buildings, doors, landmarks, web anchors and the map must agree. Solo play reshuffles starting positions and pickups on retry. LAN keeps the four approaches to the fountain clear and repeatable. Learnable shortcuts and sightlines give value to practice and exploration.
 
 - Make a new destination reachable on foot with all four characters. An optional roof or swing route can give one character an advantage. Verify a route back to the street, overhead space and a path for rivals.
 - Check both the visible mesh and collision. Register a building's footprint for outdoor navigation and pickup exclusion. Place a door in a real opening, keep its approach clear and check every interior route from outside.
@@ -154,8 +165,9 @@ The [match reference](docs/MATCH_RULES.md#loot-upgrades-and-inventory) distingui
 
 | Context | What advances |
 | --- | --- |
-| Normal play, expanded map or upgrade choice | The active encounter, including the storm, enemies, pickups, hazards and effect timers |
-| Pause or focus-loss pause | Match simulation stops. The UI can remain responsive. |
+| Solo play, expanded map or upgrade choice | The active encounter, including the storm, enemies, pickups, hazards and effect timers |
+| Solo pause or focus loss | Match simulation stops. The UI can remain responsive. |
+| LAN options, focus loss or spectating | The host keeps advancing the fight. A local menu releases that player’s controls and the fighter remains vulnerable. |
 | Hit pause | The affected fighter pauses part of its action. The rest of the encounter continues. Gear timers can still run. |
 | Free walk | The player, rooms and camera update without a normal encounter. |
 | Campus Tour | The player moves between preset views and lighting states. No round runs. |
@@ -184,7 +196,7 @@ The chosen **Heroic** cast makes each silhouette readable at chase-camera distan
 | Increase a basic's reach | Tune the source row, then check preview, grazing contacts, gear scaling, elevation, obstacles, bot use and escape timing. Changing only the decal would mislead the player. |
 | Let a player hold the upgrade screen to avoid the storm | Would change a live risk into a pause. Keep the encounter active under the current rules. |
 | Add a second manual combo reset, carry levels across rounds or award points for killing a double | Each changes a core rule. Handle it as a deliberate redesign with revised examples and tests. |
-| Add a fifth playable hero | The hero still needs four basics, two abilities and one ultimate. The roster, HUD, models, AI setup, indexing, podium and tests currently assume four named characters. Design the revised roster composition explicitly. |
+| Add a fifth playable hero | The hero still needs four basics, two abilities and one ultimate. The roster, HUD, models, AI setup, LAN assignments, spawn positions, podium and tests currently assume four named characters. Design the revised roster composition explicitly. |
 
 ### A short design note for a new move
 
