@@ -2,7 +2,7 @@
 
 **Heroic cast · Godot 4.5.1 · Solo campus brawler and LAN for 1–4 players**
 
-[Solo 0.16.1 for macOS](https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1/AEPUAH-v0.16.1-macOS.zip) · [Play with friends](#lan-play) · [Game design document](GAME_DESIGN.md) · [Character reference](docs/CHARACTERS.md) · [Match rules](docs/MATCH_RULES.md) · [Agent instructions](AGENTS.md)
+**[Join a friend on Mac or Windows](docs/JOIN.md)** · [Host a game](#lan-play) · [Solo 0.16.1 for macOS](https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1/AEPUAH-v0.16.1-macOS.zip) · [Game design document](GAME_DESIGN.md) · [Character reference](docs/CHARACTERS.md) · [Match rules](docs/MATCH_RULES.md) · [Agent instructions](AGENTS.md)
 
 ![From left to right, Dylan J, Iggy, Braeden and Dylan M in the Heroic game models](previews/portraits/Heroic-lineup.jpg)
 
@@ -16,7 +16,7 @@
 
 | I want to… | Start here |
 | --- | --- |
-| Play with friends or practice alone | [LAN play](#lan-play) and [LAN rules](docs/MATCH_RULES.md#lan-play) |
+| Play with friends or practice alone | [Download and join](docs/JOIN.md), [host a game](#lan-play) or [read the rules](docs/MATCH_RULES.md#lan-play) |
 | Play solo | [Launch](#launch), [first match](#first-match), [controls](#controls) and [practice modes](#modes-and-shortcuts) |
 | Learn a character or check a damage value | [Roster and moves](#roster-and-moves) and [all attacks, abilities and upgrades](docs/CHARACTERS.md) |
 | Decide whether a proposed mechanic fits | [Design rules and worked examples](GAME_DESIGN.md) |
@@ -35,8 +35,8 @@
 **Get [LAN 6 for Mac or Windows](https://github.com/dyfaultt/aepuah-the-game/releases/tag/v0.16.1-lan.6) on each computer.** Both platforms can join the same room. This version supports one to four players. Check that everyone sees **LAN 6 / FULL CITY** in the top right. Older rooms won’t appear in the list.
 
 1. Connect to the same trusted Wi-Fi or wired network and allow local network access if prompted. The download opens **Play With Friends**. From the source roster, press **L** or choose **LAN 1–4**.
-2. One player chooses **Host Game** (**H**) and shares the room name. Wait for all your friends to join before you ready up.
-3. Guests choose **Join** (**Enter**) under **Nearby Games**. Use the arrows to switch rooms. If yours is missing, press **J**, enter the address on the host’s screen and press **Enter**.
+2. One player chooses **Host Game** (**H**) and shares the **ORANGE** room name and **Manual join address** from the bottom left of the lobby. Wait for all your friends to join before you ready up.
+3. Guests choose **Join** (**Enter**) under **Nearby Games**. Use the arrows to switch rooms. If yours is missing, [join by address](docs/JOIN.md#join-by-address). If you see **Search unavailable**, [check network access](docs/JOIN.md#check-network-access).
 4. Click a portrait or press **1–4** to pick a different fighter on each computer. Press **Space** to lock your choice. Once everyone in the room is ready and loaded, the three-second countdown begins. Empty slots stay empty.
 
 **Practicing alone?** Press **H**, choose a fighter and press **Space**. You can explore and try moves without opponents, a closing ring or a time limit. Press **Esc**, then **C** to reopen the room for friends.
@@ -72,7 +72,7 @@ Download the **AEPUAH-Windows-x64** artifact for the revision you want from the 
 
 Download the **macOS ZIP** attached to [v0.16.1](https://github.com/dyfaultt/aepuah-the-game/releases/tag/v0.16.1), unzip it and open **AEPUAH! The Game 0.16.1.app**. The included executable supports Apple silicon and Intel Macs running macOS 13 or later. It has an ad hoc signature and has not been notarized by Apple. If macOS blocks the app, use the source workflow below.
 
-The v0.16.1 app runs its own exported game pack. To try Dylan J’s outhouse minigame, Double Jump and web tricks, [run the source](#run-the-source).
+The v0.16.1 app runs its own exported game pack. To try Dylan J’s outhouse minigame, Double Jump and web tricks, [join a LAN game](docs/JOIN.md) or [run the source](#run-the-source).
 
 ### Run the source
 
@@ -436,7 +436,7 @@ The [LAN presets](game/export_presets.cfg) enable `lan_lobby` so the packaged ga
 | macOS | [`./tools/build-lan-mac.sh`](tools/build-lan-mac.sh) | On a Mac, reuse the universal runtime from **AEPUAH! The Game 0.16.1.app** in the repository root or install the matching macOS export templates. The script exports the current game pack, signs the separate LAN app and checks startup. |
 | Windows x64 | [`./tools/build-lan-windows.sh`](tools/build-lan-windows.sh) | Install the Godot 4.5.1 Windows x64 release template. The script uses the **Windows LAN** preset, checks the executable architecture and launches the exported game pack with the Mac engine. Testing the executable requires Windows. |
 
-See [LAN play](#lan-play) for the archive names and launch instructions and [LAN regression checks](#lan-regression-checks) for the local test workflow.
+See the [joining guide](docs/JOIN.md) for downloads and launch instructions and [LAN regression checks](#lan-regression-checks) for the local test workflow.
 
 ## Windows builds
 
@@ -481,7 +481,7 @@ When releasing a requested build, verify the unzipped app launches, tag the test
 | The editor shows one empty-looking node | Run the project. `main.gd` builds the campus and characters in `_ready()`. |
 | A fresh clone reports missing imported textures or GLBs | Confirm `--path game`, run the import and read the first resource error. Check the tracked GLB, texture and import metadata. |
 | Changes are missing from the game | Launch the checkout you edited. An installed app runs an exported pack. Reimport after replacing assets. |
-| The LAN room does not appear | Give discovery a few seconds. Confirm matching builds, local network permissions and the same Wi-Fi. Some guest networks isolate devices. Try **Join by Address** with the host’s local IP. Discovery uses UDP 28405 and the match uses UDP 28404. |
+| The LAN room does not appear | [Join by address](docs/JOIN.md#join-by-address) with the host’s local IP. If that fails, [check network access on Mac or Windows](docs/JOIN.md#check-network-access). Discovery uses UDP 28405 and the match uses UDP 28404. |
 | A model looks like an older study | Check the generator path, actor order, imported GLBs, extracted textures and matching shaders. Run `maps_test` and capture the lineup. |
 | A hit indicator and outcome disagree | Compare the same simulation frame. Check facing, height, body radius, cover, dodge, guard, gear reach and pet geometry. |
 | Movement or attacks stop responding | Check mode, held-button release, focus, stamina, recovery, guard, targeting and whether survey or autoplay is active. |
