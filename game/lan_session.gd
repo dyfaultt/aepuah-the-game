@@ -10,11 +10,11 @@ signal snapshot_received(data:Dictionary)
 const PORT:=28404
 const Controls=preload("res://lan_input.gd")
 const CAPACITY:=4
-# LAN 5 is the separate Overdrive playtest. City matches require input
-# acknowledgements and pickup state, which neither older build sends.
-const PROTOCOL:=6
+# A peer must understand both Overdrive commands and full-city snapshots.
+# LAN 5 lacks the city data. LAN 6 lacks Dylan M's input and suit state.
+const PROTOCOL:=7
 const TIMEOUT_MS:=9000
-const JOIN_ERROR:="Can't reach that room. Check that you're on the same Wi-Fi and using the same game build."
+const JOIN_ERROR:="Can't reach that room. Check the host address, UDP 28404 and your game version."
 
 var state:="offline"
 var message:=""

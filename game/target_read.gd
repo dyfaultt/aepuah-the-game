@@ -26,6 +26,7 @@ var hits:Array[Hit]=[]
 var used:=0
 var slot:=0
 var camera:Camera3D
+var laptop_only:=false
 var next:=MOVES.Footprint.new()
 var buddy
 var time:=0.
@@ -130,8 +131,9 @@ func _combo_spot(p,t)->Vector2:
 	return spot.round()
 
 func _scan(fx,p):
+	if p.vibe and p.vibe.hacks.selecting:return
 	var committed:bool=p.hitting>0. and not p.contact_done
-	var ready:bool=p.ready_to_act() and p.hit_cool<=0. and p.stamina>=17. and not p.landing
+	var ready:bool=(not p.vibe or (not p.vibe.typing and p.ult<=0.)) and p.ready_to_act() and p.hit_cool<=0. and p.stamina>=17. and not p.landing
 	var beat:int=p.combo
 	if not committed:
 		if p._follow_left>0. or (p.hitting>0. and p.contact_done):
@@ -144,9 +146,13 @@ func _scan(fx,p):
 	if not committed and not ready and not buddy:return
 	var area:MOVES.Footprint=p.footprint
 	if ready:
-		next.configure(MOVES.STRINGS[p.style][beat],p.gear.reach())
+		next.configure(p.basic_step(beat),p.gear.reach())
 		area=next
+	# A helper can return while an already committed laptop swing winds up.
+	laptop_only=p.vibe!=null and area.shape=="arc"
 	var limit:float=maxf(area.reach+2.,6. if p.gear.buddy else 4.)
+	# Keep the warning on rivals the normal opener would have reached.
+	if laptop_only:limit=maxf(limit,MOVES.STRINGS[3][0][2]*p.gear.reach()+MOVES.BODY_RADIUS)
 	for t in p.arena.fighters:
 		if t.twister or not p.can_hit(t):continue
 		var v:Vector3=t.position-p.position
@@ -181,7 +187,7 @@ func _scan(fx,p):
 
 func _defense(t,origin:Vector3)->String:
 	if t.dodge>0.:return "DODGE"
-	if t.invul>0. or t.gear.trip>0.:return "IMMUNE"
+	if t.invul>0. or t.gear.trip>0. or (t.vibe and t.vibe.shield>0.):return "IMMUNE"
 	if t.guarding(origin):return "PARRY" if t.guard_age<.21 else "GUARD"
 	return CLEAR
 
@@ -241,6 +247,9 @@ func _draw():
 		var label:=mark.melee
 		var show_pet:=mark.pet!=""
 		if label and show_pet and label==mark.pet and not good:show_pet=false
+		if laptop_only:
+			if can_hit:label="WEAK MELEE"
+			elif label in ["OUT OF RANGE","BASIC OUT OF RANGE"]:label="MELEE  /  MOVE CLOSER"
 		var spot:=feet+Vector2(0,26.)
 		if label:_tag(spot,label,HIT if can_hit else MISS,false,can_hit)
 		if show_pet:_tag(spot+Vector2(0,29. if label else 0.),("PET" if can_hit else "PET ONLY") if pet_hit_now else "PET "+mark.pet,PET if pet_hit_now else MISS,true,false)

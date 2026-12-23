@@ -19,8 +19,10 @@ func draw(h):
 		return
 	var stats:String=m.stats_text()
 	if not stats.is_empty():
-		h._bar(22,624,413,36,Color(h.INK,.9),10)
-		h._copy(stats,43,642,15,h.LIGHT,false,371)
+		# Leave the lower left free for Dylan M's assistants and armor.
+		var stats_y:=250 if game.kind==3 else 624
+		h._bar(22,stats_y,413,36,Color(h.INK,.9),10)
+		h._copy(stats,43,stats_y+18,15,h.LIGHT,false,371)
 	if game.player.alive:h._play()
 	else:
 		if h.radar.visible:h._minimap()
@@ -38,6 +40,8 @@ func draw(h):
 		h._type("GO!",720,288,66,h.LEMON,240,true,10)
 	elif game.outside>0. and game.player.alive:
 		var y:=84 if h.data.banner else 62
+		if game.kind==3 and game.player.vibe.suit.active:
+			y=149 if h.data.banner else 103
 		var toward:Vector2=game.zone-h.data.pos
 		h._bar(523,y,394,46,h.PINK,13)
 		h._type("SAFE ZONE    /    %d m   %s"%[ceili(game.outside),map.bearing(toward)],700,y+23,23,h.LIGHT,284,true,4)
@@ -65,6 +69,8 @@ func objective(h):
 		elif a.alive:
 			h._bar(132,y+11,77,8,h.NAVY,2)
 			h._bar(132,y+11,maxf(.5,.77*a.hp),8,color,2)
+			if a.vibe and a.vibe.suit.overhealth>0.:
+				h._bar(132,y+5,.77*a.vibe.suit.overhealth,4,Color("63ffe4"),2)
 		else:h._type("OUT",171,y+15,14,h.GHOST,62,true)
 		if i==game.kind or a.number==m.watching:
 			h._type("YOU" if i==game.kind else "WATCHING",264,y+15,14,h.LIGHT,81,true)

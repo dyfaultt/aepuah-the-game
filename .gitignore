@@ -7,6 +7,7 @@ __pycache__/
 *.zip
 *.pck
 /AEPUAH-Four-Player-LAN.exe
+/AEPUAH-Vibe-Coder.exe
 .env
 .env.*
 export_credentials.cfg

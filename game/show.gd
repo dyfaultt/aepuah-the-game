@@ -127,7 +127,7 @@ func _ready():
 		add_child(s)
 		pool.append(s)
 	add_child(voice)
-	for name_ in ["jump","step","hit","guard","power","miss","loot","go","fine","cut","win","defeat","event","select","roar","track","heel_click","twister","twister_pop"]+DYLAN_SOUNDS+STALL_SOUNDS+RELEASE_LINES:
+	for name_ in ["jump","step","hit","guard","power","miss","loot","go","fine","cut","win","defeat","event","select","roar","track","heel_click","twister","twister_pop"]+DYLAN_SOUNDS+STALL_SOUNDS+RELEASE_LINES+["vc_key","vc_glitch","vc_blink","vc_accept","vc_boot"]:
 		var path="res://sound/"+name_+".wav"
 		if ResourceLoader.exists(path):
 			sounds[name_]=load(path)

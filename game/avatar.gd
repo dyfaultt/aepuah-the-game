@@ -79,6 +79,14 @@ var _scent:MeshInstance3D
 var _aura:MultiMeshInstance3D
 var _helpers:Array[MeshInstance3D]=[]
 var _laptop_home:Transform3D
+# The physical agents live in world space. Only props that must follow the
+# animated rig live here. Roster previews keep their own idle choreography.
+var overdrive
+var vibe_live := false
+var vibe_smack := false
+var vibe_typing := false
+var _tap := 0.
+var _tap_side := 0
 var _motion:=preload("res://pose_blend.gd").new()
 var _pad:MeshInstance3D
 var _pad_amount:=0.
@@ -108,6 +116,12 @@ func setup(index:int)->void:
 	_pad_amount=0.
 	_lap_amount=0.
 	_present_laptop=0.
+	overdrive=null
+	vibe_live=false
+	vibe_smack=false
+	vibe_typing=false
+	_tap=0.
+	_tap_side=0
 	_bank=0.
 	gait.reset()
 	_cable_age=0.
@@ -486,15 +500,41 @@ func _perform(p:float,cinematic:bool):
 			_joint(HEAD,-.36+.46*rise,.075,.06*b)
 			_reach(1,Vector3(.14+.24*rise,1.17+.49*rise,-.36-.3*rise),Vector3(1,-1,.2))
 
+func vibe_key():
+	_tap=.17
+	_tap_side=1-_tap_side
+
 func _typing():
 	_joint(TORSO,-.028+.018*sin(breath),.015,.0)
 	_joint(HEAD,-.32+.065*sin(breath*1.7)+.24*smoothstep(.71,.99,sin(breath*.72)),.12*sin(breath*.63),.034)
+	if vibe_typing:_joint(HEAD,-.398+.021*sin(breath*1.7),.05*sin(breath*.63),.034)
 	for i in 2:
 		var n:=sin(breath*6.+i*PI)
 		var side:=2.*i-1.
 		var key:=Vector3(side*(.143+.018*n),.242+.009*n,-.289+.013*n)
+		if vibe_typing:
+			# No automatic typing during text entry. Each physical keystroke
+			# presses one hand into the deck, then lifts it back to home row.
+			var press:=sin(PI*_tap/.17) if i==_tap_side else 0.
+			key=Vector3(side*(.139-.023*press),.258-.031*press,-.303-.022*press)
 		_reach(i,CENTRE+_rot[TORSO]*key,Vector3(.74*side,-1,.24))
 		_turn_palm(i,_rot[TORSO]*Vector3(-.17*side,-1.,0.),1.)
+
+func _laptop_swing(side:float, wind:float, strike:float, finish:bool):
+	# Both hands follow the corners of the closed lid through the same arc.
+	var deck:MeshInstance3D=joints.Laptop
+	var arc:=side*(wind-.8*strike)
+	deck.position=Vector3(.266*arc,.24+.27*wind,-.286-.255*strike)
+	deck.rotation=Vector3(.32*wind-.12*strike,-.62*arc,-.47*arc)
+	if finish:
+		deck.position=Vector3(0.,.27+.557*wind-.17*strike,-.286-.24*strike)
+		deck.rotation=Vector3(.9*wind,0.,.08*side)
+	deck.set_instance_shader_parameter(&"pressure",Vector4(1.755,0.,0.,0.))
+	for i in 2:
+		var s:=float(2*i-1)
+		var grip:=deck.transform*Vector3(s*.217,.018,.04)
+		_reach(i,CENTRE+_rot[TORSO]*grip,Vector3(s,-1,.2))
+		_turn_palm(i,_rot[TORSO]*(deck.basis*Vector3(-s,0.,0.)),1.)
 
 func make_barbell(parent:Node3D)->Node3D:
 	return GYM.weight(parent,true)
@@ -702,7 +742,10 @@ func _strike(p:float):
 	_arm(0,.27,1.92,.09,.42)
 	_arm(1,.32,1.96,.10,.48)
 	if kind==3:
-		# Dylan M stays with the keyboard while the spirits take his command.
+		if vibe_smack:
+			_laptop_swing(sign_,wind,energy,finish)
+			return
+		# Dylan M stays with the keyboard while the agents take his command.
 		_typing()
 		_joint(TORSO,-.045-.12*energy,sign_*(.15*energy-.14*wind),.04*follow)
 		_joint(HEAD,-.33+.32*energy,.045,-.08*sign_*follow)
@@ -1125,6 +1168,7 @@ func _fingers(dt:float,mode:String):
 			curl[_web_hand]=1.
 			if _dylan:curl[1-_web_hand]=.14+.86*_dylan.brace
 		"uppercut","stomp":curl=Vector2.ONE
+		"terminal":curl[_tap_side]=.14+.22*sin(PI*_tap/.17)
 		"gaming":curl=Vector2.ONE*(.22+.47*smoothstep(.064,.238,flip))
 		"cast","airdash":curl=Vector2.ONE if kind==0 else Vector2(.06,.06)
 		"show","intro":
@@ -1173,6 +1217,9 @@ func pose(dt:float,speed:float,grounded:bool,action:String,progress:float)->void
 	_lift=0.
 	_rate=37.
 	_slamming=maxf(0.,_slamming-dt)
+	if kind==3:
+		_tap=maxf(0.,_tap-dt)
+		if vibe_typing:action="terminal"
 	var mode:=action
 	var tag:=-1
 	if _ground and not grounded:
@@ -1196,7 +1243,7 @@ func pose(dt:float,speed:float,grounded:bool,action:String,progress:float)->void
 		_joint(HEAD,.085+.12*squash)
 		_arm(0,-.27,.35,.36+.25*squash)
 		_arm(1,-.32,.46,.36+.25*squash)
-	elif kind==3 and action=="idle" and weight<.05:
+	elif kind==3 and not vibe_live and action=="idle" and weight<.05:
 		_typing()
 	if kind==3:
 		joints.Laptop.transform=_laptop_home
@@ -1208,8 +1255,8 @@ func pose(dt:float,speed:float,grounded:bool,action:String,progress:float)->void
 			var bob:=sin(breath+PI*i)
 			obj.position=Vector3(side*(.389+.018*bob),1.626-i*.195+.036*bob,-.084)
 			obj.rotation=Vector3(-.05,PI+side*.18,.23*side+.053*b)
-			obj.scale=Vector3.ONE*.369*(smoothstep(.32,.55,p) if action=="intro" else 1.)
-		var typing:=action in ["cast","intro","show","hit","airdash"] or (action=="idle" and weight<.05 and grounded)
+			obj.scale=Vector3.ONE*.44*(smoothstep(.32,.55,p) if action=="intro" else 1.)
+		var typing:bool=not overdrive and (action in ["cast","intro","show","hit","airdash","terminal"] or (not vibe_live and action=="idle" and weight<.05 and grounded))
 		# The hands leave the deck on the first running frame. Retire the
 		# prop with that pose and keep the opening effect on the return.
 		_lap_amount=move_toward(_lap_amount,1.,dt*8. if dt>0. else 1.) if typing else 0.
@@ -1232,6 +1279,7 @@ func pose(dt:float,speed:float,grounded:bool,action:String,progress:float)->void
 		joints.Flies.position.y=1.801+.056*b if action=="show" else 1.57+b*.18
 		joints.Flies.scale=Vector3.ONE*(.72 if action=="show" else 1.+.21*frenzy*sin(PI*p))
 	match action:
+		"terminal":_typing()
 		"show","intro":
 			_perform(p,action=="intro")
 			_rate=26.
@@ -1317,6 +1365,9 @@ func pose(dt:float,speed:float,grounded:bool,action:String,progress:float)->void
 			else:
 				mode="gaming"
 				_gaming()
+	if overdrive:
+		mode=overdrive.pose(self,mode,dt)
+		if mode=="overdrive":tag=-1
 	if _ouch>0.:_recoil(dt)
 	var root:=Transform3D(_pivot,_delta+Vector3.UP*_lift*_height)
 	var striding:=stride_pose and mode in ["run","idle"]
@@ -1325,7 +1376,7 @@ func pose(dt:float,speed:float,grounded:bool,action:String,progress:float)->void
 		if _blink_time<0.:_blink_time=3.6+sin(breath*2.+_model_index)
 		glove_open=.52*(1.-weight) if mode in ["idle","run"] else .64 if mode in ["jump","landing","show","intro"] else 0.
 		ROOKIE_STYLES[_model_index-4].animate(self,dt,mode)
-	else:STYLES[kind].animate(self,dt,mode)
+	elif not (kind==3 and vibe_live and mode=="idle"):STYLES[kind].animate(self,dt,mode)
 	_motion.sample(dt,mode,tag,_rate,_bones,_rot,_skin,root,_leap,striding)
 	_fabric_motion.update(self,dt,speed,grounded)
 	if not default_extra:

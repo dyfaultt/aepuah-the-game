@@ -1,4 +1,4 @@
-AEPUAH! LAN 6 / FULL CITY for 1 to 4 players
+AEPUAH! LAN 7 / FULL CITY for 1 to 4 players
 
 On Mac, unzip and open AEPUAH! Four Player LAN.app. The app is ad hoc signed
 and has not been notarized by Apple.
@@ -7,7 +7,7 @@ Keep the .pck and any DLLs beside the unsigned executable. A Vulkan-capable
 graphics driver is required.
 
 Play together
-1. Check for LAN 6 / FULL CITY on every laptop. Connect to the same trusted
+1. Check for LAN 7 / FULL CITY on every laptop. Connect to the same trusted
    Wi-Fi or wired network. Allow local network access if prompted.
 2. One player presses H to host. Everyone else joins under Nearby Games.
    If the room is missing, press J and enter the address shown by the host.
@@ -27,6 +27,11 @@ else can fight at GO.
 Move with WASD, aim with the mouse, left-click to attack and right-click
 to guard. Space jumps, Shift sprints and Ctrl dodges. Use Q and F for
 abilities and R for your ultimate. Esc opens options.
+
+As Dylan M, blink with Q or press F and choose a Quick Hack with 1, 2 or 3.
+Hacks level up at 50 and 100 seconds. With Codex free and the meter full,
+press R for 12 seconds of flight. Aim and hold W to fly, release to hover.
+Use E to grab or drop a rival and R again to fire a volley.
 
 Hold Tab or controller View for the live city map. The whole town is safe
 for 40 seconds. The ring closes south of the fountain by 4:30. Walk over

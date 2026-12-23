@@ -9,6 +9,7 @@ var response:=Response.COUNTER
 var distant:=false
 var retry:=0.
 var trial:=0
+var hack_level:=1
 var best:=0
 var replied:=false
 var _damage:=0.
@@ -26,6 +27,7 @@ func begin(g):
 func close(g):
 	g.end_web_hold()
 	g.echoes.clear()
+	g.pickups.clear()
 	g.eliminations.clear()
 
 func input(g,k:int,b:int)->bool:
@@ -35,6 +37,8 @@ func input(g,k:int,b:int)->bool:
 		response=(response+1)%RESPONSES.size() as Response
 	elif k==KEY_T or b==JOY_BUTTON_DPAD_RIGHT:
 		distant=not distant
+	elif k==KEY_K and g.kind==3:
+		hack_level=hack_level%3+1
 	elif k!=KEY_P and b!=JOY_BUTTON_X:
 		return false
 	_restart(g)
@@ -68,6 +72,10 @@ func _restart(g):
 	var offset:=Vector3(g.CAMERA_SIDE,0.,-10.) if distant else Vector3(.19,0.,-1.47)
 	p.setup(g,0,g.kind,origin)
 	p.model.ink()
+	if p.vibe:
+		p.charge=100.
+		p.levels[1]=hack_level
+		g.place_pickup(origin+Vector3(-4.,0.,-4.),"protein",1)
 	t.setup(g,1,(g.kind+1)%4,origin+offset)
 	t.next_think=INF
 	t.facing=-offset.normalized()
@@ -164,7 +172,7 @@ func draw(h):
 	h._bar(24,135,279,33,h.INK,8)
 	h._keycap("RIGHT" if pad else "T",62 if pad else 53,151,54 if pad else 36,h.LIGHT)
 	h._type("FAR" if distant else "CLOSE",98 if pad else 86,151,16,h.LIGHT,64)
-	h._keycap("X" if pad else "P",196,151,32,accent)
+	h._keycap("X" if pad and not (d.kind==3 and d.ult>0.) else "P",196,151,32,accent)
 	h._type("RESET",227,151,16,h.LIGHT,65)
 	if best or d.stats.damage>0.:
 		h._bar(24,171,272,31,Color(h.INK,.91),8)
@@ -181,6 +189,11 @@ func draw(h):
 			h._type(label,59+85*i,y+32,15,color,43,true)
 			h._bar(86+85*i,y+22,24,20,color,5)
 			h._type(score,98+85*i,y+32,15,h.INK,17,true)
+	if d.kind==3 and not pad:
+		var row:=171+(34 if best or d.stats.damage>0. else 0)+(51 if scores.count(0)<=1 else 0)
+		h._bar(24,row,272,32,h.NAVY,8)
+		h._keycap("K",53,row+16,36,h.LEMON)
+		h._type("F  LV %d    /    QUICK HACKS"%hack_level,86,row+16,16,h.LIGHT,190)
 	if retry>0.:
 		h._type("RESET IN %.1f s"%(RESET_DELAY-retry),720,737,21,h.LIGHT,274,true,5)
 	elif d.kind==0 and d.stats.casts==0 and d.stats.hits==0 and d.has("grapple_point"):

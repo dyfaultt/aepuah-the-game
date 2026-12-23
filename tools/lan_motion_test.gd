@@ -9,6 +9,8 @@ var failures:=[]
 
 class Walker extends CharacterBody3D:
 	var kind:=2
+	var carried_by
+	var vibe
 	var pose_action:="idle"
 	var stamina:=100.
 	var stun:=0.
@@ -148,5 +150,21 @@ func local_motion():
 	replica.local_input(a,input_at(34,0.),false)
 	expect(replica._walk.serials.is_empty(),"menu releases preview")
 	replica.local_input(a,input_at(35,1.),true)
+	replica._lead=Vector3.RIGHT*.3
+	a.carried_by=body
+	replica.local_input(a,input_at(36,1.),true)
+	expect(replica._walk.serials.is_empty() and replica._lead==Vector3.ZERO,"grab clears pending walk and correction")
+	a.carried_by=null
+	a.kind=3
+	a.vibe={"typing":true,"suit":{"active":false}}
+	replica.local_input(a,input_at(37,1.),true)
+	expect(replica._walk.serials.is_empty(),"typing locks movement before the next host pose")
+	a.vibe.typing=false
+	a.vibe.suit.active=true
+	replica.local_input(a,input_at(38,1.),true)
+	expect(replica._walk.serials.is_empty(),"touching ground during Overdrive cannot start a walk")
+	a.vibe.suit.active=false
+	replica.local_input(a,input_at(39,1.),true)
+	expect(replica._walk.serials==[39],"walking resumes after suit shutdown")
 	replica.clear()
 	expect(replica.tracks.is_empty() and replica._walk.serials.is_empty() and replica._lead==Vector3.ZERO,"fresh round drops history")

@@ -319,10 +319,10 @@ func _contact():
 		var target:Vector3=rival.position+Vector3.UP*.95
 		if not reachable(rival):continue
 		var damage:=5. if frost else 7. if finisher else 4.
-		var before:float=rival.hp
+		var before:float=rival.combat_hp()
 		if fighter.pet_hit(rival,damage,.5 if frost else 2. if finisher else .74,origin):
 			if fighter.human or rival.human:
-				fighter.fx.action_fx.readout.pet_hit(self,rival,before-rival.hp)
+				fighter.fx.action_fx.readout.pet_hit(self,rival,before-rival.combat_hp())
 			if frost and rival.alive:rival.gear.frozen=maxf(rival.gear.frozen,.94)
 			fighter.fx.burst(target,ICE if frost else accent,14 if frost else 5)
 		if age>=BEAT:break # A perfect parry cancelled the chain.
