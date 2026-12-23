@@ -28,10 +28,23 @@ func run():
 	g.lan_match=m
 	g.start()
 	expect(not root.disable_3d and g.fx.last_dusk==0.,"daylight and 3D at match start")
-	g.elapsed=80.
+	expect(g.radius>=Vector2(g.LIMIT,g.LIMIT).length(),"safe corners through opening")
+	for i in m.SPAWNS.size():
+		var at:Vector2=m.SPAWNS[i]
+		expect(at.length()>46. and not g.grid.is_point_solid(Vector2i(at)),"open street spawn %d"%i)
+		expect(not g.grid.get_id_path(Vector2i(at),Vector2i(m.FINISH)).is_empty(),"path from spawn %d"%i)
+	var previous_radius:=INF
+	for second in range(int(m.ROUND_SECONDS)+2):
+		g.elapsed=float(second)
+		m._ring()
+		if g.radius>previous_radius or g.radius<.34:failures.append("invalid ring at %d s"%second)
+		if second<=40 and g.radius!=m.OPEN_RADIUS:failures.append("early storm")
+		previous_radius=g.radius
+	expect(is_equal_approx(g.radius,.35) and g.zone==m.FINISH and g.phase==3,"stable overtime on south path")
+	g.elapsed=157.5
 	m._ring()
 	expect(is_equal_approx(g.fx.last_dusk,.5),"shared clock lights the match")
-	g.elapsed=125.
+	g.elapsed=215.
 	m._ring()
 	expect(is_equal_approx(g.fx.last_dusk,1.),"sunset in the final ring")
 	g.elapsed=0.

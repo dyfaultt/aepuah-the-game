@@ -12,7 +12,7 @@ In **Play Solo**, a player picks one of four brothers, lands somewhere on a fami
 
 An opening choice illustrates the intended trade-off. The player can spend a few seconds upgrading a power at the first chest, pursue a nearby rival, or sprint toward Bibber. The upgrade screen leaves the world running. Sprinting can cost the stamina needed for a roll. Fighting early can put a wounded rival between the player and the next safe route. Each choice has a consequence the player can see.
 
-In **[LAN play](README.md#lan-play)**, two to four friends each pick a different brother. Only their chosen fighters spawn around the Orange Circle fountain. Base kits and a shrinking ring decide the fight. There are no AI competitors or pickups. A host alone can practice moves without the ring.
+In **[LAN play](README.md#lan-play)**, two to four friends each pick a different brother. Only their chosen fighters spawn, on four streets leading toward Orange Circle. The whole city is open. Players can rush the fountain, take a side street for health or build ultimate charge before the ring closes. No AI fills an empty slot. A host alone can practice moves without the ring.
 
 ### How to use these rules
 
@@ -29,7 +29,7 @@ Use **core rules** as the default for ordinary changes. A request to tune damage
 | LAN encounter | One host can practice. Two to four humans fight on separate computers, one per chosen hero. Empty slots stay empty. | Duplicate fighters, AI substitutes, mid-round entry or a local menu that freezes other players |
 | Progress | Power levels, gear, consumables and temporary boosts belong to the current round | Permanent combat advantages or inventory carried into a rematch |
 | Counterplay | A visible threat, a bounded effect and a way to avoid, interrupt, block or outlast it | Indefinite hit lock, guaranteed looping launches or an invisible damaging area |
-| Space | A fixed, learnable town. Solo varies arrivals and pickups. LAN uses fixed starts around the fountain. | Shuffling streets or moving a landmark between retries |
+| Space | A fixed, learnable town. Solo varies arrivals and pickups. LAN uses fixed street starts and shared supplies. | Shuffling streets or moving a landmark between retries |
 | Evidence | Combat resolves in the simulation. The map, effects, animation, audio and HUD explain the result. | An animation, screen overlay or camera angle that independently awards a hit |
 | Art direction | The current four playable rigs use Cast Atelier's Heroic set, with recognizable silhouettes and props | Silently replacing the selected cast with an earlier study or changing collision to fit a costume |
 
@@ -131,7 +131,7 @@ The host plays and resolves combat for the group. Each computer has independent 
 
 When all connected players are ready and loaded, a three-second countdown starts. If selected, Dylan J rides up inside the outhouse. **GO** starts the fight for every other participant. Only Dylan J is protected while he plays The Big Push. Three releases in the green or a 12-second timeout start his 1.28-second exit. The challenge also runs when practicing as Dylan J. If nobody chose him, the outhouse never appears.
 
-In a match, a single ring closes toward the path south of the fountain. The fight continues after the host’s elimination if multiple players remain. A simultaneous elimination with no survivors is a draw. Everyone must vote to restart. Practice has no winner or closing ring. See [LAN match rules](docs/MATCH_RULES.md#lan-play) and [regression checks](README.md#lan-regression-checks).
+In a match, the first 40 seconds are safe citywide. A single ring closes toward the path south of the fountain by 4:30. Hold Tab or View to see live rivals, landmarks and supplies, including while spectating. A green pickup restores up to 15 HP and a gold pickup grants up to 20 ultimate charge. Each returns after 35 seconds. The fight continues after the host’s elimination if multiple players remain. A simultaneous elimination with no survivors is a draw. Everyone must vote to restart. Practice has no winner or closing ring. See [LAN match rules](docs/MATCH_RULES.md#lan-play) and [regression checks](README.md#lan-regression-checks).
 
 ### Solo progression
 
@@ -172,7 +172,7 @@ The [match reference](docs/MATCH_RULES.md#loot-upgrades-and-inventory) distingui
 | The Big Push and Dylan J’s exit | The match runs from GO. Dylan counts as alive and stays untargetable until the exit ends. In solo, bots can take loot. In LAN, the other selected players can fight. |
 | Solo play, expanded map or upgrade choice | The active encounter, including the storm, enemies, pickups, hazards and effect timers |
 | Solo pause or focus loss | Pause stops match simulation. If focus is lost during The Big Push, pause takes effect after Dylan exits if the app is still in the background. |
-| LAN options, focus loss or spectating | The host keeps advancing the fight. Opening a local menu releases controls and grants no protection. |
+| LAN options, expanded map, focus loss or spectating | The host keeps advancing the fight. Opening a local menu releases controls and grants no protection. |
 | Hit pause | The affected fighter pauses part of its action. The rest of the encounter continues. Gear timers can still run. |
 | Free walk | The player, rooms and camera update without a normal encounter. |
 | Campus Tour | The player moves between preset views and lighting states. No round runs. |

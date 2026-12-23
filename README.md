@@ -6,7 +6,7 @@
 
 ![From left to right, Dylan J, Iggy, Braeden and Dylan M in the Heroic game models](previews/portraits/Heroic-lineup.jpg)
 
-**LAN play** lets two to four friends fight around the Orange Circle fountain. Each player controls a different brother. Only the chosen fighters spawn. The last one standing wins. Open a room alone to practice with any fighter.
+**LAN play** lets two to four friends fight across all 384 × 384 meters of Orange. Each player controls a different brother. Only the chosen fighters spawn. The last one standing wins. Open a room alone to practice with any fighter.
 
 **Play Solo** pits you against 23 rivals in a condensed version of Orange and the Chapman campus. Take the chapter upgrade in front of you, follow an opponent into a fight or head straight for the first check-in. The same route that gets you to a chest can leave you exposed when the safe circle moves.
 
@@ -32,7 +32,7 @@
 
 ### LAN play
 
-**Get [LAN 4 for Mac or Windows](https://github.com/dyfaultt/aepuah-the-game/releases/tag/v0.16.1-lan.4) on each computer.** Both platforms can join the same room. This version supports one to four players. Earlier builds use a different network protocol.
+**Get [LAN 6 for Mac or Windows](https://github.com/dyfaultt/aepuah-the-game/releases/tag/v0.16.1-lan.6) on each computer.** Both platforms can join the same room. This version supports one to four players. Check that everyone sees **LAN 6 / FULL CITY** in the top right. Older rooms won’t appear in the list.
 
 1. Connect to the same trusted Wi-Fi or wired network and allow local network access if prompted. The download opens **Play With Friends**. From the source roster, press **L** or choose **LAN 1–4**.
 2. One player chooses **Host Game** (**H**) and shares the room name. Wait for all your friends to join before you ready up.
@@ -45,9 +45,11 @@
 
 **If someone picks Dylan J**, he rides up inside the outhouse. Everyone else can fight at **GO** while he plays **The Big Push**. Hold **Space**, **Enter**, left click or controller **A**, then release in the green three times. The third success or the automatic flush after 12 seconds starts his 1.28-second exit. He stays protected until he steps out. There’s no skip in LAN. If nobody picks Dylan J, the match starts without the outhouse.
 
-Use **WASD** to move, the mouse to aim, left click to attack, right click to guard, **Space** to jump, **Shift** to sprint and **Ctrl** to dodge. **Q / F** use your abilities and **R** activates your ultimate at full charge. Everyone fights with their base kit. There are no pickups or check-ins. **Esc** opens your own menu while combat continues.
+Use **WASD** to move, the mouse to aim, left click to attack, right click to guard, **Space** to jump, **Shift** to sprint and **Ctrl** to dodge. **Q / F** use your abilities and **R** activates your ultimate at full charge. Everyone starts with their base kit. **Esc** opens your own menu while combat continues.
 
-For smoother play, run one copy of the game per laptop. Give the first launch time to compile shaders. If fullscreen feels slow, press **F11** to switch to a window. [See the four-player fight at sunset](docs/lan-match.png).
+**Find the fight.** Hold **Tab** or controller **View** to see all 15 landmarks, the ring and each player. The roster shows a direction and distance to each rival. Run toward the fountain for an early fight or head out for supplies. Green crosses restore up to 15 HP and gold bolts add up to 20 ultimate charge. Walk over a marker to claim it. It returns after 35 seconds. The whole city is safe for 40 seconds. The ring closes to the south path at 4:30.
+
+**Tune your laptop.** Open **Esc** and click **Graphics** or press **F4** to cycle Auto, Performance and Quality. Auto adjusts 3D resolution and shadow distance during sustained slowdowns. Performance keeps the lowest budget, and Quality uses the solo settings. **Stats** or **F3** shows FPS, guest round-trip time and 3D scale. The map and HUD stay sharp. Run one copy per laptop, let the first launch finish compiling shaders and press **F11** to switch to a window if needed.
 
 After elimination, press **Space** to switch between survivors. Keep the host app open even when the host is out. At results, choose **Play Again** (**Enter**). A unanimous vote restarts with the same fighters. The host can choose **Change Fighters** (**C**) to return everyone to the room.
 
@@ -57,8 +59,8 @@ The filenames still say “Four Player” for compatibility. Use these downloads
 
 | Download | What to open |
 | --- | --- |
-| [Mac ZIP · Apple silicon and Intel](https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1-lan.4/AEPUAH-Four-Player-LAN-macOS.zip) | Unzip and open **AEPUAH! Four Player LAN.app**. The app is locally signed and has not been notarized by Apple. |
-| [Windows x64 ZIP](https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1-lan.4/AEPUAH-Four-Player-LAN-Windows-x64.zip) | Choose **Extract All** and open **AEPUAH-Four-Player-LAN.exe** in the extracted folder. Keep the `.pck` file beside it. The executable is unsigned. Frame rates on Windows GPUs are still unmeasured. |
+| [Mac ZIP · Apple silicon and Intel](https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1-lan.6/AEPUAH-Four-Player-LAN-macOS.zip) | Unzip and open **AEPUAH! Four Player LAN.app**. The app is locally signed and has not been notarized by Apple. |
+| [Windows x64 ZIP](https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1-lan.6/AEPUAH-Four-Player-LAN-Windows-x64.zip) | Choose **Extract All** and open **AEPUAH-Four-Player-LAN.exe** in the extracted folder. Keep the `.pck` file beside it. The executable is unsigned. Frame rates on Windows GPUs are still unmeasured. |
 
 ### Play the Windows build
 
@@ -116,7 +118,7 @@ To launch straight into the lobby from source, run `godot --path game -- --lan`.
 | --- | --- | --- | --- |
 | Choose | 1–4, A/D or left/right | D-pad left/right | The preview, name, power hints and colors change together. |
 | Play Solo | Enter or Space | A | One player, three other named fighters and twenty rookies. |
-| LAN 1–4 | L | — | [Host or join](#lan-play) a fight at the fountain, or practice alone. |
+| LAN 1–4 | L | — | [Host or join](#lan-play) a citywide match, or practice alone. |
 | Combo Lab | C | D-pad up | Two fighters on the Memorial Hall walk. Change timing, defense and starting range. |
 | Swing Practice | P with Dylan J | X with Dylan J | Start on Chapman Grand with a street partner. P or X returns you to the roof. |
 | Free walk | V | — | Explore from Plaza Park without a normal round. Hold Tab for the map. L changes the light. |
@@ -128,7 +130,7 @@ Inside the lab, **C / D-pad up** cycles Quick, Standard and Long. **B / D-pad do
 
 ## Controls
 
-Movement, attacks, defense and powers work in both modes. Inventory, the expanded map, camera switching and pause apply to solo play. See [LAN play](#lan-play) for lobby, spectator and rematch controls.
+Movement, attacks, defense and powers work in both modes. Hold Tab or View for the map in either mode. Inventory, camera switching and pause apply to solo play. See [LAN play](#lan-play) for lobby, spectator and rematch controls.
 
 | In a solo match | Keyboard and mouse | Controller |
 | --- | --- | --- |
@@ -239,6 +241,7 @@ All paths in this table are relative to `game/`.
 | Modes, physical input, targeting and camera | [main.gd](game/main.gd), [hud.gd](game/hud.gd) | Key-up over pause or cards, gamepad equivalents, focus loss |
 | LAN rooms, character selection and ready votes | [lan_lobby.gd](game/lan_lobby.gd), [lan_session.gd](game/lan_session.gd) | [Nearby games](game/lan_discovery.gd), address entry, disconnects and rematches |
 | LAN simulation and presentation | [lan_match.gd](game/lan_match.gd), [lan_input.gd](game/lan_input.gd) | [Guest views](game/lan_replica.gd), [scoreboard and spectator UI](game/lan_overlay.gd), host and guest camera aim |
+| LAN city and rendering | [lan_map.gd](game/lan_map.gd), [lan_pickups.gd](game/lan_pickups.gd), [lan_video.gd](game/lan_video.gd) | Live navigation, shared pads and local graphics budgets |
 | Attack geometry and projected range | [melee.gd](game/melee.gd), [rival.gd](game/rival.gd), [target_read.gd](game/target_read.gd) | [Traveling finisher](game/toss.gd), [contact effects](game/action_fx.gd), [pet zone](game/companion.gd) |
 | Power values and upgrades | [powers.gd](game/powers.gd), [rival.gd](game/rival.gd) | `main.gd` choice handling and AI, `hud.gd` card labels and hints |
 | Hit confirmation and interruptions | [hit_chain.gd](game/hit_chain.gd), [combo_practice.gd](game/combo_practice.gd) | Attacker recovery, guard, hit pause, airborne follow and combo meter |
@@ -305,7 +308,7 @@ Open the resulting images and inspect the console for shader errors. A saved ima
 
 The town occupies a 384 × 384 m square. Positive X points east and positive Z points south. Orange Circle's fountain is at the world origin. The campus offset is `(0, −94)` in map coordinates. A building's local +Z axis points toward its frontage. Convert through the registered transform before placing a landmark camera, actor, pickup or door.
 
-The city plan has ID `160714`. [neighborhood.gd](game/neighborhood.gd) lays out streets, lots and named sites. [campus.gd](game/campus.gd) creates the visible and physical world. [round_layout.gd](game/round_layout.gd) spreads solo starts and pickups over it. A solo retry changes the opening positions and loot while preserving the street plan. LAN reuses the four fountain starts. Static map geometry is cached by layout ID. Check the cache when changing the plan.
+The city plan has ID `160714`. [neighborhood.gd](game/neighborhood.gd) lays out streets, lots and named sites. [campus.gd](game/campus.gd) creates the visible and physical world. [round_layout.gd](game/round_layout.gd) spreads solo starts and pickups over it. A solo retry changes the opening positions and loot while preserving the street plan. LAN uses four fixed street starts 56 m from the fountain and 44 shared supplies. Static map geometry is cached by layout ID. Check the cache when changing the plan.
 
 For an interior, follow [the room conventions](WORLD_API.md) and the live signatures in [rooms.gd](game/world/rooms.gd). Use a unique site ID and one `begin` / `end` pair in a stable local frame. Register rooms and continuous walking routes. Keep clear door openings, stairs, landings and headroom. The authoring guide calls for at least 1.3 m of path width, 1.5 m through doors and 2.4 m of headroom. The tallest regular fighter is 2.1 m tall.
 
@@ -380,7 +383,7 @@ unzip -q AEPUAH-Four-Player-LAN-Windows-x64.zip -d "$win_dir"
 ./tools/test-lan.sh 'AEPUAH! Four Player LAN.app' "$win_dir/AEPUAH-Four-Player-LAN.pck"
 ```
 
-The runner checks discovery, votes, disconnects and input. It then runs solo practice, a duel without Dylan J, a trio without Iggy and two full rooms with Dylan J as guest and host. Each multiplayer group plays two rounds. Look for 14 `LAN MATCH CHECKS` summaries ending in `failed []`. These cover selected spawns, cameras, last-survivor results, spectating, rematches, storm damage and a return to the 24-fighter solo game.
+The runner checks discovery, votes, disconnects, input, jitter, graphics adaptation, map controls, spawn routes and pickup placement. It then runs solo practice, a duel without Dylan J, a trio without Iggy and two full rooms with Dylan J as guest and host. Each multiplayer group plays two rounds. Look for 14 `LAN MATCH CHECKS` summaries ending in `failed []`. These cover selected spawns, cameras, shared healing across four peers, last-survivor results, spectating, rematches, storm damage and a return to the 24-fighter solo game. The Windows build script also runs a full room and rematch using the extracted executable.
 
 Verify that an unselected Dylan J leaves no outhouse and that his challenge returns on rematches when selected. Other players should be able to move at GO. Check both three successful releases and a timeout.
 
@@ -396,7 +399,7 @@ Run [benchmark-lan.sh](tools/benchmark-lan.sh) on an idle Mac. Pass the exported
 
 The script opens one muted 1280 × 720 window at a time with the normal graphics settings and frame cap. The host and guest runs each connect four local processes, three of which run without graphics. The script stages a plaza fight, warms up for three game seconds and samples eight seconds of frame times. It also runs solo as a separate reference. Solo has 20 rookies, different opponent behavior and a larger ring, so the difference in FPS cannot isolate networking cost.
 
-Look for the average FPS, the 95th and 99th percentile frame times, frames over 33 ms and the guest's update rate. The printed folder holds logs and screenshots. `--sunset` captures the late ring after timing ends. To repeat one view, prefix the command with `ROLE=guest`, `ROLE=host` or `ROLE=solo`. Use `RESOLUTION=1920x1080` for a larger window. The optional `--uncapped` turns off VSync and the frame cap in the measured window.
+Look for the average FPS, the 95th and 99th percentile frame times, frames over 33 ms and the guest's update rate. The printed folder holds logs and screenshots. Use `--city` for actual street spawns, `--all-active` to wait until Dylan J has exited, `--stats` to show the live readings and `--performance` to force the Performance preset. After timing, `--map` captures the city and options. On the host, `--sunset` captures the late ring. To repeat one view, prefix the command with `ROLE=guest`, `ROLE=host` or `ROLE=solo`. Use `RESOLUTION=1920x1080` for a larger window. The optional `--uncapped` turns off VSync and the frame cap in the measured window.
 
 ### World and visual checks
 

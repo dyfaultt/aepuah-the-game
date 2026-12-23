@@ -63,6 +63,8 @@ var player
 var lan
 var lan_lobby
 var lan_match
+var lan_video:=preload("res://lan_video.gd").new()
+var saved_fps:=-1
 var grid=AStarGrid2D.new()
 var mode="menu"
 var kind=0
@@ -126,7 +128,9 @@ func _ready():
 	survey="--survey" in args
 	test="--verify" in args
 	if survey or test:seed(31337)
-	get_viewport().size_changed.connect(scale_world)
+	get_viewport().size_changed.connect(func():
+		lan_video.resize()
+		scale_world())
 	scale_world()
 	query.collision_mask=1
 	campus=WORLD.new()
@@ -169,12 +173,21 @@ func _ready():
 	lan.snapshot_received.connect(func(packet):
 		if lan_match:lan_match.receive(packet))
 	menu()
-	if (OS.has_feature("lan_lobby") or "--lan" in args) and not (survey or test):open_lan()
+	if (OS.has_feature("lan_lobby") or "--lan" in args) and not (survey or test):
+		open_lan()
+		if DisplayServer.get_name()!="headless":_warm_lan()
 	if test:
 		autoplay=true
 		start()
 	if survey:call_deferred("photo_tour")
 	print("AEPUAH! The Game | native 3D | ready")
+
+func _warm_lan():
+	# Draw one campus frame behind the opaque browser before a connection
+	# depends on us. Pay the initial 3D pipeline cost outside the countdown.
+	get_viewport().disable_3d=false
+	await RenderingServer.frame_post_draw
+	if mode=="lan_lobby":get_viewport().disable_3d=true
 
 func scale_world():
 	# Bound the 3D pixel cost on Retina / external displays. UI stays native.
@@ -182,8 +195,31 @@ func scale_world():
 	var size=Vector2(view.get_texture().get_size())
 	if size.x*size.y<=0.:return
 	var scale_3d=clampf(sqrt(1728.*972./(size.x*size.y)),.4,1.)
+	var level:int=lan_video.level if lan_match else 0
+	scale_3d=maxf(.30,scale_3d*lan_video.SCALE[level])
+	if fx:fx.sun.directional_shadow_max_distance=lan_video.SHADOW_RANGE[level]
 	view.scaling_3d_mode=Viewport.SCALING_3D_MODE_FSR if scale_3d<.999 else Viewport.SCALING_3D_MODE_BILINEAR
 	view.scaling_3d_scale=scale_3d
+
+func _process(_dt:float):
+	if not lan_match or DisplayServer.get_name()=="headless":return
+	if in_background or lan_match.menu_open or lan_match.finished or lan_match.countdown>0.:
+		lan_video.reset_window()
+	elif lan_video.frame(Time.get_ticks_usec()):scale_world()
+
+func _idle_limit():
+	# Give the GPU back to other windows when a second copy is left in
+	# the room browser. Never slow a live host, even while spectating.
+	if DisplayServer.get_name()=="headless":return
+	var limit:=0
+	if mode=="lan_lobby":limit=12 if in_background else 30
+	elif in_background and mode in ["menu","pause","result","lan_result"]:limit=12
+	if limit:
+		if saved_fps<0:saved_fps=Engine.max_fps
+		Engine.max_fps=mini(saved_fps,limit) if saved_fps>0 else limit
+	elif saved_fps>=0:
+		Engine.max_fps=saved_fps
+		saved_fps=-1
 
 func setup_paths():
 	preload("res://quad_people.gd").install(campus)
@@ -287,6 +323,7 @@ func set_mode(m:String):
 		upgrade_box.reserved=0.
 		upgrade_box=null
 	mode=m
+	_idle_limit()
 	# Only the opaque room browser can skip drawing the entire 3D campus.
 	get_viewport().disable_3d=m=="lan_lobby"
 	if mode!="game":fx.quiet_web()
@@ -318,6 +355,7 @@ func open_lan():
 	if lan_match:
 		lan_match.close()
 		lan_match=null
+		scale_world()
 		menu()
 	set_mode("lan_lobby")
 	hud.hide()
@@ -330,6 +368,7 @@ func leave_lan():
 	if lan_match:
 		lan_match.close()
 		lan_match=null
+		scale_world()
 	menu()
 
 func begin_lan():
@@ -337,6 +376,8 @@ func begin_lan():
 	if lan_match:lan_match.close()
 	kind=lan.players[lan.local_id].hero
 	lan_match=preload("res://lan_match.gd").new()
+	lan_video.resize()
+	scale_world()
 	start()
 
 func aim_camera(actor)->Camera3D:
@@ -713,9 +754,12 @@ func command(key:String):
 			if key.begins_with("pick"):select_hero(int(key.right(1)))
 
 func _notification(what):
-	if what==NOTIFICATION_APPLICATION_FOCUS_IN:in_background=false
+	if what==NOTIFICATION_APPLICATION_FOCUS_IN:
+		in_background=false
+		_idle_limit()
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and not (survey or test):
 		in_background=true
+		_idle_limit()
 		if lan_match:
 			lan_match.release_controls()
 			return

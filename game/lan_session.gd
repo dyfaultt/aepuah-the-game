@@ -10,7 +10,9 @@ signal snapshot_received(data:Dictionary)
 const PORT:=28404
 const Controls=preload("res://lan_input.gd")
 const CAPACITY:=4
-const PROTOCOL:=4
+# LAN 5 is the separate Overdrive playtest. City matches require input
+# acknowledgements and pickup state, which neither older build sends.
+const PROTOCOL:=6
 const TIMEOUT_MS:=9000
 const JOIN_ERROR:="Can't reach that room. Check that you're on the same Wi-Fi and using the same game build."
 
@@ -302,6 +304,11 @@ func send_controls(data:PackedFloat32Array,reliable:bool=false):
 	if hosting or state!="playing":return
 	if reliable:_action.rpc_id(1,_round_id,data)
 	else:_motion.rpc_id(1,_round_id,data)
+
+func round_trip_ms()->int:
+	if hosting or not _peer or state!="playing":return 0
+	var server:=_peer.get_peer(1)
+	return int(server.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)) if server else 0
 
 @rpc("any_peer","call_remote","reliable")
 func _action(round_id:int,data:PackedFloat32Array):

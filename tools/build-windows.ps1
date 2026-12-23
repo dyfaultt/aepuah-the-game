@@ -6,7 +6,7 @@ Import, check, export and package a Windows x86_64 release with Godot 4.5.1.
 Install the standard Godot 4.5.1 editor and matching export templates first.
 Use the console editor executable. OutputDirectory must be empty or new;
 choose a new output/archive directory to preserve an earlier build.
-Pass -Lan for the LAN lobby export and its session and practice checks.
+Pass -Lan for the LAN lobby export and its session, practice and four-player checks.
 #>
 [CmdletBinding()]
 param(
@@ -92,6 +92,41 @@ function Invoke-CheckedGodot {
     }
 }
 
+function Test-LanRoom {
+    param([string]$Executable, [string]$TestRoot)
+    # Run the extracted game in four separate processes on test-only loopback
+    # ports. The same fixture exercises guest victory and a storm rematch on Mac.
+    $peers = @{}
+    try {
+        foreach ($hero in 3, 0, 1, 2) {
+            $start = [Diagnostics.ProcessStartInfo]::new($Executable)
+            $start.WorkingDirectory = Split-Path -Parent $Executable
+            $start.UseShellExecute = $false
+            foreach ($arg in @('--headless', '--max-fps', '60', '--quit-after', '4200',
+                '--log-file', (Join-Path $logs "lan-room-$hero.log"),
+                '--script', "$TestRoot/lan_match_test.gd", '--', "$hero", '--expect-lobby', '--heroes=3012')) {
+                $start.ArgumentList.Add($arg)
+            }
+            $peers[$hero] = [Diagnostics.Process]::Start($start)
+        }
+        foreach ($hero in $peers.Keys) {
+            $peer = $peers[$hero]
+            if (-not $peer.WaitForExit(120000)) { throw "LAN peer $hero timed out" }
+            $text = Get-Content -LiteralPath (Join-Path $logs "lan-room-$hero.log") -Raw
+            Write-Host $text
+            if ($peer.ExitCode -ne 0 -or $text -match '(?m)SCRIPT ERROR|^\s*ERROR:' -or
+                $text -notmatch "(?m)^LAN MATCH CHECKS \d+ roster=3012 host=3 hero=$hero failed \[\]") {
+                throw "Four-player Windows check failed for hero $hero"
+            }
+        }
+    } finally {
+        foreach ($peer in $peers.Values) {
+            if (-not $peer.HasExited) { $peer.Kill() }
+            $peer.Dispose()
+        }
+    }
+}
+
 Invoke-CheckedGodot -Executable $engine -Name 'import' -Arguments @(
     '--headless', '--path', $projectDirectory, '--import'
 )
@@ -160,6 +195,7 @@ try {
             '--script', "$testRoot/lan_match_test.gd",
             '--', '2', '--expect-lobby', '--heroes=2'
         ) -ExpectedSummary '(?m)^LAN MATCH CHECKS .*failed \[\]'
+        Test-LanRoom -Executable $unpacked -TestRoot $testRoot
     }
 } finally {
     if ($Lan) { $env:AEPUAH_LAN_TEST = $previousLanTest }

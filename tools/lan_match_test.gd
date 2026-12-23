@@ -126,6 +126,21 @@ func exercise_controls():
 	for a in g.fighters:expect(a.stats.casts>0,"cast replicated %d"%a.kind)
 	expect(g.echoes.size()==int(origins.has(1)),"decoy only with Iggy")
 
+func check_supplies(m):
+	# Position a guest beside a distant HP pad on the authoritative host.
+	# All four processes must receive both the heal and the spent pad.
+	var pad:Dictionary=m.pickups.spots[0]
+	var guest=m.by_hero[2]
+	if hero==host:
+		await create_timer(.3).timeout
+		guest.position=pad.at
+		guest.velocity=Vector3.ZERO
+		guest.hp=50.
+	var deadline:float=g.elapsed+2.
+	while pad.available and g.elapsed<deadline:await physics_frame
+	expect(not pad.available and is_equal_approx(guest.hp,65.),"distant guest consumes one shared heal")
+	if hero==2:expect(m.pickups.banner()=="+15 HP","guest receives pickup confirmation")
+
 func guest_wins(m,by_hero:Dictionary):
 	var attacker
 	for candidate in [1,2,0,3]:
@@ -214,6 +229,7 @@ func run():
 		expect(g.fighters[m.watching]==g.player,"camera starts on local fighter")
 		if hero==host:expect(g.fighters.all(func(a):return a.human),"no bot fills a free slot")
 		expect(g.crates.is_empty() and g.alive==selected.size(),"clean start")
+		expect(m.pickups.spots.size()==44 and m.pickups.spots.all(func(p):return p.available),"city supplies reset")
 		expect(m.countdown>0. and g.elapsed==0. and not m.finished,"room has a countdown")
 		expect(m.occupied()==selected.has(0),"outhouse only for a selected Dylan J")
 		if round_index==1:
@@ -235,6 +251,7 @@ func run():
 				tap(KEY_ESCAPE)
 				tap(KEY_C)
 				break
+			if selected.size()==4:await check_supplies(m)
 			await guest_wins(m,by_hero)
 		else:
 			await storm_finish(m)

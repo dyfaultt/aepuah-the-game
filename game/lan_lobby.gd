@@ -163,7 +163,7 @@ func _draw():
 	draw_texture_rect(dot_tile,Rect2(0,0,1440,510),true,Color(1,1,1,.085))
 	_type("PLAY WITH FRIENDS",92,77,69,LIGHT,505,false,9,.28,-.025)
 	_stamp(session.room_name if lobby else "1–%d PLAYERS"%session.CAPACITY,627,56,214,LEMON)
-	var hint := "Host a room to practice alone or play with friends on the same Wi-Fi."
+	var hint := "Practice alone or play across the city with friends on the same Wi-Fi."
 	var exit_title := "BACK" if manual else "SOLO MENU"
 	if connecting:
 		hint = "Connecting to the host. Your fighter will be reserved automatically."
@@ -173,7 +173,8 @@ func _draw():
 		hint += "Your choice is locked. Unready to switch." if locked else "Click a portrait to switch, then ready up."
 		exit_title = "CLOSE LOBBY" if session.hosting else "LEAVE"
 		_type("%d / %d CONNECTED"%[session.players.size(),session.CAPACITY],1000,77,24,MINT,212,true)
-	_copy(hint,98,147,21,LIGHT,false,1160)
+	_copy(hint,98,147,21,LIGHT,false,1050)
+	_type("LAN %d    /    FULL CITY"%session.PROTOCOL,1243,147,19,MINT,213,true)
 	_button("back",exit_title,1127,50,232,49,"ESC",52,true)
 	for i in 4:
 		var owner := 0

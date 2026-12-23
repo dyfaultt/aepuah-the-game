@@ -8,7 +8,7 @@ engine="${GODOT_BIN:-$HOME/Applications/Godot.app/Contents/MacOS/Godot}"
 if [[ ! -x "$engine" ]]; then engine="/Applications/Godot.app/Contents/MacOS/Godot"; fi
 logs="$(mktemp -d "${TMPDIR:-/tmp}/aepuah-lan.XXXXXX")"
 print "LAN logs in $logs"
-for suite in discovery session input; do
+for suite in discovery session input motion video map pickups; do
   "$engine" --headless --path game --script "../tools/lan_${suite}_test.gd" >"$logs/$suite.log" 2>&1
   grep -E 'LAN .* CHECKS .* failed \[\]' "$logs/$suite.log"
 done

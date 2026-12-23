@@ -3,14 +3,17 @@ extends RefCounted
 ## spawn. Actor number indexes the selected fighters in the same order on
 ## every machine, including rooms with gaps in their hero choices.
 const Controls=preload("res://lan_input.gd")
-const ROUND_SECONDS:=150.
+const ROUND_SECONDS:=270.
 const COUNTDOWN:=3.
-const OPEN_RADIUS:=46.
-const SPAWNS:=[Vector2(0,17),Vector2(17,0),Vector2(0,-17),Vector2(-17,0)]
+const OPEN_RADIUS:=274.
+const SPAWNS:=[Vector2(0,56),Vector2(56,0),Vector2(0,-56),Vector2(-56,0)]
+const RING_TIMES:=[40.,100.,165.,215.,ROUND_SECONDS]
+const RADII:=[OPEN_RADIUS,156.,82.,32.,.35]
 const FINISH:=Vector2(0,7)
 var g
 var net
 var replica:=preload("res://lan_replica.gd").new()
+var pickups:=preload("res://lan_pickups.gd").new()
 var overlay:=preload("res://lan_overlay.gd").new()
 var local:=Controls.new()
 var by_hero:Dictionary={}
@@ -19,6 +22,7 @@ var drivers:=[]
 var cameras:=[]
 var age:=0.
 var waiting:=true
+var _first_frame:=-1
 var countdown:=COUNTDOWN
 var stall
 var _push_key:=0
@@ -34,6 +38,7 @@ var _web_seeking:=false
 func begin(game):
 	g=game
 	net=g.lan
+	if DisplayServer.get_name()!="headless":_first_frame=Engine.get_frames_drawn()
 	g.layout=preload("res://round_layout.gd").new()
 	var heroes:Array[int]=[]
 	for peer in net.players.values():heroes.append(peer.hero)
@@ -70,6 +75,7 @@ func begin(game):
 			cameras.append(camera)
 		else:cameras.append(g.cam)
 	g.player=by_hero[g.kind]
+	pickups.begin(g)
 	g.player.model.ink()
 	g.yaw=g.player.rotation.y
 	watching=g.player.number
@@ -97,6 +103,7 @@ func _leave_stall():
 
 func close():
 	_leave_stall()
+	pickups.clear()
 	replica.clear()
 	for camera in cameras:
 		if camera!=g.cam:camera.queue_free()
@@ -105,6 +112,10 @@ func close():
 
 func command(key:String):
 	match key:
+		"lan_stats":g.lan_video.show_stats=not g.lan_video.show_stats
+		"lan_graphics":
+			g.lan_video.cycle()
+			g.scale_world()
 		"leave_lan":g.leave_lan()
 		"lan_resume":_menu(false)
 		"lan_again":
@@ -136,6 +147,8 @@ func input(e):
 			if g.fx.music:g.fx.music.stream_paused=not g.musicon
 		if k==KEY_F11:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+		if k==KEY_F3:command("lan_stats")
+		if k==KEY_F4:command("lan_graphics")
 		if finished:
 			if accept or k==KEY_SPACE:command("lan_again")
 			elif k==KEY_C:command("lan_change")
@@ -150,7 +163,7 @@ func input(e):
 		if menu_open and k==KEY_M:
 			command("leave_lan")
 			return
-		if not menu_open and not g.player.alive and (k in [KEY_SPACE,KEY_TAB] or b==JOY_BUTTON_A):
+		if not menu_open and not g.player.alive and (k==KEY_SPACE or b==JOY_BUTTON_A):
 			_next_view()
 	if menu_open or finished:return
 	if g.kind==0 and occupied():
@@ -187,6 +200,9 @@ func controls(hero:int,packet:PackedFloat32Array):
 		if actions&Controls.PUSH_UP:stall.push(1,false,sound)
 
 func tick(dt:float):
+	# A network-ready vote starts loading. The first input acknowledges that
+	# this laptop has actually presented the loaded match, including shaders.
+	if Engine.get_frames_drawn()==_first_frame:return
 	if finished:
 		g.hud.queue_redraw()
 		return
@@ -201,7 +217,8 @@ func tick(dt:float):
 	else:
 		# A reliable first packet signals that this laptop finished loading.
 		var reliable:=mine.size()==Controls.ACTION_SIZE or local.serial==1
-		if reliable or g.frame_index%2==0:net.send_controls(mine,reliable)
+		net.send_controls(mine,reliable)
+		replica.local_input(g.player,mine,playable)
 		for a in g.fighters:
 			if a.kind!=0 or not occupied():replica.render(a,dt)
 	if not finished:_view(dt)
@@ -213,7 +230,7 @@ func _host_step(dt:float):
 	var was_occupied:=occupied()
 	if waiting:
 		waiting=drivers.any(func(d):return d.sequence<0)
-		if waiting and age>18.:
+		if waiting and age>45.:
 			net.return_lobby("A player couldn't load in time. Ready up to retry.")
 			return
 	if countdown>0.:
@@ -231,6 +248,7 @@ func _host_step(dt:float):
 			if a.active():_drive(a,drivers[a.number],dt)
 		for a in g.fighters:
 			if a.active():a.advance(dt)
+		pickups.host_step()
 		_echoes(dt)
 		# The last survivor can be any peer, including a client who outlives
 		# the host's character. Simultaneous storm eliminations allow a draw.
@@ -245,9 +263,12 @@ func _host_step(dt:float):
 	important=important or (was_occupied and not occupied())
 	if important or g.frame_index%2==0:
 		var fighters:=[]
-		for a in g.fighters:fighters.append(replica.capture(a))
+		var ack:=PackedInt32Array()
+		for a in g.fighters:
+			fighters.append(replica.capture(a))
+			ack.append(drivers[a.number].sequence)
 		var packet:={"fighters":fighters,"elapsed":g.elapsed,"waiting":waiting,
-			"countdown":countdown,"order":order}
+			"countdown":countdown,"order":order,"ack":ack,"pickups":pickups.capture()}
 		if occupied():packet.stall=stall.snapshot()
 		net.broadcast_snapshot(packet,important)
 		if finished:net.finish_round()
@@ -263,7 +284,9 @@ func receive(snapshot:Dictionary):
 	if occupied():
 		if snapshot.has("stall"):stall.sync(snapshot.stall,g.fx if g.kind==0 else null)
 		else:_leave_stall()
-	for a in g.fighters:replica.receive(a,snapshot.fighters[a.number])
+	for a in g.fighters:
+		replica.receive(a,snapshot.fighters[a.number],g.elapsed,snapshot.ack[a.number])
+	pickups.receive(snapshot.pickups)
 	if g.alive<=1:
 		_finish()
 		net.finish_round()
@@ -272,12 +295,15 @@ func receive(snapshot:Dictionary):
 func _ring():
 	if practice:return
 	g.time=ROUND_SECONDS-g.elapsed
-	g.phase=clampi(int(g.elapsed/40.),0,3)
-	# The shorter LAN round reaches the solo sunset as the ring settles.
-	g.match_lighting(smoothstep(40.,120.,g.elapsed))
-	# End on the south path, away from the fountain's solid center.
-	g.zone=Vector2.ZERO.lerp(FINISH,smoothstep(35.,120.,g.elapsed))
-	g.radius=lerpf(OPEN_RADIUS,.35,smoothstep(10.,ROUND_SECONDS,g.elapsed))
+	# All four corners are safe during the opening. The last two circles
+	# converge on open pavement just south of the fountain.
+	var phase:=0
+	while phase<3 and g.elapsed>=RING_TIMES[phase+1]:phase+=1
+	g.phase=phase
+	g.match_lighting(smoothstep(RING_TIMES[1],RING_TIMES[3],g.elapsed))
+	g.zone=Vector2.ZERO.lerp(FINISH,smoothstep(RING_TIMES[2],RING_TIMES[3],g.elapsed))
+	var t:=smoothstep(RING_TIMES[phase],RING_TIMES[phase+1],g.elapsed)
+	g.radius=lerpf(RADII[phase],RADII[phase+1],t)
 
 func _drive(a,d,dt:float):
 	if age-d.last_seen>.4:d.stop()
@@ -367,6 +393,7 @@ func _view(dt:float):
 		g.cam.fov=60.
 	g.outside=maxf(0.,viewed.xz().distance_to(g.zone)-g.radius)
 	g.fx.storm(g.zone,g.radius,g.outside)
+	pickups.view()
 
 func _finish():
 	_leave_stall()
@@ -377,15 +404,25 @@ func _finish():
 	g.set_mode("lan_result")
 	g.fx.audio("win" if g.won else "defeat")
 
+func stats_text()->String:
+	var video=g.lan_video
+	if not video.show_stats and Time.get_ticks_msec()>=video.notice_until:return ""
+	var source:="HOST" if net.hosting else "%d ms"%net.round_trip_ms()
+	return "%d FPS   /   %s   /   %s %d%%"%[Engine.get_frames_per_second(),source,video.label(),roundi(100.*g.get_viewport().scaling_3d_scale)]
+
 func hud(data:Dictionary):
 	overlay.game=g
 	data.lan=overlay
 	data.total=g.fighters.size()
-	data.big_map=false
+	data.big_map=data.get("big_map",false) and countdown<=0.
 	data.goal=g.zone
 	var cast=by_hero[1].heel_cast if by_hero.has(1) else null
-	data.banner="TWISTER!   DODGE ON LANDING" if cast and cast.target==g.player else ""
+	data.banner="TWISTER!   DODGE ON LANDING" if cast and cast.target==g.player else pickups.banner()
 	data.fine=""
 	data.kills=g.player.stats.kills
-	if not g.player.alive or menu_open or finished or (g.kind==0 and occupied()):
+	if not g.player.alive:
+		data.pos=g.fighters[watching].xz()
+		data.ult_age=99.
+	if menu_open or finished or (g.kind==0 and occupied()):
 		data.mode="lan_overlay"
+		data.big_map=false

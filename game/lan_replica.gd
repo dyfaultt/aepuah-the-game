@@ -1,8 +1,9 @@
 extends RefCounted
 ## One host snapshot per fighter. Only presentation runs on guests. In
-## particular, they never advance AI, sweep a body or resolve a second hit.
+## particular, they never advance AI, move_and_slide or resolve a second hit.
 const MOVES=preload("res://melee.gd")
 const TWISTER=preload("res://iggy_ultimate.gd")
+const Controls=preload("res://lan_input.gd")
 const POSES=["idle","run","block","cast","swing","grapple","uppercut","stomp",
 	"hit","airdash","dodge","stun","launched","parried","heels","mantle","cheer","gainer"]
 const INTERVAL:=1./30.
@@ -25,9 +26,63 @@ enum Voice { ACTIVE=EXTRA, POINT, POINT_Y, POINT_Z, ANGLE, END }
 enum Helper { FLYING=EXTRA, DURATION, START, START_Y, START_Z, GOAL, GOAL_Y, GOAL_Z, END }
 const HERO_END:=[Web.END,Voice.END,EXTRA+3,Helper.END]
 
+# Positions and facing share a playback clock in host seconds. Delivery time
+# varies with Wi-Fi, so a burst of packets must not restart the blend every
+# time. Keep just enough history for two missed 30 Hz samples, never drift
+# past the last confirmed transform and catch up gradually after jitter.
+class Motion:
+	const DELAY:=.075
+	const MAX_GAP:=.20
+	const MAX_SAMPLES:=10
+	var times:Array[float]=[]
+	var points:Array[Vector3]=[]
+	var angles:Array[float]=[]
+	var clock:=0.
+	var yaw:=0.
+
+	func _drop():
+		times.pop_front()
+		points.pop_front()
+		angles.pop_front()
+
+	func push(stamp:float,at:Vector3,angle:float,reset:bool,delay:float,speed:=0.)->bool:
+		var gap:float=0. if times.is_empty() else stamp-times.back()
+		# A Twister can cover more than eight metres per sample on the full map.
+		var warp:=maxf(8.,speed*gap*1.35)
+		if times.is_empty() or gap>MAX_GAP or at.distance_squared_to(points.back())>warp*warp:reset=true
+		if reset:
+			times.clear()
+			points.clear()
+			angles.clear()
+			clock=stamp-delay
+			yaw=angle
+		elif stamp==times.back():
+			points[-1]=at
+			angles[-1]=angle
+			return false
+		if times.size()==MAX_SAMPLES:_drop()
+		times.append(stamp)
+		points.append(at)
+		angles.append(angle)
+		return reset
+
+	func sample(dt:float,delay:float)->Vector3:
+		var newest:float=times.back()
+		var drift:=newest-clock-delay
+		var pace:=clampf(1.+2.5*drift,.90,1.12)
+		clock=clampf(clock+dt*pace,newest-delay-.06,newest)
+		while times.size()>2 and clock>=times[1]:_drop()
+		if times.size()==1 or clock<=times[0]:
+			yaw=angles[0]
+			return points[0]
+		var weight:=clampf((clock-times[0])/(times[1]-times[0]),0.,1.)
+		yaw=lerp_angle(angles[0],angles[1],weight)
+		return points[0].lerp(points[1],weight)
+
 class Track:
-	var goal:Vector3
-	var yaw:float
+	var motion:=Motion.new()
+	var delay:=Motion.DELAY
+	var ack:=-1
 	var fraction:float
 	var trick:=-1
 	var floor:bool
@@ -49,8 +104,16 @@ class FunnelView:
 			funnel=null
 
 var tracks:Dictionary={}
+var _walk:=Controls.WalkPrediction.new()
+var _sweep:=KinematicCollision3D.new()
+var _lead:=Vector3.ZERO
+
+func _reset_prediction():
+	_walk.clear()
+	_lead=Vector3.ZERO
 
 func clear():
+	_reset_prediction()
 	for a in tracks:
 		if is_instance_valid(a):
 			a.clear_move()
@@ -63,6 +126,44 @@ func clear():
 
 func grounded(a)->bool:
 	return tracks[a].floor if tracks.has(a) else a.is_on_floor()
+
+func local_input(a,packet:PackedFloat32Array,playable:bool):
+	if not tracks.has(a):return
+	var t:Track=tracks[a]
+	# Air movement, attacks, hit reactions and special poses come directly
+	# from the host. Never predict a jump, dodge, guard result or ability.
+	if not playable or not t.floor or t.ack<0 or a.stun>0. or a.pose_action not in ["run","idle","block"]:
+		_walk.clear()
+		return
+	if t.age>=Controls.WalkPrediction.HORIZON:return
+	var bonus:=1.
+	if a.kind==0 and a.ult>0.:bonus+=a.power(2,"Speed bonus")*.01
+	_walk.record(packet,a.stamina,bonus)
+
+# Sweep the fighter's real capsule just once, from the confirmed position
+# to the desired visual offset. test_move does not advance the body.
+func _clip(a,origin:Vector3,offset:Vector3)->Vector3:
+	if offset.length_squared()<.0000001:return Vector3.ZERO
+	var start:Transform3D=a.global_transform
+	start.origin+=origin-a.position
+	if a.test_move(start,offset,_sweep,.0003):return _sweep.get_travel()
+	return offset
+
+func _local_position(a,t:Track,confirmed:Vector3,dt:float)->Vector3:
+	if not _walk.serials.is_empty():
+		if t.age>Controls.WalkPrediction.HORIZON:return a.position
+		var origin:Vector3=t.motion.points.back()
+		var offset:=_walk.project(origin,a.velocity,a.position,dt)
+		var predicted:=origin+_clip(a,origin,offset)
+		var carry:=predicted-confirmed
+		carry.y=0.
+		_lead=carry.limit_length(Controls.WalkPrediction.MAX_LEAD)
+		return predicted
+	# Ease out any outstanding horizontal correction when entering an
+	# authoritative move. Never carry it through a warp or elimination.
+	_lead=_lead.move_toward(_lead*exp(-dt*22.),3.*dt)
+	_lead=_clip(a,confirmed,_lead)
+	return confirmed+_lead
 
 func capture(a)->PackedFloat32Array:
 	var bits:int=int(a.alive)*ALIVE | int(a.is_on_floor())*FLOOR | int(a.want_run)*RUN \
@@ -126,7 +227,7 @@ func capture(a)->PackedFloat32Array:
 func _vec(d:PackedFloat32Array,i:int)->Vector3:
 	return Vector3(d[i],d[i+1],d[i+2])
 
-func receive(a,d:PackedFloat32Array):
+func receive(a,d:PackedFloat32Array,stamp:float=-1.,ack:int=-1):
 	if d.size()<EXTRA or d[POSE]<0 or d[POSE]>=POSES.size() or d[COMBO]<0 or d[COMBO]>3:return
 	var pose:String=POSES[int(d[POSE])]
 	var bits:=int(d[FLAGS])
@@ -138,6 +239,18 @@ func receive(a,d:PackedFloat32Array):
 	var first:=not tracks.has(a)
 	if first:tracks[a]=Track.new()
 	var t:Track=tracks[a]
+	if stamp<0.:stamp=0. if first else t.motion.times.back()+INTERVAL
+	if not first and stamp<t.motion.times.back():return
+	var local:bool=a==a.arena.player
+	t.delay=INTERVAL if local else Motion.DELAY
+	var pos:=_vec(d,X)
+	var reset:=stamp==0. or not (bits & ALIVE) or t.age>Motion.MAX_GAP
+	var velocity:=_vec(d,VX)
+	var snapped:=t.motion.push(stamp,pos,d[YAW],reset,t.delay,velocity.length())
+	if local:
+		if snapped:_reset_prediction()
+		t.ack=ack
+		_walk.acknowledge(ack)
 	if a.kind==0:
 		# Sound runs once per host transition, even if several snapshots
 		# land between render frames or the first frame of a move was lost.
@@ -148,21 +261,20 @@ func receive(a,d:PackedFloat32Array):
 			if takeoff:a.fx.audio("drive_up",-6,1.21)
 			if gainer and d[FRACTION]>=.21 and (takeoff or t.fraction<.21):a.fx.quip("booyah")
 			if trick>=0 and trick!=t.trick:a.fx.quip(a.fx.RELEASE_LINES[trick])
-	t.goal=_vec(d,X)
-	t.yaw=d[YAW]
 	t.fraction=d[FRACTION]
 	t.remaining=INTERVAL
 	t.age=0.
-	if first or a.position.distance_squared_to(t.goal)>144.:
-		a.position=t.goal
-		a.rotation.y=t.yaw
-	if first or pose!=a.pose_action or trick!=t.trick or a.combo!=int(d[COMBO]):a.pose_fraction=t.fraction
+	if snapped:
+		a.position=pos
+		a.rotation.y=d[YAW]
+		a.previous_limb=Vector3.ZERO
+	if snapped or pose!=a.pose_action or trick!=t.trick or a.combo!=int(d[COMBO]):a.pose_fraction=t.fraction
 	t.trick=trick
-	if not first and not t.floor and bits & FLOOR and a.velocity.y< -4.:
+	if not snapped and not t.floor and bits & FLOOR and a.velocity.y< -4.:
 		a.fx.dust(a.position,a.velocity,"land")
 	t.floor=bool(bits & FLOOR)
 	a.pose_action=pose
-	a.velocity=_vec(d,VX)
+	a.velocity=velocity
 	a.facing=Vector3(d[FACE_X],0.,d[FACE_Z])
 	a.want_run=bool(bits & RUN)
 	a.stamina=d[STAMINA]
@@ -347,8 +459,6 @@ func render(a,dt:float):
 		for echo in a.arena.echoes:echo.node.pose(dt,0.,true,"cast",.6)
 	if not a.alive:return
 	var t:Track=tracks[a]
-	# Walk from the currently displayed transform to this sample over one
-	# send interval. Hold the last position on packet loss, without drifting.
 	t.age+=dt
 	# Tolerate a few missed updates, then stop running in place or emitting
 	# repeated trails and footsteps until a fresh pose arrives.
@@ -357,15 +467,22 @@ func render(a,dt:float):
 	var old_phase:float=a.pose_fraction
 	var blend:=minf(1.,dt/maxf(.00001,t.remaining))
 	t.remaining=maxf(0.,t.remaining-dt)
-	a.position=old.lerp(t.goal,blend)
-	a.rotation.y=lerp_angle(a.rotation.y,t.yaw,blend)
+	var local:bool=a==a.arena.player
+	var confirmed:=t.motion.sample(dt,t.delay)
+	a.position=_local_position(a,t,confirmed,dt) if local else confirmed
+	a.rotation.y=t.motion.yaw
 	a.pose_fraction=lerpf(a.pose_fraction,t.fraction,blend)
 	a.health.advance(dt)
 	if a.shield:a.shield.advance(a,dt)
 	var eye:Vector3=a.arena.cam.global_position
-	var local:bool=a==a.arena.player
 	var distance:=eye.distance_squared_to(a.position)
 	var speed:Vector3=Vector3.ZERO if stale or a.twister else a.flat(a.velocity)
+	var pose:String=a.pose_action
+	if local and not _walk.serials.is_empty():
+		speed=(a.position-old)/maxf(.00001,dt)
+		speed.y=0.
+		speed=speed.limit_length(12.)
+		if pose in ["idle","run"]:pose="run" if speed.length_squared()>.2 else "idle"
 	a.model.step_vec=a.basis.inverse()*speed
 	a.model.vertical_speed=a.velocity.y
 	if a.duel.active or a.swing>0.:
@@ -377,7 +494,7 @@ func render(a,dt:float):
 		a.gainer_time=(1.-a.pose_fraction)*a.GAINER_DURATION if a.pose_action=="gainer" else 0.
 		a.model._dylan.replicated=true
 		a.model._dylan.trick=t.trick
-	a.model.pose(dt,pace,t.floor,a.pose_action,a.pose_fraction)
+	a.model.pose(dt,pace,t.floor,pose,a.pose_fraction)
 	if not stale and distance<900.:a.pose_effects(pace,t.floor,distance)
 	if a.heel_cast and a.pose_action=="heels":
 		for i in TWISTER.HEELS.CLICKS.size():
@@ -395,7 +512,7 @@ func render(a,dt:float):
 				if local:a.fx.audio("twister",-6.)
 			spin.funnel.sample(spin.age/TWISTER.SPIN)
 		else:spin.clear()
-		if spin.flight_time>0.:a.fx.action_fx.streak(old+Vector3.UP,a.position+Vector3.UP,TWISTER.WIND,.32,.28)
+		if not stale and spin.flight_time>0.:a.fx.action_fx.streak(old+Vector3.UP,a.position+Vector3.UP,TWISTER.WIND,.32,.28)
 	if a.duel.active or a.swing>0.:
 		var hand:Vector3=a.model.hand_global()
 		var tip:Vector3=a.duel.tip(a,hand) if a.duel.active else a.web.tip(a,hand)

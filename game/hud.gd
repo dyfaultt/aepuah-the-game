@@ -398,19 +398,23 @@ func _diamond(at: Vector2,r: float,c: Color):
 		_poly([at.x,at.y-s,at.x+s,at.y,at.x,at.y+s,at.x-s,at.y],INK if stroke else c)
 
 func _minimap():
+	if data.has("lan"):
+		data.lan.map.minimap(self,data.lan.game)
+		return
 	_map_markers(false)
 	_type("N",1331,25,16,LIGHT,26,true,4)
 	_bar(1283,174,96,30,INK,8)
 	_type("FREE" if data.get("practice",false) else "%d LEFT"%data.living,1331,189,17,LIGHT,75,true)
 
 func _site_color(index:int) -> Color:
+	if data.has("lan"):return LIGHT
 	if index == data.active_site and not data.get("exploring",false): return LEMON
 	if index == 2 and data.party: return Color("e083ff")
 	return LIGHT
 
-func _pin(at:Vector2,index:int,legend:=false):
+func _pin(at:Vector2,index:int,legend:=false,highlight:=false):
 	draw_circle(at,11. if legend else 13.,INK,true,-1,true)
-	draw_circle(at,9.45 if legend else 10.5,_site_color(index),true,-1,true)
+	draw_circle(at,9.45 if legend else 10.5,LEMON if highlight else _site_color(index),true,-1,true)
 	_copy(str(index+1),at.x,at.y,13 if legend or index>=9 else 15,INK,true)
 
 func _arrow(at:Vector2,axis:Vector2):
@@ -460,9 +464,9 @@ func _map_markers(expanded:bool):
 		draw_circle(at,3.,PINK)
 	_arrow(radar.project(data.pos),Vector2.UP.rotated(-data.yaw))
 
-func _atlas():
+func _atlas_frame():
 	# The map texture sits directly behind this canvas. Dim only the margins.
-	var frame := radar.FULL
+	var frame := radar.get_rect()
 	var dim := SHADE.lerp(Color(.74,.03,.13,.66),clampf(data.flash,0.,1.))
 	draw_rect(Rect2(0,0,1440,frame.position.y),dim)
 	draw_rect(Rect2(0,frame.end.y,1440,810-frame.end.y),dim)
@@ -470,6 +474,9 @@ func _atlas():
 	draw_rect(Rect2(frame.end.x,frame.position.y,1440-frame.end.x,frame.size.y),dim)
 	draw_rect(frame.grow(3),INK,false,6)
 	draw_rect(frame.grow(1),LIGHT,false,2)
+
+func _atlas():
+	_atlas_frame()
 	_map_markers(true)
 	_bar(215,30,280,45,LEMON,14)
 	_type("ORANGE MAP",355,52,31,INK,236,true)

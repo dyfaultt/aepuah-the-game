@@ -57,6 +57,54 @@ class Driver:
 		pressed=0
 		walk=Vector3.ZERO
 
+# A guest previews ordinary ground movement only. Replaying the last few
+# input samples on top of the acknowledged position avoids applying a walk
+# twice when the matching snapshot arrives. Combat stays on the host.
+class WalkPrediction:
+	const STEP:=1./60.
+	const HISTORY:=6
+	const HORIZON:=HISTORY*STEP
+	const MAX_LEAD:=.95
+	var serials:Array[int]=[]
+	var desired:Array[Vector3]=[]
+
+	func clear():
+		serials.clear()
+		desired.clear()
+
+	func acknowledge(serial:int):
+		while not serials.is_empty() and serials[0]<=serial:
+			serials.pop_front()
+			desired.pop_front()
+
+	func record(packet:PackedFloat32Array,stamina:float,bonus:float):
+		var sequence:=int(packet[5])
+		if not serials.is_empty() and sequence<=serials.back():return
+		if serials.size()>=HISTORY:
+			serials.pop_front()
+			desired.pop_front()
+		var walk:=Vector3(packet[0],0.,packet[1]).limit_length()
+		var held:=int(packet[4])
+		# Match the ordinary acceleration and sprint threshold in rival.advance.
+		var sprint:=bool(held&RUN) and stamina>1. and walk.length_squared()>.09
+		var speed:=3. if held&GUARD else 8.85 if sprint else 5.65
+		serials.append(sequence)
+		desired.append(walk*speed*bonus)
+
+	func project(origin:Vector3,reported:Vector3,displayed:Vector3,dt:float)->Vector3:
+		var goal:=origin
+		var velocity:=Vector3(reported.x,0.,reported.z)
+		for wish in desired:
+			velocity.x=move_toward(velocity.x,wish.x,48.*STEP)
+			velocity.z=move_toward(velocity.z,wish.z,48.*STEP)
+			goal+=velocity*STEP
+		# Show this tick's movement immediately. Only smooth the residual
+		# error, so a matching acknowledgement does not slow the stride.
+		var next:=displayed+velocity*dt
+		next=next.lerp(goal,1.-exp(-dt*22.))
+		next.y=origin.y
+		return (next-origin).limit_length(MAX_LEAD)
+
 var serial:=0
 var pressed:=0
 var web:=false
