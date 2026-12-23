@@ -116,7 +116,6 @@ func begin(arena,lan_ride:=false):
 	for actor in host.fighters:
 		if actor!=host.player:_stash(actor)
 	_stash(host.fx.props)
-	_stash(host.player.get("helper"))
 	_stash(host.player.get("backing"))
 	host.fx.sun.hide()
 	host.campus.hide()

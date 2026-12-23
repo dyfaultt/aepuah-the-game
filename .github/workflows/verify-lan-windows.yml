@@ -1,0 +1,87 @@
+name: Verify LAN prerelease on Windows
+
+on:
+  push:
+    branches: [codex/verify-lan-windows]
+    paths: [.github/workflows/verify-lan-windows.yml]
+
+permissions: {}
+
+jobs:
+  windows:
+    name: Four Windows players, two rounds
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - name: Run the published Windows x64 executable
+        shell: python
+        run: |
+          import hashlib
+          import os
+          from pathlib import Path
+          import platform
+          import subprocess
+          import time
+          import urllib.request
+          import zipfile
+
+          print(platform.platform(), platform.machine(), flush=True)
+          assert platform.system() == "Windows"
+          folder = Path(os.environ["RUNNER_TEMP"]) / "lan-match"
+          folder.mkdir()
+
+          def fetch(url, name, expected):
+              path = folder / name
+              urllib.request.urlretrieve(url, path)
+              actual = hashlib.sha256(path.read_bytes()).hexdigest()
+              print(name, actual, flush=True)
+              if actual != expected:
+                  raise ValueError(f"Unexpected release hash for {name}")
+              return path
+
+          archive = fetch(
+              "https://github.com/dyfaultt/aepuah-the-game/releases/download/v0.16.1-lan.2/AEPUAH-Four-Player-LAN-Windows-x64.zip",
+              "game.zip", "68ff7007d588937c5dcc4d7bc08d1b36422d70080a19611e66ccf58f6e2bd089")
+          script = fetch(
+              "https://raw.githubusercontent.com/dyfaultt/aepuah-the-game/d880f2b21d863bb9ebf5940ab3fb47a0c620f502/tools/lan_match_test.gd",
+              "lan_match_test.gd", "236b900982f54700f448bdf85b75fc7b9afce2fd7efffc87035b124c7657553d")
+          with zipfile.ZipFile(archive) as package:
+              package.extractall(folder)
+
+          game = folder / "AEPUAH-Four-Player-LAN.exe"
+          subprocess.run([game, "--headless", "--quit-after", "10", "--log-file", folder / "boot.log"],
+                                 cwd=folder, timeout=90, check=True)
+          boot = (folder / "boot.log").read_text(encoding="utf-8")
+          print(boot)
+          if "native 3D | ready" not in boot or "ERROR:" in boot:
+              raise RuntimeError("Windows startup failed")
+
+          peers = {}
+          bad = []
+          deadline = time.monotonic() + 150
+          try:
+              for hero in (3, 0, 1, 2):
+                  log = folder / f"player-{hero}.log"
+                  args = [game, "--headless", "--max-fps", "60", "--quit-after", "3200",
+                          "--log-file", log, "--script", script, "--", str(hero), "--expect-lobby"]
+                  peers[hero] = (subprocess.Popen(args, cwd=folder), log)
+              for hero, (proc, log) in peers.items():
+                  proc.wait(timeout=max(0, deadline - time.monotonic()))
+          finally:
+              for hero, (proc, log) in peers.items():
+                  if proc.poll() is None:
+                      proc.kill()
+                      proc.wait()
+                  text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
+                  print(f"Player {hero}, exit {proc.returncode}", text, flush=True)
+                  checks = 36 if hero == 3 else 38
+                  summary = f"LAN MATCH CHECKS {checks} hero={hero} failed []"
+                  if proc.returncode or summary not in text or "ERROR:" in text:
+                      bad.append(hero)
+                  for n, (order, winner) in enumerate((("[3, 2, 0]", 1), ("[1, 2, 3]", 0))):
+                      won = str(hero == winner).lower()
+                      if f"ROUND {n} hero={hero} order={order} won={won}" not in text:
+                          bad.append(hero)
+          if bad:
+              raise RuntimeError(f"Incomplete or inconsistent results for {set(bad)}")
+          print("Passed 150 checks with the released x64 EXE. Both rounds agree across all four players.")

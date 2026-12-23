@@ -2,7 +2,7 @@
 
 [Project guide](../README.md) · [Game design](../GAME_DESIGN.md) · [Match rules](MATCH_RULES.md)
 
-**AEPUAH! 0.16.1 · Heroic cast**
+**AEPUAH! · Vibe Coder playtest on the 0.16.1 baseline · Heroic cast**
 
 **Jump to** [Basic attacks](#basic-attacks) · [Abilities and ultimates](#abilities-and-ultimates) · [Defense](#defense-charge-and-damage) · [Combo limits](#what-keeps-a-combo-fair) · [Test a change](#reproduce-and-extend)
 
@@ -16,15 +16,16 @@ Every playable fighter has **four basic attacks in an ordered sequence, two abil
 | --- | --- | --- | --- |
 | Basic attacks 1–4 | Left click | RT | Tap for the first two beats. Press again during the sequence or hold to continue. Beat four finishes the sequence. |
 | First ability | Q | LB | Slot 0. Dylan J distinguishes a tap on a rival from a hold on scenery. |
-| Second ability | F | RB | Slot 1. Dylan J checks whether he is grounded. |
-| Ultimate | R | LT | Slot 2. Requires a full meter and no active ultimate. |
+| Second ability | F | RB | Slot 1. Dylan J checks whether he is grounded. Dylan M opens Quick Hacks, including in flight. |
+| Dylan M’s passive | X, then a command and Enter | Keyboard required | Prompt Engineering assigns one task at a time to a free assistant. |
+| Ultimate | R | LT | Slot 2. Requires a full meter to start. Dylan M can press again during flight to fire a volley. |
 | Guard and parry | Hold right click | Hold Y | Shared defense. Face the incoming attack. |
 | Dodge | Ctrl or double-tap Shift within 0.30 s | B | Roll on the ground or dash once before landing. |
 | Jump or climb | Space | A | Hold or press again near a ledge to mantle. In open air, press again for Dylan J’s Double Jump. |
 
 An equipped item, a pet strike, a second effect from an ability and a contextual follow-up do not add slots. A combo can register more than four hits because an ability can land between basic attacks. Rookies use a shared four-beat sequence and cannot cast or upgrade named powers. Named bots share kit data with the player. Their decision logic selects a subset of the available actions. For example, bot Dylan J uses Leg Day and Beast Mode and does not request Web Swing or grapple.
 
-The numbered roster choices 1–4 map to `kind` values 0–3. Keep the same order across [input and AI](../game/main.gd), [fighter state](../game/rival.gd), [HUD](../game/hud.gd), [character assets](../heroic/README.md) and the tables below. The player is fighter number 0 regardless of which character they pick.
+The numbered roster choices 1–4 map to `kind` values 0–3. Keep the same order across [input and AI](../game/main.gd), [fighter state](../game/rival.gd), [HUD](../game/hud.gd), [character assets](../heroic/README.md) and the tables below. In solo the player is fighter number 0. A LAN room assigns fighter numbers in the order of selected heroes.
 
 ## Basic attacks
 
@@ -71,7 +72,7 @@ Use [`powers.gd`](../game/powers.gd) for names and card values. [`rival.gd`](../
 
 ### Dylan J · kind 0
 
-**Opening · The Big Push.** In a normal match, Dylan is still in the outhouse at **GO**. He stays untargetable while his inputs control the [pressure gauge](MATCH_RULES.md#round-flow-and-clocks). Rivals can already take loot. Movement and combat controls return when he steps out.
+**Opening · The Big Push.** In a normal match, Dylan is still in the outhouse at **GO**. He stays untargetable while his inputs control the [pressure gauge](MATCH_RULES.md#round-flow-and-clocks). In solo, rivals can already take loot. In [LAN play](MATCH_RULES.md#lan-play), the other players can fight and Dylan cannot skip the challenge. Movement and combat controls return when he steps out.
 
 **Passive · Double Jump.** After a jump, a step off a ledge or a web release, tap Jump in open air. Dylan flips backward, setting his upward speed to 11.4 m/s while preserving horizontal velocity. The second jump adds about 2.7 m of height in open air. It costs no stamina and leaves the air dash unchanged. Only landing restores Double Jump. A valid mantle takes priority. Dylan must be free to act and cannot flip during a swing or cape flight.
 
@@ -111,13 +112,60 @@ Cloud ticks require clear sight and a height difference of at most 1.24 m. They 
 
 ### Dylan M · kind 3
 
+**The Vibe Coder** delegates to two targetable symbols. Claude (orange) and Codex (blue) each have **25 HP**, regenerate **2.5 HP per second** even on assignment and reboot after **5 s**. A knocked-out assistant cannot respond to commands or use its power. An assistant already chasing or fetching also cannot take another assignment.
+
+**Basic attacks.** Dylan automatically aims at a visible opponent in range, favoring a recent target for 2.4 s. Each beat checks how many assistants are free when it starts. During Overdrive, Dylan always uses the full sequence at 135% damage.
+
+| Free assistants | Attack | Maximum reach by beat | Base damage by beat |
+| --- | --- | --- | --- |
+| Both | Input → Output → Recompile → Deploy | 4.55 / 4.96 / 6.20 / 6.55 m | 10 / 11 / 15 / 22 |
+| One | The same four attacks at 70% damage | 4.55 / 4.96 / 6.20 / 6.55 m | 7 / 7.7 / 10.5 / 15.4 |
+| Neither | Tap → Clack → Crack → Close Lid | 1.8 / 1.9 / 2 / 2.1 m | 6 / 7 / 8 / 12 |
+
+Outside Overdrive, the HUD shows **100% DMG** with two free assistants and **70% DMG** with one. If both are busy or offline, **WEAK MELEE** shows the laptop opener’s reach. The weaker swings keep the same timing and stamina costs. A Q or F cooldown alone leaves the assistant available for basics.
+
+#### Prompt Engineering
+
+Press **X** during combat to open the laptop. Take as long as you like to type. Dylan stands still, combat continues and damage interrupts typing. Use **Backspace** to correct a typo, **Enter** to submit or **Esc** to cancel. A successful command closes the laptop. You can reopen it immediately unless Overdrive is active. All three commands work offline.
+
+| Command | Assistant | Result |
+| --- | --- | --- |
+| `shield` | Claude | The shield lasts up to 12 s and breaks on the first hit, blocking damage, knockback and stun. It can stop Triple Twister at pickup. It cannot stack or prevent fines. |
+| `seek` | Either free assistant, Claude first | Fetch the nearest eligible, visible pickup within 90 m. The assistant flies out at up to 36 m/s and carries the loot back at up to 14 m/s. Press **E** to claim it on delivery. See [claim rules](MATCH_RULES.md#how-a-claim-works). |
+| `attack` | Codex | Codex travels at 45 m/s toward a visible opponent within 65 m. On arrival, he strikes up to six times, 0.6 s apart, for 7 damage each (42 total). The 6 s limit includes travel. Losing sight or losing the target ends the pursuit. |
+
+#### Combat powers
+
 | Slot | Base values | Behavior |
 | --- | --- | --- |
-| Q · Claude, Cover Me | 12 s cooldown, 3 / 4 / 5 s duration, 82 / 88 / 94% blocked | Reduce damage and push from covered directions. Facing still matters. This protection is separate from manual guard. |
-| F · ChatGPT, Handle This | 10 s cooldown, 16 / 20 / 24 m target range, 28 / 34 / 40 damage | Send an assistant to a chosen point. Without a target, aim to 75% of range, stopping short of cover. Travel takes 0.34–0.46 s before a 2.9 m wave. |
-| R · Run in Parallel | 8 s maximum, one cast every 1.10 / 0.94 / 0.78 s, 16 / 19 / 22 damage per cast | Apply Q’s directional protection and automatically send assistants using F’s range. Movement input above 0.22 after casting cancels the channel for a human player. |
+| Q · Cut & Paste | 14 / 17 / 20 m, 10 / 9 / 8 s cooldown, 0.18 s immunity | Dylan blinks in the direction held when you press Q or LB, including diagonals. A queued blink keeps that direction even if you release movement. With no movement input he blinks backward. Both work in midair. Each endpoint deals 8 / 10 / 12 damage in a 4 / 4.5 / 5 m radius. Solid scenery shortens the blink. Under 0.5 m of clear travel cancels it for free. |
+| F · Quick Hacks | 38 m, 4 s to choose, 18 s cooldown | Choose [Siphon, Corrupt or Crash](#quick-hacks). Available in flight. |
+| R · Codex Overdrive | 12 s of flight, 30 / 36 / 42 temporary HP | Suit up, fly along your aim and use E to carry or drop a rival. Press R again for a volley. |
 
-Manual F can extend a combo. The automatic version cannot. In [`rival.gd`](../game/rival.gd), `send_helper` captures the endpoint and `specials` resolves arrival. Shared expanding waves reach full radius in 0.38 s. Each checks cover and a 1 m height tolerance and normally passes each target once.
+#### Quick Hacks
+
+With Codex free, press **F / RB** to lock onto the nearest visible rival within 38 m. Summons are excluded. You can keep moving while you choose. The menu closes after 4 s, or you can cancel with **Esc / B**. If the rival leaves range or breaks line of sight, you lose the lock. Committing a choice starts the 18 s cooldown. After you choose Corrupt, Codex stays busy for the effect and the damage follows the original target even behind cover. See [Quick Hacks](../game/quick_hacks.gd).
+
+| Key | D-pad | Hack | Effect at levels 1 / 2 / 3 |
+| --- | --- | --- | --- |
+| 1 | Left | Siphon | Steal 12 / 15 / 18 HP. You heal at most the damage you actually deal. |
+| 2 | Up | Corrupt | Hit once per second for 6 / 7 / 8 damage, starting after 1 s. Six hits total 36 / 42 / 48 damage. |
+| 3 | Right | Crash | Deal 24 / 28 / 32 damage immediately. |
+
+Upgrade Quick Hacks with chapter cards in solo. In [LAN matches](MATCH_RULES.md#lan-play), Quick Hacks level up after 50 and 100 seconds. In Combo Lab, press **K** to cycle levels and **P** to reset. These upgrades affect only the three hacks.
+
+#### Codex Overdrive
+
+With a full meter and Codex free, press **R / LT**. The suit assembles for 1.5 s, then you get **12 full seconds** of flight. Armor grants 30 / 36 / 42 temporary HP. Unspent overhealth disappears after the 0.45 s shutdown. Recharge the meter to launch again. A Quick Hacks cooldown alone never prevents takeoff. A running Corrupt or attack job keeps Codex occupied.
+
+- **Fly.** Hold **W** to fly where you aim, including steep climbs and dives. Reverse with **S** or strafe with **A / D**. Let go to hover. **Shift** boosts from 10 to 15 m/s. **Space** and **Ctrl** override vertical movement to climb or descend. On a controller use both sticks, click the left stick for boost and hold **A / B** to climb or descend.
+- **Grab and drop.** Press **E / controller X** within 4.5 m of an exposed rival. The suit favors nearby opponents in front. Watch the tether and drop marker, then press again to let go. Release before blinking. A dodge or a frontal guard can prevent the grab. Breaking the grip or reaching the end of flight frees the rival. They get 1.5 s of protection against another grab. A drop adds no automatic damage.
+- **Fight.** Basics hit for 135% of normal damage. Use **F / RB** for Quick Hacks. Press **R / LT** again for three homing ChatGPT missiles dealing 6 base damage each. The suit has three volleys, 1.6 s apart. It locks onto the nearest visible rival within 38 m, excluding summons. You keep the volley if the suit cannot lock onto a target. Cover and dodges can stop individual hits.
+- **Coordinate.** Both agents stay visible and regenerate during flight. Use shield before takeoff, carry a rival out of cover and release them, then choose Crash or a volley. The laptop opens again after shutdown.
+
+See [flight and missile rules](../game/codex_suit.gd), [carry rules](../game/airlift.gd) and [armor animation](../game/codex_armor.gd).
+
+Only Cut & Paste can spend the normal manual power extension. If both bursts catch the same opponent they can both deal damage, but only one counts toward the chain. Quick Hacks, prompt attacks, grabs and Overdrive missiles never extend it. See [assistant state](../game/vibe_coder.gd) and [power resolution](../game/vibe_powers.gd).
 
 ## Defense, charge and damage
 
@@ -156,7 +204,7 @@ When changing a character, keep these behaviors testable.
 ```sh
 godot --headless --path game --import
 for suite in combat_test guard_test weave_test hit_chain_test combo_practice_test \
-  combo_timing combo_escape_test duel_test web_test twister_test upgrades_test
+  combo_timing combo_escape_test duel_test web_test twister_test upgrades_test vibe_test vibe_powers_test airlift_test
 do
   godot --headless --path game --fixed-fps 60 --script "../tools/$suite.gd" || exit 1
 done

@@ -527,6 +527,8 @@ func power(a,slot:int):
 	var c:Color=a.color
 	var second=COLORS[a.kind]
 	var total=33 if slot==2 else 0 if a.kind==0 and slot==0 else 19
+	# Quick Hacks already draw an effect between Codex and the locked rival.
+	if a.vibe and slot==1:total=3
 	var glyph=[SHARD,NOTE,FLY,PIXEL][a.kind]
 	for i in total:
 		var dir=_direction(i*TAU/total)
@@ -600,10 +602,9 @@ func thrusters(a,dt:float):
 		for i in 2:
 			var foot=a.model.limb_global("foot_l" if i==0 else "foot_r")
 			_tail(2*id+i,foot,Color(1.,.77,.43,.53),.034*rush,.082)
-	elif a.kind==3 and a.flying>0:
-		if not trail_heads.has(2*id):
-			tell(a.endpoint-Vector3.UP,Vector3.FORWARD,2.9*a.gear.reach(),PI,CYAN,a.flying)
-		_tail(2*id,a.helper2.position,CYAN,.19)
+	elif a.vibe and a.vibe.suit.active and a.velocity.length_squared()>55.:
+		for i in 2:
+			_tail(2*id+i,a.model.limb_global("foot_l" if i==0 else "foot_r"),Color(.25,.93,1.,.55),.061,.135)
 	else:
 		trail_heads.erase(2*id)
 		trail_heads.erase(2*id+1)
@@ -636,9 +637,12 @@ func thrusters(a,dt:float):
 				if a.ult>0:
 					_p(a.last_can+v*a.cloud_radius()*.63+Vector3.UP*.9,_jitter()+Vector3.UP*1.33,ACID,.9,.29,FLY)
 		3:
-			if a.flying>0:
-				_p(a.helper2.position+_jitter()*.16,_jitter(),CYAN,.32,.165,PIXEL)
-			if a.aura>0 or a.ult>0:
+			var suit=a.vibe.suit
+			if suit.active and suit.age<suit.ACTIVATE:
+				# The assembly draws particles in towards each arriving plate.
+				var level:float=1.84*suit.age/suit.ACTIVATE
+				_p(p+dir*1.13+Vector3.UP*level,-dir*3.91+Vector3.UP*.73,CYAN,.24,.114,PIXEL)
+			if a.vibe.shield>0.:
 				_p(p+dir*.87+Vector3.UP*.58,Vector3.UP*2.,AMBER,.61,.16,PIXEL)
 
 func vary_green()->Color:

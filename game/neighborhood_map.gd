@@ -5,6 +5,7 @@ extends TextureRect
 const MAP_SIZE := 896
 const MINI := Rect2(1248,22,166,166)
 const FULL := Rect2(220,81,648,648)
+const LAN_FULL := Rect2(396,81,648,648)
 const SHADER := """
 shader_type canvas_item;
 render_mode unshaded;
@@ -62,12 +63,12 @@ func sync(state: Dictionary):
 	visible = state.get("mode","") in ["game","upgrade"]
 	if not visible: return
 	var expanded: bool = state.get("big_map",false)
-	var frame := FULL if expanded else MINI
+	var frame := (LAN_FULL if state.has("lan") else FULL) if expanded else MINI
 	var limit := float(state.limit)
 	if _base == null or _layout_id != state.layout_id:
 		_bake(state,limit)
 		_layout_id = state.layout_id
-	if size != frame.size:
+	if size != frame.size or position != frame.position:
 		position = frame.position
 		size = frame.size
 		origin = frame.get_center()

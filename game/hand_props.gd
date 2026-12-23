@@ -70,16 +70,7 @@ static func controller(parent:Node3D)->MeshInstance3D:
 			g.form(p,Vector3(.016,.015,.016),-.1,Color(["ff3668","39c4ff","df7dff","8cff75"][i]),Basis.IDENTITY,.31)
 		g.form(Vector3(-.096,.044,-.018),Vector3(.049,.009,.014),.004,ink)
 		g.form(Vector3(-.096,.045,-.018),Vector3(.014,.01,.047),.004,ink)
-		pad_mesh=g.bake()
-		var mat:=ShaderMaterial.new()
-		mat.shader=Shader.new()
-		mat.shader.code="""shader_type spatial;
-		void fragment(){
-			ALBEDO=COLOR.rgb;
-			EMISSION=COLOR.rgb*COLOR.a*4.;
-			ROUGHNESS=.43;
-		}"""
-		pad_mesh.surface_set_material(0,mat)
+		pad_mesh=g.painted()
 	var result:=MeshInstance3D.new()
 	result.mesh=pad_mesh
 	result.visible=false
@@ -125,3 +116,41 @@ static func cable(parent:Node3D)->MeshInstance3D:
 	obj.visible=false
 	parent.add_child(obj)
 	return obj
+
+# Bake rigid accessories once. Vertex alpha stores an emission factor.
+static var enamel: ShaderMaterial
+func painted() -> ArrayMesh:
+	if not enamel:
+		enamel = ShaderMaterial.new()
+		enamel.shader = Shader.new()
+		enamel.shader.code = """shader_type spatial;
+		void fragment(){
+			ALBEDO=COLOR.rgb;
+			EMISSION=COLOR.rgb*COLOR.a*4.;
+			ROUGHNESS=.43;
+		}"""
+	st.set_material(enamel)
+	return bake()
+
+const INK := Color("11152d")
+const SHELL := Color("32385c")
+const ICE := Color("59eaff")
+static var enter_mesh: ArrayMesh
+static func enter_key() -> ArrayMesh:
+	if enter_mesh: return enter_mesh
+	var g = new()
+	g.form(Vector3(0., .14, 0.), Vector3(1.64, .28, .914), .121, INK)
+	g.form(Vector3(0., .213, 0.), Vector3(1.602, .215, .88), .103, ICE, Basis.IDENTITY, 1.32)
+	g.form(Vector3(0., .301, 0.), Vector3(1.52, .244, .798), .116, SHELL)
+	# Raised return arrow on the top and a smaller one on the front lip.
+	for i in 2:
+		var face := Basis(Vector3.RIGHT, i * PI * .5)
+		var anchor := Vector3(0., .426, 0.) if i == 0 else Vector3(0., .14, .46)
+		var k := 1. if i == 0 else .376
+		g.form(anchor + face * Vector3(0., 0., .062) * k, Vector3(.843, .032, .092) * k, .015 * k, Color.WHITE, face, 1.5)
+		g.form(anchor + face * Vector3(.379, 0., -.066) * k, Vector3(.094, .032, .313) * k, .015 * k, Color.WHITE, face, 1.5)
+		for side: float in [-1., 1.]:
+			g.form(anchor + face * Vector3(-.31, 0., .062 + .098 * side) * k,
+					Vector3(.335, .032, .085) * k, .015 * k, Color.WHITE, face * Basis(Vector3.UP, -.757 * side), 1.5)
+	enter_mesh = g.painted()
+	return enter_mesh

@@ -15,7 +15,7 @@ var args:=OS.get_cmdline_user_args()
 func _initialize():call_deferred("run")
 
 func timeout():
-	print("BENCH TIMEOUT ",role," hero=",hero," mode=",g.mode," elapsed=",g.elapsed)
+	print("BENCH TIMEOUT ",role," hero=",hero," mode=",g.mode," elapsed=",g.elapsed," state=",g.lan.state," reason=",g.lan.message)
 	quit(1)
 
 func key(code:int,down:bool):
@@ -41,14 +41,14 @@ func rehearse():
 		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	if g.mode!="game" or not g.player:return
 	# Keep every run looking at the same fighters, regardless of mouse motion.
-	g.yaw=0. if hero==VIEWER else PI
+	g.yaw=hero*PI*.5 if "--city" in args else (0. if hero==VIEWER else PI)
 	g.pitch=-.105
 	if g.elapsed<=0.:return
 	# Keep all four in shot. Script the same sidesteps, casts and attacks.
 	if role=="solo" or hero==host:
 		for a in g.fighters:
 			if a.kind<4:a.hp=100.
-	var beat:=int(g.elapsed*2.)
+	var beat:=int((g.elapsed-(14. if "--all-active" in args else 0.))*2.)
 	if beat<=stage:return
 	stage=beat
 	match beat%12:
@@ -113,7 +113,9 @@ func run():
 		while g.lan.players.size()!=4:await process_frame
 		g.lan.toggle_ready()
 		while not g.lan_match:await physics_frame
-		if hero==host:line_up()
+		if hero==host and not "--city" in args:line_up()
+		if hero==VIEWER and "--performance" in args:tap(KEY_F4)
+		if hero==VIEWER and "--stats" in args:tap(KEY_F3)
 		g.lan.snapshot_received.connect(func(_packet):snapshots+=1)
 	g.yaw=0. if hero==VIEWER else PI
 	g.pitch=-.105
@@ -125,7 +127,11 @@ func run():
 		g.leave_lan()
 		quit()
 		return
-	while g.elapsed<3.:await process_frame
+	while g.elapsed<(17. if "--all-active" in args else 3.):
+		await process_frame
+		if role!="solo" and not g.lan_match:
+			timeout()
+			return
 	if not RenderingServer.get_rendering_device() or root.disable_3d or not g.hud.visible or g.fighters.size()!=(24 if role=="solo" else 4):
 		push_error("The benchmark needs a rendered game, full roster and visible HUD")
 		quit(1)
@@ -161,11 +167,21 @@ func run():
 	print("BENCH %s FPS=%.1f p95=%.2fms p99=%.2fms max=%.2fms >33ms=%d/%d draws=%d primitives=%d casts=%d updates/s=%.1f"%[role,n/duration,frames[ceili(.95*n)-1],frames[ceili(.99*n)-1],frames.back(),slow,n,calls/n,prims/n,casts,(snapshots-start_updates)/duration])
 	if g.elapsed<=start_time or (role=="guest" and snapshots==start_updates):
 		push_error("No match progress during sample")
-	print("BENCH ",role," game seconds=",g.elapsed-start_time)
+	print("BENCH ",role," game seconds=",g.elapsed-start_time," final scale=",root.scaling_3d_scale," shadow range=",g.fx.sun.directional_shadow_max_distance)
 	await capture(role)
+	if role!="solo" and "--map" in args:
+		key(KEY_TAB,true)
+		for i in 5:await process_frame
+		await capture("city-map")
+		key(KEY_TAB,false)
+		physics_frame.disconnect(rehearse)
+		tap(KEY_ESCAPE)
+		for i in 5:await process_frame
+		await capture("options")
+		tap(KEY_ESCAPE)
 	if role=="host" and "--sunset" in args:
 		# Stage a late ring only after the measured frames and daylight image.
-		g.elapsed=87.
+		g.elapsed=211.
 		for i in 20:await process_frame
 		await capture("sunset")
 	if role!="solo":g.leave_lan()
